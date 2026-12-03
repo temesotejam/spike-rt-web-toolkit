@@ -1872,8 +1872,10 @@ void Main(intptr_t exinf)
             filter_alpha * (derivative_raw - derivative_filtered);
 
         const float abs_error = fabsf(error);
+        /* 曲線ではエンコーダ由来の旋回角速度も使って減速する。
+         * 以前は第2引数を0固定しており、旋回中も直線速度のままになっていた。 */
         int32_t base_speed = calculate_base_speed(
-            abs_error, 0.0f);
+            abs_error, fabsf(odometry.encoder_yaw_rate_deg_s));
 
         /* 状態が曖昧な遷移中や、幅の広いライン・交差部では減速する */
         if (recovery &&
@@ -1935,7 +1937,13 @@ void Main(intptr_t exinf)
                 pup_motor_brake(motor_right);
                 latest_run_end_reason = RUN_END_LINE_LOST;
                 latest_run_end_hrt = now_hrt;
-                syslog(LOG_WARNING, "BOUNDARY recovery limit; return to menu");
+                syslog(LOG_WARNING,
+                       "BOUNDARY recovery limit; return to menu; lost_ms=%lu lost_mm=%.1f LS=%s NORMx10=%ld,%ld",
+                       (unsigned long)(lost_us / 1000U),
+                       (double)lost_mm,
+                       line_state_name(line_state),
+                       (long)(normalized_left * 10.0f),
+                       (long)(normalized_right * 10.0f));
                 break;
             }
             float direction = recovery_direction;
