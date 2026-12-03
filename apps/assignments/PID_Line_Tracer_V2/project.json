@@ -1,7 +1,7 @@
 {
   "id": "PID_Line_Tracer_V2",
   "name": "PID_Line_Tracer_V2",
-  "description": "SPIKE-RT v0.2.0の境界追従PID基準走行実験。L=B白/D黒、R=B黒/D白、C=校正、D=USB出力。フォースセンサーCで開始停止、5秒長押し終了。通常操舵はカラーセンサーのフィードバックのみ。車輪オドメトリとPID各項を10Hzで記録。",
-  "warning": "初期校正値はB白82.4/黒26.4、D白72.1/黒21.1。実機の床面で確認してください。探索上限120mmまたは3秒は暫定値です。USB出力は直前走行のみ、CSV形式4、最大1800サンプル（約180秒・3分）。",
+  "description": "SPIKE-RT v0.2.0境界追従PID。A/Eモータ、B/Dカラー、Cフォース。停止・その場旋回・短距離後退による復帰、100Hz走行制御、独立400Hz IMU角速度読取とYaw積分、10Hz CSVログ。",
+  "warning": "IMUジャイロZ軸が機体Yaw軸に対応する向きを想定。400Hzはアプリ取得周期であり、異なる新規IMUサンプルの400Hz取得は実機未検証。IMUオフセットは停止中に校正（約1秒）。校正前のYawは参考値。USB CSV転送完了要確認。",
   "origin": "https://github.com/kouhei1970/pid_exercise"
 }
