@@ -82,7 +82,8 @@
 #define DIAGNOSTIC_LOG_INTERVAL_TICKS  100U
 #define RUN_LOG_CAPACITY        1800U
 #define RUN_LOG_INTERVAL_TICKS  10U
-#define IMU_BIAS_SAMPLES         100U
+#define IMU_BIAS_SAMPLES         400U
+#define IMU_PERIOD_US            2500U
 #define IMU_STATIONARY_DPS      5
 
 /* Hubのモード選択ボタンを確認する周期 */
@@ -297,11 +298,32 @@ typedef struct {
     int32_t imu_yaw_x10;
     int16_t imu_gyro_z_bias_x100;
     uint8_t imu_bias_valid;
+    uint32_t imu_samples;
+    uint16_t imu_dt_us;
+    uint16_t imu_max_dt_us;
+    uint32_t imu_tick_overruns;
 } run_log_record_t;
 
 static bool latest_right_boundary = false;
 static bool imu_available = false;
 static volatile uint32_t control_tick_overruns = 0;
+/* Owned by the 400 Hz task, except for short atomic Main snapshots/resets. */
+typedef struct {
+    float gyro[3];
+    float yaw_deg;
+    float z_bias_dps;
+    float bias_sum;
+    uint32_t samples;
+    uint32_t bias_samples;
+    uint32_t last_sample_hrt;
+    volatile uint32_t overruns;
+    uint16_t dt_us;
+    uint16_t max_dt_us;
+    bool bias_valid;
+    bool running;
+    bool stationary;
+} imu_estimator_t;
+static imu_estimator_t imu_estimator = {0};
 /* 実機で成功した校正値を初期値として使用する。
  * 起動後に校正を行わなくても、この値でライントレースを開始できる。
  * 値は2026-11-26の実測成功値（反射光スケール）：
@@ -384,7 +406,9 @@ static void append_run_log(
     line_state_t line_state,
     motion_state_t motion_state, float p, float i, float d, uint32_t actual_dt_us, bool recovery,
     const float gyro[3], const float accel[3], bool imu_valid,
-    float imu_yaw_deg, float imu_bias_z_dps, bool imu_bias_valid)
+    float imu_yaw_deg, float imu_bias_z_dps, bool imu_bias_valid,
+    uint32_t imu_samples, uint16_t imu_dt_us, uint16_t imu_max_dt_us,
+    uint32_t imu_tick_overruns)
 {
     run_log_record_t *record = &run_log[run_log_write_index];
 
@@ -427,6 +451,10 @@ static void append_run_log(
     record->imu_yaw_x10 = (int32_t)(imu_yaw_deg * 10.0f);
     record->imu_gyro_z_bias_x100 = log_i16(imu_bias_z_dps * 100.0f);
     record->imu_bias_valid = imu_bias_valid ? 1U : 0U;
+    record->imu_samples = imu_samples;
+    record->imu_dt_us = imu_dt_us;
+    record->imu_max_dt_us = imu_max_dt_us;
+    record->imu_tick_overruns = imu_tick_overruns;
 
     run_log_write_index++;
     if (run_log_write_index >= RUN_LOG_CAPACITY) {
@@ -525,10 +553,10 @@ static bool export_latest_data(pup_device_t *sensor)
     csv_write_ok = true;
     syslog(LOG_NOTICE, "PID V2: CSV export routine entered; samples=%lu",
            (unsigned long)run_log_count);
-    usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,6\r\n");
+    usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,7\r\n");
     usb_printf("# IMU,valid=%u,gyro_unit=deg_per_s_x10,accel_unit=mm_per_s2,axes=hub_xyz\r\n",
                imu_available ? 1U : 0U);
-    usb_printf("# YAW,source=gyro_z_integrated,rate_hz=100,log_hz=10,relative_at_run_start=0,bias_samples=100\r\n");
+    usb_printf("# YAW,source=gyro_z_integrated,rate_hz=400,log_hz=10,relative_at_run_start=0,bias_samples=400\r\n");
     usb_printf("# CALIBRATION,valid=%d,white_left_x10=%ld,black_left_x10=%ld,"
            "white_right_x10=%ld,black_right_x10=%ld\r\n",
            saved_calibration.valid ? 1 : 0,
@@ -568,13 +596,13 @@ static bool export_latest_data(pup_device_t *sensor)
            "odom_x_mm,odom_y_mm,odom_distance_mm,odom_heading_x10,"
            "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery,");
     usb_printf("imu_gyro_x_x10,imu_gyro_y_x10,imu_gyro_z_x10,imu_accel_x,imu_accel_y,imu_accel_z,imu_valid,");
-    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid\r\n");
+    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid,imu_samples,imu_dt_us,imu_max_dt_us,imu_tick_overruns\r\n");
     if (export_pause(&press, sensor)) return true;
     if (latest_run_valid) {
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
         for (uint32_t i = 0; i < run_log_count; ++i) {
             const run_log_record_t *r = &run_log[(oldest + i) % RUN_LOG_CAPACITY];
-            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u\r\n",
+            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu\r\n",
                    (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
                    (int)r->normalized_left_x10, (int)r->normalized_right_x10,
                    (unsigned int)r->line_state, (unsigned int)r->motion_state,
@@ -592,7 +620,11 @@ static bool export_latest_data(pup_device_t *sensor)
                    (unsigned int)r->imu_valid,
                    (long)r->imu_yaw_x10,
                    (int)r->imu_gyro_z_bias_x100,
-                   (unsigned int)r->imu_bias_valid);
+                   (unsigned int)r->imu_bias_valid,
+                   (unsigned long)r->imu_samples,
+                   (unsigned int)r->imu_dt_us,
+                   (unsigned int)r->imu_max_dt_us,
+                   (unsigned long)r->imu_tick_overruns);
             if (!csv_write_ok) {
                 syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR row=%lu",
                        (unsigned long)i);
