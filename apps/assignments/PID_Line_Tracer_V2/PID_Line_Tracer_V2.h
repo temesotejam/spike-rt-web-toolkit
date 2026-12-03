@@ -4,6 +4,7 @@
 #include <kernel.h>
 
 #define MAIN_PRIORITY 5
+#define IMU_PRIORITY 4
 
 #ifndef STACK_SIZE
 #define STACK_SIZE 4096
@@ -12,6 +13,8 @@
 #ifndef TOPPERS_MACRO_ONLY
 extern void Main(intptr_t exinf);
 extern void control_tick_handler(intptr_t exinf);
+extern void imu_tick_handler(intptr_t exinf);
+extern void imu_sampler_task(intptr_t exinf);
 #endif
 
 #endif
