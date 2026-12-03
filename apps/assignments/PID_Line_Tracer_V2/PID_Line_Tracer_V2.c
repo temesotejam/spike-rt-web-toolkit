@@ -1868,6 +1868,11 @@ void Main(intptr_t exinf)
                 hub_display_char('E');
                 syslog(LOG_WARNING,
                        "PID V2 CAL: failed; previous calibration retained; retry available");
+                /* Failure: two descending tones, distinct from success.
+                 * Cancel and program-exit intentionally stay silent. */
+                hub_speaker_play_tone(520, 230);
+                dly_tsk(290000U);
+                hub_speaker_play_tone(330, 350);
             }
 
             dly_tsk(1000000);
