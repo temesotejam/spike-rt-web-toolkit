@@ -1786,8 +1786,8 @@ void Main(intptr_t exinf)
 
     syslog(LOG_NOTICE, "PID V2: encoder odometry + B/D line feedback");
 
+    /* Completion tones are reserved for a fully successful C calibration. */
     hub_speaker_set_volume(5);
-    hub_speaker_play_tone(695, 200);
 
     /* 起動時は実測成功値をデフォルト校正値として使用する。
      * Cモードで校正に成功すれば、その実測値で上書きする。
