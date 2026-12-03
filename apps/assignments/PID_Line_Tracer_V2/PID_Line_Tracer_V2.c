@@ -1785,6 +1785,8 @@ void Main(intptr_t exinf)
                 recovery = false;
                 boundary_ticks = 0;
                 last_direction = 0.0f;
+                last_trusted_steering = 0.0f;
+                have_trusted_boundary = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
                 reflection_filter_initialized = false;
