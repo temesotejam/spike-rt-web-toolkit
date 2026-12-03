@@ -307,6 +307,8 @@ typedef struct {
     uint32_t actual_dt_us;
     uint8_t recovery;
     uint8_t recovery_stage;
+    int8_t line_side_estimate;
+    uint8_t line_confidence;
     int16_t imu_gyro_x_x10;
     int16_t imu_gyro_y_x10;
     int16_t imu_gyro_z_x10;
@@ -427,7 +429,8 @@ static void append_run_log(
     const float gyro[3], const float accel[3], bool imu_valid,
     float imu_yaw_deg, float imu_bias_z_dps, bool imu_bias_valid,
     uint32_t imu_samples, uint16_t imu_dt_us, uint16_t imu_max_dt_us,
-    uint32_t imu_tick_overruns, uint8_t recovery_stage)
+    uint32_t imu_tick_overruns, uint8_t recovery_stage,
+    int line_side_estimate, float line_confidence)
 {
     run_log_record_t *record = &run_log[run_log_write_index];
 
@@ -461,6 +464,9 @@ static void append_run_log(
     record->actual_dt_us = actual_dt_us;
     record->recovery = recovery ? 1U : 0U;
     record->recovery_stage = recovery_stage;
+    record->line_side_estimate = (int8_t)line_side_estimate;
+    record->line_confidence = (uint8_t)clamp_float(
+        line_confidence, 0.0f, 100.0f);
     record->imu_gyro_x_x10 = log_i16(gyro[0] * 10.0f);
     record->imu_gyro_y_x10 = log_i16(gyro[1] * 10.0f);
     record->imu_gyro_z_x10 = log_i16(gyro[2] * 10.0f);
@@ -573,7 +579,7 @@ static bool export_latest_data(pup_device_t *sensor)
     csv_write_ok = true;
     syslog(LOG_NOTICE, "PID V2: CSV export routine entered; samples=%lu",
            (unsigned long)run_log_count);
-    usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,7\r\n");
+    usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,8\r\n");
     usb_printf("# IMU,valid=%u,gyro_unit=deg_per_s_x10,accel_unit=mm_per_s2,axes=hub_xyz\r\n",
                imu_available ? 1U : 0U);
     usb_printf("# YAW,source=gyro_z_integrated,rate_hz=400,log_hz=10,relative_at_run_start=0,bias_samples=400\r\n");
@@ -616,13 +622,13 @@ static bool export_latest_data(pup_device_t *sensor)
            "odom_x_mm,odom_y_mm,odom_distance_mm,odom_heading_x10,"
            "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery,");
     usb_printf("imu_gyro_x_x10,imu_gyro_y_x10,imu_gyro_z_x10,imu_accel_x,imu_accel_y,imu_accel_z,imu_valid,");
-    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid,imu_samples,imu_dt_us,imu_max_dt_us,imu_tick_overruns,recovery_stage\r\n");
+    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid,imu_samples,imu_dt_us,imu_max_dt_us,imu_tick_overruns,recovery_stage,line_side_estimate,line_confidence\r\n");
     if (export_pause(&press, sensor)) return true;
     if (latest_run_valid) {
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
         for (uint32_t i = 0; i < run_log_count; ++i) {
             const run_log_record_t *r = &run_log[(oldest + i) % RUN_LOG_CAPACITY];
-            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u\r\n",
+            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u\r\n",
                    (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
                    (int)r->normalized_left_x10, (int)r->normalized_right_x10,
                    (unsigned int)r->line_state, (unsigned int)r->motion_state,
@@ -645,7 +651,9 @@ static bool export_latest_data(pup_device_t *sensor)
                    (unsigned int)r->imu_dt_us,
                    (unsigned int)r->imu_max_dt_us,
                    (unsigned long)r->imu_tick_overruns,
-                   (unsigned int)r->recovery_stage);
+                   (unsigned int)r->recovery_stage,
+                   (int)r->line_side_estimate,
+                   (unsigned int)r->line_confidence);
             if (!csv_write_ok) {
                 syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR row=%lu",
                        (unsigned long)i);
@@ -2723,7 +2731,7 @@ void Main(intptr_t exinf)
                 imu_gyro_latest, imu_accel, imu_available,
                 imu_yaw_deg, imu_z_bias_dps, imu_bias_valid,
                 imu_samples, imu_dt_us, imu_max_dt_us, imu_tick_overruns,
-                recovery_stage
+                recovery_stage, line_side, side_confidence
             );
         }
         if (++diagnostic_log_ticks >= DIAGNOSTIC_LOG_INTERVAL_TICKS) {
