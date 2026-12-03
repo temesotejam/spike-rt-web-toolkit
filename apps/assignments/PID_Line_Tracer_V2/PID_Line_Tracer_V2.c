@@ -37,7 +37,7 @@
  *   - 基準速度の適応調整とモーター指令値の制限。
  *   - 車輪エンコーダだけを使う差動二輪オドメトリで相対位置・方位を推定。
  *   - B/Dカラーセンサーの左右反射光平均をPID偏差として操舵に使用。
- *   - ライン状態、反射光、PID各項、車輪実測値を50HzでRAMに記録。
+ *   - ライン状態、反射光、PID各項、車輪実測値を10HzでRAMに記録。
  *   - 直前の走行データと校正データをUSBシリアルへCSV出力。
  *   - フォースセンサーCの5秒長押しで、全モードからプログラムを終了。
  *   - Hub RGBライトでB/Dのライン認識状態を待機中・走行中に色表示。
@@ -75,8 +75,8 @@
 
 /* 診断ログの出力頻度は、100Hzの制御ループより低くする */
 #define DIAGNOSTIC_LOG_INTERVAL_TICKS  20U
-#define RUN_LOG_CAPACITY        1024U
-#define RUN_LOG_INTERVAL_TICKS  2U
+#define RUN_LOG_CAPACITY        1800U
+#define RUN_LOG_INTERVAL_TICKS  10U
 
 /* Hubのモード選択ボタンを確認する周期 */
 #define MENU_POLL_US            20000U
@@ -471,7 +471,7 @@ static bool export_latest_data(pup_device_t *sensor)
            (unsigned long)latest_run_error_elapsed_ms,
            (long)latest_run_error_left, (long)latest_run_error_right,
            (unsigned long)latest_force_press_duration_ms);
-    printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=50,capacity=1024\r\n");
+    printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=10,capacity=1800\r\n");
     printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
     printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
     printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
@@ -1856,7 +1856,7 @@ void Main(intptr_t exinf)
                    (int)left_result, (int)right_result);
         }
 
-        /* 50Hz RAM sampling; 5Hz live diagnostics. */
+        /* 10Hz RAM sampling; 5Hz live diagnostics. */
         if (++run_log_ticks >= RUN_LOG_INTERVAL_TICKS || run_log_count == 0) {
             run_log_ticks = 0;
             append_run_log(
