@@ -1137,18 +1137,40 @@ static app_mode_t select_mode(
 /* バイナリセマフォを空の状態にして周期通知を開始する */
 static bool start_control_clock(void)
 {
-    if (ini_sem(SEM_CONTROL_TICK) != E_OK) {
+    if (ini_sem(SEM_CONTROL_TICK) != E_OK) return false;
+    control_tick_overruns = 0;
+    if (imu_available) {
+        if (ini_sem(SEM_IMU_TICK) != E_OK) return false;
+        imu_estimator.last_sample_hrt = 0U;
+        imu_estimator.stationary = false;
+        imu_estimator.running = false;
+        imu_estimator.overruns = 0U;
+        if (act_tsk(IMU_TASK) != E_OK) return false;
+        if (sta_cyc(CYC_IMU_TICK) != E_OK) {
+            ter_tsk(IMU_TASK);
+            return false;
+        }
+    }
+    if (sta_cyc(CYC_CONTROL_TICK) != E_OK) {
+        if (imu_available) {
+            stp_cyc(CYC_IMU_TICK);
+            ter_tsk(IMU_TASK);
+        }
         return false;
     }
-
-    control_tick_overruns = 0;
-    return sta_cyc(CYC_CONTROL_TICK) == E_OK;
+    return true;
 }
 
-/* 周期通知を停止してから、非周期処理のモード選択画面へ戻る */
+/* Stop all periodic sources before returning to menu; terminate the
+ * blocked IMU task so repeated calibration/runs can restart it cleanly. */
 static void stop_control_clock(void)
 {
     stp_cyc(CYC_CONTROL_TICK);
+    if (imu_available) {
+        stp_cyc(CYC_IMU_TICK);
+        ter_tsk(IMU_TASK);
+        ini_sem(SEM_IMU_TICK);
+    }
     ini_sem(SEM_CONTROL_TICK);
 }
 
@@ -1158,6 +1180,70 @@ void control_tick_handler(intptr_t exinf)
 {
     if (isig_sem(SEM_CONTROL_TICK) != E_OK) {
         control_tick_overruns++;
+    }
+}
+
+void imu_tick_handler(intptr_t exinf)
+{
+    (void)exinf;
+    if (isig_sem(SEM_IMU_TICK) != E_OK) {
+        imu_estimator.overruns++;
+    }
+}
+
+/* At 2.5 ms periods, read cached driver gyro samples without I2C calls.
+ * CPU locks only protect the small shared estimator; the IMU API call and
+ * time reading are outside the critical section. */
+void imu_sampler_task(intptr_t exinf)
+{
+    (void)exinf;
+    for (;;) {
+        if (wai_sem(SEM_IMU_TICK) != E_OK) break;
+        if (!imu_available) continue;
+        float gyro[3] = {0.0f, 0.0f, 0.0f};
+        hub_imu_get_angular_velocity(gyro);
+        const uint32_t now_hrt = (uint32_t)fch_hrt();
+        if (loc_cpu() != E_OK) continue;
+        const uint32_t elapsed_us = imu_estimator.last_sample_hrt
+            ? (uint32_t)(now_hrt - imu_estimator.last_sample_hrt)
+            : IMU_PERIOD_US;
+        imu_estimator.last_sample_hrt = now_hrt;
+        for (int k = 0; k < 3; ++k) {
+            imu_estimator.gyro[k] = gyro[k];
+        }
+        imu_estimator.samples++;
+        imu_estimator.dt_us = (uint16_t)(
+            elapsed_us > 65535U ? 65535U : elapsed_us);
+        if (imu_estimator.dt_us > imu_estimator.max_dt_us) {
+            imu_estimator.max_dt_us = imu_estimator.dt_us;
+        }
+        if (imu_estimator.running) {
+            /* Do not integrate an arbitrarily long scheduler stall. */
+            if (elapsed_us > 0U && elapsed_us <= 50000U) {
+                imu_estimator.yaw_deg +=
+                    (gyro[2] - (imu_estimator.bias_valid
+                        ? imu_estimator.z_bias_dps : 0.0f)) *
+                    ((float)elapsed_us / 1000000.0f);
+            }
+        } else if (imu_estimator.stationary &&
+                   fabsf(gyro[0]) <= 5.0f &&
+                   fabsf(gyro[1]) <= 5.0f &&
+                   fabsf(gyro[2]) <= 5.0f) {
+            if (!imu_estimator.bias_valid &&
+                imu_estimator.bias_samples < IMU_BIAS_SAMPLES) {
+                imu_estimator.bias_sum += gyro[2];
+                imu_estimator.bias_samples++;
+                if (imu_estimator.bias_samples == IMU_BIAS_SAMPLES) {
+                    imu_estimator.z_bias_dps =
+                        imu_estimator.bias_sum / (float)IMU_BIAS_SAMPLES;
+                    imu_estimator.bias_valid = true;
+                }
+            }
+        } else if (!imu_estimator.bias_valid) {
+            imu_estimator.bias_samples = 0U;
+            imu_estimator.bias_sum = 0.0f;
+        }
+        unl_cpu();
     }
 }
 
