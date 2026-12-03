@@ -2348,13 +2348,33 @@ void Main(intptr_t exinf)
         }
         /* Brief lighting disturbances should not instantly start recovery.
          * Require several consecutive invalid boundary observations. */
+        /* A persistently symmetric transition is no better than losing
+         * the boundary: avoid driving straight forever on uninformative
+         * 45..70 readings. */
+        const bool transition_uncertain =
+            line_state == LINE_STATE_TRANSITION &&
+            fabsf(normalized_left - normalized_right) < LINE_SIDE_MIN_CONTRAST;
+        if (transition_uncertain) {
+            if (transition_uncertain_ticks < LINE_TRANSITION_HOLD_TICKS)
+                transition_uncertain_ticks++;
+        } else {
+            transition_uncertain_ticks = 0U;
+        }
         const bool boundary_lost =
             opposite || line_state == LINE_STATE_BOTH_WHITE ||
-            line_state == LINE_STATE_BOTH_DARK;
+            line_state == LINE_STATE_BOTH_DARK ||
+            transition_uncertain_ticks >= LINE_TRANSITION_HOLD_TICKS;
         if (!boundary_lost) {
             loss_confirm_ticks = 0U;
         } else if (loss_confirm_ticks < LINE_LOSS_CONFIRM_TICKS) {
             loss_confirm_ticks++;
+        }
+        /* Do not manufacture a large PID turn from symmetric sensor states.
+         * Brief uncertainty uses the last reliable signed error. */
+        if (matched) {
+            last_reliable_error = error;
+        } else if (boundary_lost || transition_uncertain) {
+            error = last_reliable_error;
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
             recovery = true;
@@ -2370,21 +2390,21 @@ void Main(intptr_t exinf)
              * Opposite boundary means it is on the OTHER side. */
             recovery_soft = !opposite && side_confident &&
                 (line_state == LINE_STATE_BOTH_WHITE ||
-                 line_state == LINE_STATE_BOTH_DARK);
+                 line_state == LINE_STATE_BOTH_DARK ||
+                 transition_uncertain);
             recovery_hard_start = recovery_soft ? 0U : now_hrt;
-            if (side_confident || observed_side != 0) {
+            if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE) {
                 recovery_direction = (float)line_side;
-            } else if (have_trusted_boundary && last_trusted_steering != 0.0f) {
-                recovery_direction = last_trusted_steering > 0.0f ? 1.0f : -1.0f;
             } else {
-                /* Unknown: use a short bounded scan, never confident forward
-                 * travel based solely on an ambiguous B/D sensor state. */
+                /* Unknown side: no forward recovery. Search conservatively
+                 * starting from the selected boundary side. */
                 recovery_direction = sign;
             }
             pid_initialized = false;
-            syslog(LOG_NOTICE, "BOUNDARY recovery LS=%s black_side=%d confident=%d soft=%d",
+            syslog(LOG_NOTICE,
+                   "BOUNDARY recovery LS=%s black_side=%d confidence=%ld soft=%d",
                    line_state_name(line_state), line_side,
-                   side_confident ? 1 : 0, recovery_soft ? 1 : 0);
+                   (long)side_confidence, recovery_soft ? 1 : 0);
         }
         const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);
         /* History is updated only with trustworthy boundary observations.
@@ -2441,6 +2461,11 @@ void Main(intptr_t exinf)
                    base_speed > LINE_TRANSITION_MAX_SPEED) {
             base_speed = LINE_TRANSITION_MAX_SPEED;
         }
+        if (!recovery && !matched &&
+            (boundary_lost || transition_uncertain) &&
+            base_speed > UNCERTAIN_BASE_SPEED) {
+            base_speed = UNCERTAIN_BASE_SPEED;
+        }
 
         float steering_limit = MAX_STEERING;
         const float limit_from_min =
@@ -2477,7 +2502,7 @@ void Main(intptr_t exinf)
 
         /* 左右両方のセンサーが黒を検出している間は積分しない。
          * この状態では、左右位置の差を信頼できる形で取得できないため。 */
-        if (!recovery &&
+        if (!recovery && matched &&
             !pushes_high && !pushes_low) {
             integral = integral_candidate;
         }
