@@ -137,6 +137,14 @@
 /* Recovery manoeuvre stages: brake, historical-side pivot, short backtrack,
  * then a wider opposite-side pivot within the existing 3 second bound. */
 #define RECOVERY_BRAKE_US        150000U
+/* Mild loss: retain forward movement while steering back toward the boundary.
+ * Enter hard search only after this short, bounded attempt fails. */
+#define RECOVERY_SOFT_US         400000U
+#define RECOVERY_SOFT_SPEED      55
+#define RECOVERY_SOFT_TURN       25
+#define RECOVERY_SOFT_MAX_MM     35.0f
+/* Distinguish fresh boundary history from old unrelated observations. */
+#define RECOVERY_HISTORY_US      500000U
 #define RECOVERY_PIVOT_END_US    1150000U
 #define RECOVERY_BACK_END_US     1650000U
 #define RECOVERY_PIVOT_DPS       40
@@ -1952,6 +1960,9 @@ void Main(intptr_t exinf)
     uint32_t recovery_start = 0;
     float recovery_distance = 0.0f;
     float recovery_direction = 0.0f;
+    bool recovery_soft = false;
+    uint32_t recovery_hard_start = 0U;
+    uint32_t last_boundary_hrt = 0U;
     float recovery_back_start_mm = 0.0f;
     bool recovery_back_started = false;
     float last_direction = 0.0f;
@@ -2065,6 +2076,8 @@ void Main(intptr_t exinf)
                 last_direction = 0.0f;
                 last_trusted_steering = 0.0f;
                 have_trusted_boundary = false;
+                last_boundary_hrt = 0U;
+                recovery_soft = false;
                 recovery_back_started = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
@@ -2112,6 +2125,8 @@ void Main(intptr_t exinf)
                 last_direction = 0.0f;
                 last_trusted_steering = 0.0f;
                 have_trusted_boundary = false;
+                last_boundary_hrt = 0U;
+                recovery_soft = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
                 reflection_filter_initialized = false;
@@ -2239,7 +2254,12 @@ void Main(intptr_t exinf)
             if (boundary_ticks < RECOVERY_CONFIRM_TICKS) ++boundary_ticks;
             if (boundary_ticks >= RECOVERY_CONFIRM_TICKS && recovery) {
                 recovery = false;
+                recovery_soft = false;
+                recovery_back_started = false;
+                previous_steering = 0.0f;
                 pid_initialized = false;
+                integral = 0.0f;
+                derivative_filtered = 0.0f;
                 loss_confirm_ticks = 0U;
                 syslog(LOG_NOTICE, "BOUNDARY reacquired");
             }
@@ -2262,6 +2282,15 @@ void Main(intptr_t exinf)
             recovery_distance = odometry.distance_mm;
             recovery_back_started = false;
             recovery_back_start_mm = odometry.distance_mm;
+            /* Soft re-entry is useful only for white/dark side deviations
+             * with a recently confirmed correct boundary. Crossing over to
+             * the opposite edge is handled by the stronger search immediately. */
+            recovery_soft = !opposite &&
+                (line_state == LINE_STATE_BOTH_WHITE ||
+                 line_state == LINE_STATE_BOTH_DARK) &&
+                have_trusted_boundary &&
+                (uint32_t)(now_hrt - last_boundary_hrt) <= RECOVERY_HISTORY_US;
+            recovery_hard_start = recovery_soft ? 0U : now_hrt;
             /* Both-white and both-dark indicate which side is likely nearer.
              * For the opposite boundary, prefer a preceding confirmed tracking
              * correction instead of the (now untrustworthy) current error.
@@ -2278,16 +2307,17 @@ void Main(intptr_t exinf)
                 recovery_direction = sign;
             }
             pid_initialized = false;
-            syslog(LOG_NOTICE, "BOUNDARY recovery LS=%s side=%d trusted=%d",
+            syslog(LOG_NOTICE, "BOUNDARY recovery LS=%s side=%d soft=%d trusted=%d",
                    line_state_name(line_state),
                    recovery_direction > 0.0f ? 1 : -1,
-                   have_trusted_boundary ? 1 : 0);
+                   recovery_soft ? 1 : 0, have_trusted_boundary ? 1 : 0);
         }
         const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);
         /* History is updated only with trustworthy boundary observations.
          * The five uncertain samples preceding loss must not poison it. */
         if (!recovery && matched) {
             have_trusted_boundary = true;
+            last_boundary_hrt = now_hrt;
             if (fabsf(error) > LINE_CENTER_DEADBAND) {
                 last_direction = error > 0.0f ? 1.0f : -1.0f;
             }
@@ -2408,35 +2438,58 @@ void Main(intptr_t exinf)
         bool recovery_braking = false;
         if (recovery) {
             const uint32_t recovery_us = (uint32_t)(now_hrt - recovery_start);
-            /* The steering sign here follows wheel differential:
-             * positive means left wheel forward and right wheel backward. */
-            const int32_t pivot_left = recovery_direction > 0.0f
-                ? RECOVERY_PIVOT_DPS : -RECOVERY_PIVOT_DPS;
-            if (recovery_us < RECOVERY_BRAKE_US) {
-                recovery_braking = true;
-                left_speed = 0;
-                right_speed = 0;
-            } else if (recovery_us < RECOVERY_PIVOT_END_US) {
-                left_speed = pivot_left;
-                right_speed = -pivot_left;
-            } else if (recovery_us < RECOVERY_BACK_END_US) {
-                if (!recovery_back_started) {
-                    recovery_back_start_mm = odometry.distance_mm;
-                    recovery_back_started = true;
-                }
-                const float back_mm = fabsf(
-                    odometry.distance_mm - recovery_back_start_mm);
-                if (back_mm < RECOVERY_BACK_MAX_MM) {
-                    left_speed = -RECOVERY_BACK_DPS;
-                    right_speed = -RECOVERY_BACK_DPS;
-                } else {
+            const float advance_mm =
+                fabsf(odometry.distance_mm - recovery_distance);
+            /* A mild deviation gets a short low-speed, forward-only turn.
+             * Escalate if the turn has gone on too long or travelled too far. */
+            if (recovery_soft &&
+                (recovery_us >= RECOVERY_SOFT_US ||
+                 advance_mm >= RECOVERY_SOFT_MAX_MM)) {
+                recovery_soft = false;
+                recovery_hard_start = now_hrt;
+                recovery_back_started = false;
+                syslog(LOG_NOTICE, "BOUNDARY recovery escalating to pivot");
+            }
+
+            if (recovery_soft) {
+                const int32_t correction = recovery_direction > 0.0f
+                    ? RECOVERY_SOFT_TURN : -RECOVERY_SOFT_TURN;
+                left_speed = RECOVERY_SOFT_SPEED + correction;
+                right_speed = RECOVERY_SOFT_SPEED - correction;
+            } else {
+                /* Positive wheel-speed difference is a right turn.
+                 * Search first in the likely direction, then backtrack
+                 * and scan the other side. */
+                const uint32_t hard_us =
+                    (uint32_t)(now_hrt - recovery_hard_start);
+                const int32_t pivot_left = recovery_direction > 0.0f
+                    ? RECOVERY_PIVOT_DPS : -RECOVERY_PIVOT_DPS;
+                if (hard_us < RECOVERY_BRAKE_US) {
                     recovery_braking = true;
                     left_speed = 0;
                     right_speed = 0;
+                } else if (hard_us < RECOVERY_PIVOT_END_US) {
+                    left_speed = pivot_left;
+                    right_speed = -pivot_left;
+                } else if (hard_us < RECOVERY_BACK_END_US) {
+                    if (!recovery_back_started) {
+                        recovery_back_start_mm = odometry.distance_mm;
+                        recovery_back_started = true;
+                    }
+                    const float back_mm = fabsf(
+                        odometry.distance_mm - recovery_back_start_mm);
+                    if (back_mm < RECOVERY_BACK_MAX_MM) {
+                        left_speed = -RECOVERY_BACK_DPS;
+                        right_speed = -RECOVERY_BACK_DPS;
+                    } else {
+                        recovery_braking = true;
+                        left_speed = 0;
+                        right_speed = 0;
+                    }
+                } else {
+                    left_speed = -pivot_left;
+                    right_speed = pivot_left;
                 }
-            } else {
-                left_speed = -pivot_left;
-                right_speed = pivot_left;
             }
         }
 
