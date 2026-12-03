@@ -48,7 +48,10 @@
 #include <stdbool.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <t_syslog.h>
+#include <syssvc/serial.h>
+#include <serial/serial.h>
 
 #include "PID_Line_Tracer_V2.h"
 #include "kernel_cfg.h"
@@ -424,26 +427,51 @@ static const char *run_error_code_name(run_error_code_t code)
     }
 }
 
+/* USB CDCへ直接出力する。syslog用のLogTaskとは別経路でCSVを送る。 */
+static bool usb_printf(const char *format, ...)
+{
+    char buffer[320];
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+
+    if (length < 0) return false;
+    if ((size_t)length >= sizeof(buffer)) return false;
+
+    size_t sent = 0;
+    while (sent < (size_t)length) {
+        ER_UINT result = serial_wri_dat(
+            SIO_USB_PORTID,
+            buffer + sent,
+            (uint_t)((size_t)length - sent)
+        );
+        if (result <= 0) return false;
+        sent += (size_t)result;
+    }
+    return true;
+}
+
 /* 走行終了後に、校正値・直前の走行ログをCSV形式でUSBへ出力する。
  * この処理は周期制御を停止した通常タスク上で実行する。 */
 static bool export_pause(force_press_state_t *state, pup_device_t *sensor)
 {
-    fflush(stdout);
+    /* USB CDC writes are synchronous through serial_wri_dat. */
     dly_tsk(20000U);
     if (update_force_press(state, pup_force_sensor_touched(sensor),
                            (uint32_t)fch_hrt()) != FORCE_PRESS_LONG) {
         return false;
     }
-    printf("\r\n# EXPORT_ABORTED_BY_FORCE_SENSOR_LONG_PRESS\r\n");
-    fflush(stdout);
+    usb_printf("\r\n# EXPORT_ABORTED_BY_FORCE_SENSOR_LONG_PRESS\r\n");
+    /* USB CDC writes are synchronous through serial_wri_dat. */
     return true;
 }
 
 static bool export_latest_data(pup_device_t *sensor)
 {
     force_press_state_t press = {0};
-    printf("\r\n# PID_LINE_TRACER_V2_EXPORT,4\r\n");
-    printf("# CALIBRATION,valid=%d,white_left_x10=%ld,black_left_x10=%ld,"
+    usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,4\r\n");
+    usb_printf("# CALIBRATION,valid=%d,white_left_x10=%ld,black_left_x10=%ld,"
            "white_right_x10=%ld,black_right_x10=%ld\r\n",
            saved_calibration.valid ? 1 : 0,
            (long)(saved_calibration.white_left * 10.0f),
@@ -451,11 +479,11 @@ static bool export_latest_data(pup_device_t *sensor)
            (long)(saved_calibration.white_right * 10.0f),
            (long)(saved_calibration.black_right * 10.0f));
     if (export_pause(&press, sensor)) return true;
-    printf("# SETTINGS,wheel_diameter_mm=%d,wheel_track_mm=%d,"
+    usb_printf("# SETTINGS,wheel_diameter_mm=%d,wheel_track_mm=%d,"
            "kp_x1000=%ld,ki_x1000=%ld,kd_x1000=%ld\r\n",
            (int)WHEEL_DIAMETER_MM, (int)WHEEL_TRACK_MM,
            (long)(KP * 1000.0f), (long)(KI * 1000.0f), (long)(KD * 1000.0f));
-    printf("# RUN,valid=%d,total_samples=%lu,stored_samples=%lu,"
+    usb_printf("# RUN,valid=%d,total_samples=%lu,stored_samples=%lu,"
            "overwritten_samples=%lu,duration_ms=%lu,end_reason=%s\r\n",
            latest_run_valid ? 1 : 0,
            (unsigned long)run_log_total_samples,
@@ -465,19 +493,19 @@ static bool export_latest_data(pup_device_t *sensor)
                (latest_run_end_hrt - latest_run_start_hrt) / 1000U : 0U),
            run_end_reason_name(latest_run_end_reason));
     if (export_pause(&press, sensor)) return true;
-    printf("# RUN_DIAGNOSTIC,code=%s,error_elapsed_ms=%lu,"
+    usb_printf("# RUN_DIAGNOSTIC,code=%s,error_elapsed_ms=%lu,"
            "detail_left=%ld,detail_right=%ld,force_press_ms=%lu\r\n",
            run_error_code_name(latest_run_error_code),
            (unsigned long)latest_run_error_elapsed_ms,
            (long)latest_run_error_left, (long)latest_run_error_right,
            (unsigned long)latest_force_press_duration_ms);
-    printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=10,capacity=1800\r\n");
-    printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
-    printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
-    printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
+    usb_printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=10,capacity=1800\r\n");
+    usb_printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
+    usb_printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
+    usb_printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
     if (export_pause(&press, sensor)) return true;
-    printf("DATA_BEGIN\r\n");
-    printf("elapsed_ms,raw_left,raw_right,norm_left_x10,norm_right_x10,"
+    usb_printf("DATA_BEGIN\r\n");
+    usb_printf("elapsed_ms,raw_left,raw_right,norm_left_x10,norm_right_x10,"
            "line_state,motion_state,error_x10,steering_x10,motor_left,motor_right,"
            "odom_x_mm,odom_y_mm,odom_distance_mm,odom_heading_x10,"
            "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery\r\n");
@@ -486,7 +514,7 @@ static bool export_latest_data(pup_device_t *sensor)
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
         for (uint32_t i = 0; i < run_log_count; ++i) {
             const run_log_record_t *r = &run_log[(oldest + i) % RUN_LOG_CAPACITY];
-            printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u\r\n",
+            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u\r\n",
                    (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
                    (int)r->normalized_left_x10, (int)r->normalized_right_x10,
                    (unsigned int)r->line_state, (unsigned int)r->motion_state,
@@ -502,8 +530,8 @@ static bool export_latest_data(pup_device_t *sensor)
             if (export_pause(&press, sensor)) return true;
         }
     }
-    printf("DATA_END\r\n# EXPORT_COMPLETE\r\n");
-    fflush(stdout);
+    usb_printf("DATA_END\r\n# EXPORT_COMPLETE\r\n");
+    /* USB CDC writes are synchronous through serial_wri_dat. */
     return false;
 }
 
