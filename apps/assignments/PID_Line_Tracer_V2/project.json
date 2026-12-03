@@ -1,7 +1,7 @@
 {
   "id": "PID_Line_Tracer_V2",
   "name": "PID_Line_Tracer_V2",
-  "description": "SPIKE-RT v0.2.0境界追従PID。A/Eモータ、B/Dカラー、Cフォース。停止・その場旋回・短距離後退による復帰、100Hz走行制御、独立400Hz IMU角速度読取とYaw積分、10Hz CSVログ。",
-  "warning": "IMUジャイロZ軸が機体Yaw軸に対応する向きを想定。400Hzはアプリ取得周期であり、異なる新規IMUサンプルの400Hz取得は実機未検証。IMUオフセットは停止中に校正（約1秒）。校正前のYawは参考値。USB CSV転送完了要確認。",
+  "description": "SPIKE-RT V2 境界追従PID、100Hz制御、400HzジャイロYaw推定、10Hz CSV記録。Cモード校正は白黒ライン横断→停止・300ms静止確認→400サンプル（約1秒）のジャイロZオフセット校正→成功時に2音を鳴らす。",
+  "warning": "校正時はライン横断後に機体を動かさず、ジャイロ校正を完了させてください。IMUが利用できない場合、または静止条件が成立しない場合、Cモードは失敗とし新校正値を反映しません。400Hzはアプリ取得周期で、異なるIMU生サンプルの400Hz取得は実機未検証。",
   "origin": "https://github.com/kouhei1970/pid_exercise"
 }
