@@ -147,6 +147,9 @@
 #define RECOVERY_REJOIN_SPEED    65
 /* Distinguish fresh boundary history from old unrelated observations. */
 #define RECOVERY_HISTORY_US      500000U
+#define LINE_SIDE_MIN_CONTRAST   25.0f
+#define LINE_SIDE_MAX_MM         30.0f
+#define LINE_SIDE_MAX_HEADING_DEG 15.0f
 #define RECOVERY_PIVOT_END_US    1150000U
 #define RECOVERY_BACK_END_US     1650000U
 #define RECOVERY_PIVOT_DPS       40
@@ -1968,6 +1971,12 @@ void Main(intptr_t exinf)
     bool recovery_soft = false;
     uint32_t recovery_hard_start = 0U;
     uint32_t last_boundary_hrt = 0U;
+    /* Physical location of the black line relative to sensor pair:
+     * -1 left(B), +1 right(D), 0 unknown. */
+    int line_side = 0;
+    uint32_t line_side_hrt = 0U;
+    float line_side_distance_mm = 0.0f;
+    float line_side_heading_rad = 0.0f;
     uint32_t recovery_resume_hrt = 0U;
     float recovery_back_start_mm = 0.0f;
     bool recovery_back_started = false;
@@ -2083,6 +2092,8 @@ void Main(intptr_t exinf)
                 last_trusted_steering = 0.0f;
                 have_trusted_boundary = false;
                 last_boundary_hrt = 0U;
+                line_side = 0;
+                line_side_hrt = 0U;
                 recovery_resume_hrt = 0U;
                 recovery_soft = false;
                 recovery_back_started = false;
@@ -2258,6 +2269,32 @@ void Main(intptr_t exinf)
         float error = sign * ((normalized_left + normalized_right) * 0.5f - 50.0f);
         const bool matched = correct_boundary(line_state, right_boundary);
         const bool opposite = line_state == (right_boundary ? LINE_STATE_RIGHT_EDGE : LINE_STATE_LEFT_EDGE);
+
+        /* An identical BOTH_WHITE/BOTH_DARK reading may result from either
+         * physical side. Preserve the most recent asymmetric evidence,
+         * including the opposite boundary, rather than mapping the state to
+         * a fixed direction based on L/R mode. */
+        int observed_side = 0;
+        if (line_state == LINE_STATE_RIGHT_EDGE) observed_side = 1;
+        else if (line_state == LINE_STATE_LEFT_EDGE) observed_side = -1;
+        else if (line_state == LINE_STATE_TRANSITION &&
+                 fabsf(normalized_left - normalized_right) >= LINE_SIDE_MIN_CONTRAST) {
+            observed_side = normalized_left > normalized_right ? 1 : -1;
+        }
+        if (observed_side != 0) {
+            line_side = observed_side;
+            line_side_hrt = now_hrt;
+            line_side_distance_mm = odometry.distance_mm;
+            line_side_heading_rad = odometry.heading_rad;
+        }
+        float side_heading_change = odometry.heading_rad - line_side_heading_rad;
+        while (side_heading_change > ODOM_PI) side_heading_change -= 2.0f * ODOM_PI;
+        while (side_heading_change < -ODOM_PI) side_heading_change += 2.0f * ODOM_PI;
+        const bool side_confident =
+            line_side != 0 && line_side_hrt != 0U &&
+            (uint32_t)(now_hrt - line_side_hrt) <= RECOVERY_HISTORY_US &&
+            fabsf(odometry.distance_mm - line_side_distance_mm) <= LINE_SIDE_MAX_MM &&
+            fabsf(side_heading_change * ODOM_RAD_TO_DEG) <= LINE_SIDE_MAX_HEADING_DEG;
         if (matched) {
             if (boundary_ticks < RECOVERY_CONFIRM_TICKS) ++boundary_ticks;
             if (boundary_ticks >= RECOVERY_CONFIRM_TICKS && recovery) {
@@ -2294,32 +2331,26 @@ void Main(intptr_t exinf)
             /* Soft re-entry is useful only for white/dark side deviations
              * with a recently confirmed correct boundary. Crossing over to
              * the opposite edge is handled by the stronger search immediately. */
-            recovery_soft = !opposite &&
+            /* Only allow forward soft-recovery when the line side is
+             * actually observable or remains plausible from recent motion.
+             * Opposite boundary means it is on the OTHER side. */
+            recovery_soft = !opposite && side_confident &&
                 (line_state == LINE_STATE_BOTH_WHITE ||
-                 line_state == LINE_STATE_BOTH_DARK) &&
-                have_trusted_boundary &&
-                (uint32_t)(now_hrt - last_boundary_hrt) <= RECOVERY_HISTORY_US;
+                 line_state == LINE_STATE_BOTH_DARK);
             recovery_hard_start = recovery_soft ? 0U : now_hrt;
-            /* Both-white and both-dark indicate which side is likely nearer.
-             * For the opposite boundary, prefer a preceding confirmed tracking
-             * correction instead of the (now untrustworthy) current error.
-             * Positive steering makes the left wheel faster (right turn). */
-            if (line_state == LINE_STATE_BOTH_WHITE) {
-                recovery_direction = sign;
-            } else if (line_state == LINE_STATE_BOTH_DARK) {
-                recovery_direction = -sign;
+            if (side_confident || observed_side != 0) {
+                recovery_direction = (float)line_side;
             } else if (have_trusted_boundary && last_trusted_steering != 0.0f) {
                 recovery_direction = last_trusted_steering > 0.0f ? 1.0f : -1.0f;
-            } else if (have_trusted_boundary && last_direction != 0.0f) {
-                recovery_direction = last_direction;
             } else {
+                /* Unknown: use a short bounded scan, never confident forward
+                 * travel based solely on an ambiguous B/D sensor state. */
                 recovery_direction = sign;
             }
             pid_initialized = false;
-            syslog(LOG_NOTICE, "BOUNDARY recovery LS=%s side=%d soft=%d trusted=%d",
-                   line_state_name(line_state),
-                   recovery_direction > 0.0f ? 1 : -1,
-                   recovery_soft ? 1 : 0, have_trusted_boundary ? 1 : 0);
+            syslog(LOG_NOTICE, "BOUNDARY recovery LS=%s black_side=%d confident=%d soft=%d",
+                   line_state_name(line_state), line_side,
+                   side_confident ? 1 : 0, recovery_soft ? 1 : 0);
         }
         const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);
         /* History is updated only with trustworthy boundary observations.
