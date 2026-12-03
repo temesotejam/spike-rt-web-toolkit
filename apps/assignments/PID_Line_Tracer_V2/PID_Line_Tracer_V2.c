@@ -78,7 +78,7 @@
 #define CONTROL_DT_MAX_US       50000U
 
 /* 診断ログの出力頻度は、100Hzの制御ループより低くする */
-#define DIAGNOSTIC_LOG_INTERVAL_TICKS  20U
+#define DIAGNOSTIC_LOG_INTERVAL_TICKS  100U
 #define RUN_LOG_CAPACITY        1800U
 #define RUN_LOG_INTERVAL_TICKS  10U
 
@@ -434,6 +434,8 @@ static const char *run_error_code_name(run_error_code_t code)
 #define PID_V2_CSV_USB_PORT_ID 2
 
 /* USB CDCへ直接出力する。syslog用のLogTaskとは別経路でCSVを送る。 */
+static bool csv_write_ok = true;
+
 static bool usb_printf(const char *format, ...)
 {
     char buffer[320];
@@ -442,8 +444,10 @@ static bool usb_printf(const char *format, ...)
     int length = vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
 
-    if (length < 0) return false;
-    if ((size_t)length >= sizeof(buffer)) return false;
+    if (length < 0 || (size_t)length >= sizeof(buffer)) {
+        csv_write_ok = false;
+        return false;
+    }
 
     size_t sent = 0;
     while (sent < (size_t)length) {
@@ -452,7 +456,10 @@ static bool usb_printf(const char *format, ...)
             buffer + sent,
             (uint_t)((size_t)length - sent)
         );
-        if (result <= 0) return false;
+        if (result <= 0) {
+            csv_write_ok = false;
+            return false;
+        }
         sent += (size_t)result;
     }
     return true;
@@ -476,6 +483,7 @@ static bool export_pause(force_press_state_t *state, pup_device_t *sensor)
 static bool export_latest_data(pup_device_t *sensor)
 {
     force_press_state_t press = {0};
+    csv_write_ok = true;
     syslog(LOG_NOTICE, "PID V2: CSV export routine entered; samples=%lu",
            (unsigned long)run_log_count);
     usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,4\r\n");
@@ -535,11 +543,38 @@ static bool export_latest_data(pup_device_t *sensor)
                    (long)r->left_count_deg, (long)r->right_count_deg,
                    (int)r->p_x10, (int)r->i_x10, (int)r->d_x10,
                    (unsigned long)r->actual_dt_us, (unsigned int)r->recovery);
+            if (!csv_write_ok) {
+                syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR row=%lu",
+                       (unsigned long)i);
+                hub_display_char('E');
+                return false;
+            }
             if (export_pause(&press, sensor)) return true;
+            /* 10 rows per burst; yield for USB and the host receiver. */
+            if ((i + 1U) % 10U == 0U) {
+                dly_tsk(20000U);
+            }
+            if ((i + 1U) % 50U == 0U) {
+                usb_printf("# EXPORT_PROGRESS,rows=%lu,total=%lu\r\n",
+                           (unsigned long)(i + 1U),
+                           (unsigned long)run_log_count);
+            }
         }
     }
-    usb_printf("DATA_END\r\n# EXPORT_COMPLETE\r\n");
-    /* USB CDC writes are synchronous through serial_wri_dat. */
+    if (!csv_write_ok) {
+        syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR before footer");
+        hub_display_char('E');
+        return false;
+    }
+    usb_printf("DATA_END\r\n# EXPORT_COMPLETE,rows=%lu\r\n",
+               (unsigned long)(latest_run_valid ? run_log_count : 0U));
+    if (!csv_write_ok) {
+        syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR footer");
+        hub_display_char('E');
+        return false;
+    }
+    syslog(LOG_NOTICE, "PID V2: CSV export queued; rows=%lu",
+           (unsigned long)(latest_run_valid ? run_log_count : 0U));
     return false;
 }
 
@@ -1997,7 +2032,7 @@ void Main(intptr_t exinf)
                    (int)left_result, (int)right_result);
         }
 
-        /* 10Hz RAM sampling; 5Hz live diagnostics. */
+        /* 10Hz RAM sampling; 1Hz live diagnostics. */
         if (++run_log_ticks >= RUN_LOG_INTERVAL_TICKS || run_log_count == 0) {
             run_log_ticks = 0;
             append_run_log(
