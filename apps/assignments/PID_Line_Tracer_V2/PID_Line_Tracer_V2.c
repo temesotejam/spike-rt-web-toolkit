@@ -132,6 +132,9 @@
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
 #define LINE_WHITE_THRESHOLD     70.0f
+/* Suppress brief reflections/shadows without changing black/white calibration. */
+#define REFLECTION_FILTER_TAU_S  0.030f
+#define LINE_LOSS_CONFIRM_TICKS  5U
 #define RECOVERY_MAX_MM          120.0f
 #define RECOVERY_MAX_US          3000000U
 #define RECOVERY_CONFIRM_TICKS   3U
@@ -1623,6 +1626,10 @@ void Main(intptr_t exinf)
     bool run_finished = false;
     bool pid_initialized = false;
     bool overrun_warning_sent = false;
+    bool reflection_filter_initialized = false;
+    float filtered_left = 0.0f;
+    float filtered_right = 0.0f;
+    unsigned int loss_confirm_ticks = 0U;
     uint32_t run_start_hrt = 0;
     force_press_state_t force_press = {0};
     uint32_t reported_overruns = 0;
@@ -1774,6 +1781,8 @@ void Main(intptr_t exinf)
                 last_direction = 0.0f;
                 previous_steering = 0.0f;
                 pid_initialized = false;
+                reflection_filter_initialized = false;
+                loss_confirm_ticks = 0U;
                 reset_odometry(&odometry);
 
                 syslog(LOG_NOTICE,
@@ -1852,13 +1861,26 @@ void Main(intptr_t exinf)
             continue;
         }
 
+        /* Keep the raw readings in the CSV, but use a 30 ms low-pass filter
+         * for steering and line-state transitions. This rejects isolated
+         * reflections from room lighting without moving calibration targets. */
+        if (!reflection_filter_initialized) {
+            filtered_left = (float)reflection_left;
+            filtered_right = (float)reflection_right;
+            reflection_filter_initialized = true;
+        } else {
+            const float a = clamp_float(
+                dt / (REFLECTION_FILTER_TAU_S + dt), 0.0f, 1.0f);
+            filtered_left += a * ((float)reflection_left - filtered_left);
+            filtered_right += a * ((float)reflection_right - filtered_right);
+        }
         const float normalized_left = normalize_reflection(
-            reflection_left,
+            (int32_t)(filtered_left + 0.5f),
             saved_calibration.black_left,
             saved_calibration.white_left
         );
         const float normalized_right = normalize_reflection(
-            reflection_right,
+            (int32_t)(filtered_right + 0.5f),
             saved_calibration.black_right,
             saved_calibration.white_right
         );
@@ -1874,13 +1896,23 @@ void Main(intptr_t exinf)
             if (boundary_ticks >= RECOVERY_CONFIRM_TICKS && recovery) {
                 recovery = false;
                 pid_initialized = false;
+                loss_confirm_ticks = 0U;
                 syslog(LOG_NOTICE, "BOUNDARY reacquired");
             }
         } else {
             boundary_ticks = 0;
         }
-        if (!recovery && (opposite || line_state == LINE_STATE_BOTH_WHITE ||
-                          line_state == LINE_STATE_BOTH_DARK)) {
+        /* Brief lighting disturbances should not instantly start recovery.
+         * Require several consecutive invalid boundary observations. */
+        const bool boundary_lost =
+            opposite || line_state == LINE_STATE_BOTH_WHITE ||
+            line_state == LINE_STATE_BOTH_DARK;
+        if (!boundary_lost) {
+            loss_confirm_ticks = 0U;
+        } else if (loss_confirm_ticks < LINE_LOSS_CONFIRM_TICKS) {
+            loss_confirm_ticks++;
+        }
+        if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
             recovery = true;
             recovery_start = now_hrt;
             recovery_distance = odometry.distance_mm;
