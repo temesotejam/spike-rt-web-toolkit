@@ -1992,11 +1992,16 @@ void Main(intptr_t exinf)
         /* Motion state is computed from the filtered curvature below. */
 
         if (!running) {
-            if (imu_available && loc_cpu() == E_OK) {
-                imu_estimator.stationary =
-                    abs_int32(pup_motor_get_speed(motor_left)) <= IMU_STATIONARY_DPS &&
-                    abs_int32(pup_motor_get_speed(motor_right)) <= IMU_STATIONARY_DPS;
-                unl_cpu();
+            if (imu_available) {
+                const int32_t measured_left = pup_motor_get_speed(motor_left);
+                const int32_t measured_right = pup_motor_get_speed(motor_right);
+                const bool is_stationary =
+                    abs_int32(measured_left) <= IMU_STATIONARY_DPS &&
+                    abs_int32(measured_right) <= IMU_STATIONARY_DPS;
+                if (loc_cpu() == E_OK) {
+                    imu_estimator.stationary = is_stationary;
+                    unl_cpu();
+                }
             }
             /* モーター停止中もB/Dの認識状態を表示し、走行前にラインとの位置関係を確認する。 */
             const int32_t idle_left =
