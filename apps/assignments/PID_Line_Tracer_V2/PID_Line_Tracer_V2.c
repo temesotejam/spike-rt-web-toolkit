@@ -130,6 +130,14 @@
 #define RECOVERY_BIAS           18.0f
 /* Use confirmed boundary observations to retain the likely side of the line. */
 #define RECOVERY_INITIAL_BIAS_US 1200000U
+/* Recovery manoeuvre stages: brake, historical-side pivot, short backtrack,
+ * then a wider opposite-side pivot within the existing 3 second bound. */
+#define RECOVERY_BRAKE_US        150000U
+#define RECOVERY_PIVOT_END_US    1150000U
+#define RECOVERY_BACK_END_US     1650000U
+#define RECOVERY_PIVOT_DPS       40
+#define RECOVERY_BACK_DPS        40
+#define RECOVERY_BACK_MAX_MM     30.0f
 #define STEERING_SLEW_DPS2      350.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -1643,6 +1651,8 @@ void Main(intptr_t exinf)
     uint32_t recovery_start = 0;
     float recovery_distance = 0.0f;
     float recovery_direction = 0.0f;
+    float recovery_back_start_mm = 0.0f;
+    bool recovery_back_started = false;
     float last_direction = 0.0f;
     float last_trusted_steering = 0.0f;
     bool have_trusted_boundary = false;
@@ -1750,6 +1760,7 @@ void Main(intptr_t exinf)
                 last_direction = 0.0f;
                 last_trusted_steering = 0.0f;
                 have_trusted_boundary = false;
+                recovery_back_started = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
 
@@ -1924,6 +1935,8 @@ void Main(intptr_t exinf)
             recovery = true;
             recovery_start = now_hrt;
             recovery_distance = odometry.distance_mm;
+            recovery_back_started = false;
+            recovery_back_start_mm = odometry.distance_mm;
             /* Both-white and both-dark indicate which side is likely nearer.
              * For the opposite boundary, prefer a preceding confirmed tracking
              * correction instead of the (now untrustworthy) current error.
@@ -2026,8 +2039,8 @@ void Main(intptr_t exinf)
 
         float steering;
         if (recovery) {
-            /* Bounded search, initially toward the last known boundary.
-             * Reverse search direction once if the first sweep fails. */
+            /* The recovery motor commands below bypass the normal positive
+             * speed clamp, allowing a brake, pivot and short reverse. */
             uint32_t lost_us = now_hrt - recovery_start;
             float lost_mm = fabsf(odometry.distance_mm - recovery_distance);
             if (lost_us >= RECOVERY_MAX_US || lost_mm >= RECOVERY_MAX_MM) {
@@ -2044,11 +2057,7 @@ void Main(intptr_t exinf)
                        (long)(normalized_right * 10.0f));
                 break;
             }
-            float direction = recovery_direction;
-            /* Explore the historically likely side first, then the other
-             * side if the initial sweep did not reacquire the boundary. */
-            if (lost_us >= RECOVERY_INITIAL_BIAS_US) direction = -direction;
-            steering = matched ? 0.0f : direction * RECOVERY_BIAS;
+            steering = 0.0f;
         } else {
             steering = p_term + KI * integral + d_term;
         }
@@ -2058,7 +2067,7 @@ void Main(intptr_t exinf)
         steering = clamp_float(steering, previous_steering - max_step,
                                previous_steering + max_step);
         steering = clamp_float(steering, -steering_limit, steering_limit);
-        previous_steering = steering;
+        previous_steering = recovery ? 0.0f : steering;
         if (!recovery && matched && fabsf(steering) > 1.0f) {
             last_trusted_steering = steering;
         }
@@ -2071,10 +2080,47 @@ void Main(intptr_t exinf)
         left_speed = clamp_speed(left_speed);
         right_speed = clamp_speed(right_speed);
 
-        const pbio_error_t left_result =
-            pup_motor_set_speed(motor_left, left_speed);
-        const pbio_error_t right_result =
-            pup_motor_set_speed(motor_right, right_speed);
+        bool recovery_braking = false;
+        if (recovery) {
+            const uint32_t recovery_us = (uint32_t)(now_hrt - recovery_start);
+            /* The steering sign here follows wheel differential:
+             * positive means left wheel forward and right wheel backward. */
+            const int32_t pivot_left = recovery_direction > 0.0f
+                ? RECOVERY_PIVOT_DPS : -RECOVERY_PIVOT_DPS;
+            if (recovery_us < RECOVERY_BRAKE_US) {
+                recovery_braking = true;
+                left_speed = 0;
+                right_speed = 0;
+            } else if (recovery_us < RECOVERY_PIVOT_END_US) {
+                left_speed = pivot_left;
+                right_speed = -pivot_left;
+            } else if (recovery_us < RECOVERY_BACK_END_US) {
+                if (!recovery_back_started) {
+                    recovery_back_start_mm = odometry.distance_mm;
+                    recovery_back_started = true;
+                }
+                const float back_mm = fabsf(
+                    odometry.distance_mm - recovery_back_start_mm);
+                if (back_mm < RECOVERY_BACK_MAX_MM) {
+                    left_speed = -RECOVERY_BACK_DPS;
+                    right_speed = -RECOVERY_BACK_DPS;
+                } else {
+                    recovery_braking = true;
+                    left_speed = 0;
+                    right_speed = 0;
+                }
+            } else {
+                left_speed = -pivot_left;
+                right_speed = pivot_left;
+            }
+        }
+
+        const pbio_error_t left_result = recovery_braking
+            ? pup_motor_brake(motor_left)
+            : pup_motor_set_speed(motor_left, left_speed);
+        const pbio_error_t right_result = recovery_braking
+            ? pup_motor_brake(motor_right)
+            : pup_motor_set_speed(motor_right, right_speed);
 
         if (left_result != PBIO_SUCCESS ||
             right_result != PBIO_SUCCESS) {
