@@ -2133,6 +2133,7 @@ void Main(intptr_t exinf)
                 last_trusted_steering = 0.0f;
                 have_trusted_boundary = false;
                 last_boundary_hrt = 0U;
+                recovery_resume_hrt = 0U;
                 recovery_soft = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
