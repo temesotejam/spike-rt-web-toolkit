@@ -1573,6 +1573,132 @@ static calibration_result_t calibrate_across_line(
     return CAL_RESULT_OK;
 }
 
+/* C-mode stage 2: the line crossing has already finished and both
+ * motors have been braked. Re-estimate gyro Z while entirely stationary.
+ * Leave the old correction intact if this stage is cancelled or fails. */
+static calibration_result_t calibrate_stationary_gyro(
+    pup_motor_t *motor_left,
+    pup_motor_t *motor_right,
+    pup_device_t *start_stop_sensor)
+{
+    if (!imu_available) {
+        syslog(LOG_ERROR, "PID V2 CAL: IMU unavailable; gyro calibration failed");
+        return CAL_RESULT_FAILED;
+    }
+
+    const uint32_t settle_start = (uint32_t)fch_hrt();
+    const uint32_t settle_timeout_us = 2000000U;
+    const uint32_t sample_timeout_us = 5000000U;
+    const uint32_t settle_required_us = 300000U;
+    uint32_t still_since = 0U;
+    force_press_state_t force_press = {0};
+
+    pup_motor_brake(motor_left);
+    pup_motor_brake(motor_right);
+    hub_display_char('G');
+    syslog(LOG_NOTICE, "PID V2 CAL: line done; braking, wait for stationary gyro calibration");
+
+    /* Ignore immediate post-brake motion. Require 300 ms continuous rest. */
+    for (;;) {
+        if (!wait_control_tick()) return CAL_RESULT_FAILED;
+        const uint32_t now = (uint32_t)fch_hrt();
+        if (center_button_pressed()) return CAL_RESULT_CANCELLED;
+        if (update_force_press(&force_press,
+                pup_force_sensor_touched(start_stop_sensor), now) == FORCE_PRESS_LONG) {
+            return CAL_RESULT_EXIT;
+        }
+
+        const int32_t vl = pup_motor_get_speed(motor_left);
+        const int32_t vr = pup_motor_get_speed(motor_right);
+        float gyro[3] = {0.0f, 0.0f, 0.0f};
+        hub_imu_get_angular_velocity(gyro);
+        const bool still =
+            abs_int32(vl) <= IMU_STATIONARY_DPS &&
+            abs_int32(vr) <= IMU_STATIONARY_DPS &&
+            fabsf(gyro[0]) <= 5.0f &&
+            fabsf(gyro[1]) <= 5.0f &&
+            fabsf(gyro[2]) <= 5.0f;
+        if (still) {
+            if (!still_since) still_since = now;
+            if ((uint32_t)(now - still_since) >= settle_required_us) break;
+        } else {
+            still_since = 0U;
+        }
+        if ((uint32_t)(now - settle_start) >= settle_timeout_us) {
+            syslog(LOG_WARNING, "PID V2 CAL: gyro did not settle");
+            return CAL_RESULT_FAILED;
+        }
+    }
+
+    /* The IMU task exclusively collects 400 stable samples at 400 Hz. */
+    float old_bias = 0.0f;
+    bool old_valid = false;
+    if (loc_cpu() != E_OK) return CAL_RESULT_FAILED;
+    old_bias = imu_estimator.z_bias_dps;
+    old_valid = imu_estimator.bias_valid;
+    imu_estimator.bias_samples = 0U;
+    imu_estimator.bias_sum = 0.0f;
+    imu_estimator.bias_valid = false;
+    imu_estimator.stationary = true;
+    imu_estimator.running = false;
+    unl_cpu();
+
+    const uint32_t sample_start = (uint32_t)fch_hrt();
+    calibration_result_t outcome = CAL_RESULT_FAILED;
+    for (;;) {
+        if (!wait_control_tick()) break;
+        const uint32_t now = (uint32_t)fch_hrt();
+        if (center_button_pressed()) {
+            outcome = CAL_RESULT_CANCELLED;
+            break;
+        }
+        if (update_force_press(&force_press,
+                pup_force_sensor_touched(start_stop_sensor), now) == FORCE_PRESS_LONG) {
+            outcome = CAL_RESULT_EXIT;
+            break;
+        }
+        const bool motor_still =
+            abs_int32(pup_motor_get_speed(motor_left)) <= IMU_STATIONARY_DPS &&
+            abs_int32(pup_motor_get_speed(motor_right)) <= IMU_STATIONARY_DPS;
+        bool ready = false;
+        uint32_t count = 0U;
+        if (loc_cpu() != E_OK) break;
+        imu_estimator.stationary = motor_still;
+        ready = imu_estimator.bias_valid;
+        count = imu_estimator.bias_samples;
+        unl_cpu();
+        if (ready && count == IMU_BIAS_SAMPLES) {
+            outcome = CAL_RESULT_OK;
+            break;
+        }
+        if ((uint32_t)(now - sample_start) >= sample_timeout_us) {
+            syslog(LOG_WARNING,
+                   "PID V2 CAL: gyro sample timeout samples=%lu",
+                   (unsigned long)count);
+            break;
+        }
+    }
+
+    float bias = 0.0f;
+    if (loc_cpu() != E_OK) return CAL_RESULT_FAILED;
+    imu_estimator.stationary = false;
+    if (outcome != CAL_RESULT_OK) {
+        imu_estimator.z_bias_dps = old_bias;
+        imu_estimator.bias_valid = old_valid;
+        imu_estimator.bias_samples = old_valid ? IMU_BIAS_SAMPLES : 0U;
+        imu_estimator.bias_sum = old_valid ? old_bias * (float)IMU_BIAS_SAMPLES : 0.0f;
+    }
+    bias = imu_estimator.z_bias_dps;
+    unl_cpu();
+
+    if (outcome == CAL_RESULT_OK) {
+        syslog(LOG_NOTICE,
+               "PID V2 CAL: gyro Z bias x100=%ld samples=%u",
+               (long)(bias * 100.0f), (unsigned int)IMU_BIAS_SAMPLES);
+    }
+    return outcome;
+}
+
 /* 各センサーの生の反射光を共通の0～100の尺度に変換する。
  * 0 = 校正した黒、100 = 校正した白。 */
 static float normalize_reflection(
@@ -1692,7 +1818,7 @@ void Main(intptr_t exinf)
             }
 
             line_calibration_t candidate = {0};
-            const calibration_result_t result =
+            calibration_result_t result =
                 calibrate_across_line(
                     motor_left,
                     motor_right,
@@ -1701,6 +1827,13 @@ void Main(intptr_t exinf)
                     start_stop_sensor,
                     &candidate
                 );
+
+            /* Stage two is only executed if the white/black line crossing
+             * succeeded. Do not commit either calibration on IMU failure. */
+            if (result == CAL_RESULT_OK) {
+                result = calibrate_stationary_gyro(
+                    motor_left, motor_right, start_stop_sensor);
+            }
 
             stop_control_clock();
             pup_motor_brake(motor_left);
@@ -1720,7 +1853,11 @@ void Main(intptr_t exinf)
 
                 hub_display_char('O');
                 syslog(LOG_NOTICE,
-                       "PID V2 CAL: success; return to mode menu");
+                       "PID V2 CAL: line + gyro calibration complete; return to mode menu");
+                /* Sound only after both calibration stages have succeeded. */
+                hub_speaker_play_tone(880, 180);
+                dly_tsk(240000U);
+                hub_speaker_play_tone(1175, 250);
             } else if (result == CAL_RESULT_CANCELLED) {
                 next_menu_selection = MODE_CALIBRATION;
                 hub_display_char('X');
