@@ -60,6 +60,7 @@
 #include "spike/pup/colorsensor.h"
 #include "spike/pup/forcesensor.h"
 #include "spike/hub/button.h"
+#include "spike/hub/battery.h"
 #include "spike/hub/display.h"
 #include "spike/hub/speaker.h"
 #include "spike/hub/light.h"
@@ -143,7 +144,8 @@ typedef enum {
     MODE_CALIBRATION = 1,
     MODE_EXPORT_DATA = 2,
     MODE_RIGHT_BOUNDARY = 3,
-    MODE_EXIT = 4
+    MODE_BATTERY = 4,
+    MODE_EXIT = 5
 } app_mode_t;
 
 typedef enum {
@@ -833,6 +835,8 @@ static void show_selected_mode(app_mode_t selected)
         hub_display_char('D');
     } else if (selected == MODE_RIGHT_BOUNDARY) {
         hub_display_char('R');
+    } else if (selected == MODE_BATTERY) {
+        hub_display_char('B');
     } else {
         hub_display_char('L');
     }
@@ -846,11 +850,90 @@ static const char *selected_mode_name(app_mode_t selected)
     if (selected == MODE_EXPORT_DATA) {
         return "DATA EXPORT";
     }
+    if (selected == MODE_BATTERY) {
+        return "BATTERY";
+    }
     return selected == MODE_RIGHT_BOUNDARY ? "RIGHT BOUNDARY" : "LEFT BOUNDARY";
 }
 
 /* 左右ボタンで3つのモードを選び、中央ボタンで決定する。
  * L=ライントレース、C=校正、D=走行・校正データのUSB出力。 */
+/* バッテリー状態を指定された電圧しきい値で4段階に分類する。 */
+static const char *battery_status_name(uint16_t voltage_mv)
+{
+    if (voltage_mv >= 8000U) return "HIGH";
+    if (voltage_mv >= 7500U) return "NORMAL";
+    if (voltage_mv >= 7000U) return "LOW";
+    return "CHARGE";
+}
+
+/* バッテリー表示モード。
+ * 数字は0.1V単位（例: 78 = 7.8V）、RGBライトは電圧帯を示す。
+ * 中央ボタンでモード選択へ戻り、フォースセンサー5秒長押しで終了する。 */
+static bool show_battery_mode(pup_device_t *start_stop_sensor)
+{
+    uint32_t previous_buttons = 0U;
+    uint32_t last_update_hrt = 0U;
+    force_press_state_t force_press = {0};
+
+    clear_line_status_light();
+    syslog(LOG_NOTICE,
+           "PID V2: BATTERY mode; >=8.0V HIGH, >=7.5V NORMAL, >=7.0V LOW, <7.0V CHARGE");
+
+    while (1) {
+        const uint32_t now_hrt = (uint32_t)fch_hrt();
+        uint32_t current_buttons = 0U;
+
+        if (read_hub_buttons(&current_buttons)) {
+            const bool center_rise =
+                (current_buttons & (uint32_t)HUB_BUTTON_CENTER) != 0U &&
+                (previous_buttons & (uint32_t)HUB_BUTTON_CENTER) == 0U;
+            previous_buttons = current_buttons;
+            if (center_rise) {
+                clear_line_status_light();
+                return false;
+            }
+        }
+
+        const force_press_event_t force_event = update_force_press(
+            &force_press,
+            pup_force_sensor_touched(start_stop_sensor),
+            now_hrt
+        );
+        if (force_event == FORCE_PRESS_LONG) {
+            clear_line_status_light();
+            return true;
+        }
+
+        if (last_update_hrt == 0U ||
+            (uint32_t)(now_hrt - last_update_hrt) >= 500000U) {
+            const uint16_t voltage_mv = hub_battery_get_voltage();
+            if (voltage_mv == 0U) {
+                hub_display_char('?');
+                hub_light_on_color(PBIO_COLOR_RED);
+                syslog(LOG_WARNING, "PID V2 BATTERY: voltage unavailable");
+            } else {
+                hub_display_number((int8_t)((voltage_mv + 50U) / 100U));
+                if (voltage_mv >= 8000U) {
+                    hub_light_on_color(PBIO_COLOR_GREEN);
+                } else if (voltage_mv >= 7500U) {
+                    hub_light_on_color(PBIO_COLOR_BLUE);
+                } else if (voltage_mv >= 7000U) {
+                    hub_light_on_color(PBIO_COLOR_YELLOW);
+                } else {
+                    hub_light_on_color(PBIO_COLOR_RED);
+                }
+                syslog(LOG_NOTICE, "PID V2 BATTERY: %u mV, %s",
+                       (unsigned int)voltage_mv,
+                       battery_status_name(voltage_mv));
+            }
+            last_update_hrt = now_hrt;
+        }
+
+        dly_tsk(50000U);
+    }
+}
+
 static app_mode_t select_mode(
     pup_device_t *start_stop_sensor,
     app_mode_t initial_selection)
@@ -862,7 +945,7 @@ static app_mode_t select_mode(
     clear_line_status_light();
     show_selected_mode(selected);
     syslog(LOG_NOTICE,
-           "PID V2: LEFT/RIGHT=SELECT L/C/D/R, CENTER=CONFIRM");
+           "PID V2: LEFT/RIGHT=SELECT L/C/D/R/B, CENTER=CONFIRM");
 
     wait_hub_buttons_released();
 
@@ -899,7 +982,7 @@ static app_mode_t select_mode(
 
         if (left_rise) {
             selected = (selected == MODE_LINE_TRACE)
-                ? MODE_RIGHT_BOUNDARY
+                ? MODE_BATTERY
                 : (app_mode_t)(selected - 1);
             show_selected_mode(selected);
             if (selected != MODE_EXPORT_DATA) {
@@ -908,7 +991,7 @@ static app_mode_t select_mode(
                        selected_mode_name(selected));
             }
         } else if (right_rise) {
-            selected = (selected == MODE_RIGHT_BOUNDARY)
+            selected = (selected == MODE_BATTERY)
                 ? MODE_LINE_TRACE
                 : (app_mode_t)(selected + 1);
             show_selected_mode(selected);
@@ -1462,6 +1545,20 @@ void Main(intptr_t exinf)
             }
             hub_display_char('O');
             dly_tsk(500000);
+            wait_hub_buttons_released();
+            continue;
+        }
+
+        if (selected == MODE_BATTERY) {
+            wait_hub_buttons_released();
+            const bool exit_requested = show_battery_mode(start_stop_sensor);
+            if (exit_requested) {
+                pup_motor_brake(motor_left);
+                pup_motor_brake(motor_right);
+                hub_display_char('E');
+                ext_tsk();
+            }
+            next_menu_selection = MODE_BATTERY;
             wait_hub_buttons_released();
             continue;
         }
