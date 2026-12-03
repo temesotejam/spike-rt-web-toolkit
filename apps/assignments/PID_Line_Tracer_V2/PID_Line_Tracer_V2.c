@@ -556,7 +556,8 @@ static bool export_latest_data(pup_device_t *sensor)
     usb_printf("elapsed_ms,raw_left,raw_right,norm_left_x10,norm_right_x10,"
            "line_state,motion_state,error_x10,steering_x10,motor_left,motor_right,"
            "odom_x_mm,odom_y_mm,odom_distance_mm,odom_heading_x10,"
-           "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery,imu_gyro_x_x10,imu_gyro_y_x10,imu_gyro_z_x10,imu_accel_x,imu_accel_y,imu_accel_z,imu_valid\r\n");
+           "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery,");
+    usb_printf("imu_gyro_x_x10,imu_gyro_y_x10,imu_gyro_z_x10,imu_accel_x,imu_accel_y,imu_accel_z,imu_valid\r\n");
     if (export_pause(&press, sensor)) return true;
     if (latest_run_valid) {
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
