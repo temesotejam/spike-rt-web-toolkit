@@ -15,9 +15,24 @@ const elements = {
   log: document.querySelector("#serial-log"),
 };
 
-const MAX_CONSOLE_CHARS = 200000;
+/* 1,800 rows x ~160 characters plus headers and diagnostics. */
+const MAX_CONSOLE_CHARS = 750000;
 let connection = null;
 let busy = false;
+let incomingSerialText = "";
+let serialFlushTimer = null;
+
+function flushSerialDisplay() {
+  serialFlushTimer = null;
+  if (!incomingSerialText) return;
+  if (elements.log.textContent === "デバッグ接続待ち") {
+    elements.log.textContent = "";
+  }
+  elements.log.textContent += incomingSerialText;
+  incomingSerialText = "";
+  trimConsole();
+  elements.log.scrollTop = elements.log.scrollHeight;
+}
 
 function timestamp() {
   return new Date().toLocaleTimeString("ja-JP");
@@ -31,6 +46,7 @@ function trimConsole() {
 }
 
 function appendNotice(message) {
+  flushSerialDisplay();
   if (elements.log.textContent === "デバッグ接続待ち") {
     elements.log.textContent = "";
   }
@@ -44,12 +60,11 @@ function appendNotice(message) {
 
 function appendSerialData(text) {
   if (!text) return;
-  if (elements.log.textContent === "デバッグ接続待ち") {
-    elements.log.textContent = "";
+  incomingSerialText += text.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+  /* Avoid rebuilding a large DOM text node for every short USB packet. */
+  if (serialFlushTimer === null) {
+    serialFlushTimer = setTimeout(flushSerialDisplay, 60);
   }
-  elements.log.textContent += text.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
-  trimConsole();
-  elements.log.scrollTop = elements.log.scrollHeight;
 }
 
 function updateControls() {
@@ -130,6 +145,7 @@ async function disconnectSerial() {
 }
 
 function clearConsole() {
+  incomingSerialText = "";
   elements.log.textContent = "";
 }
 
