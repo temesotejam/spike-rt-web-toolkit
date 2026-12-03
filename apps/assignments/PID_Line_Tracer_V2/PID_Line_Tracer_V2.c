@@ -143,6 +143,8 @@
 #define RECOVERY_SOFT_SPEED      55
 #define RECOVERY_SOFT_TURN       25
 #define RECOVERY_SOFT_MAX_MM     35.0f
+#define RECOVERY_REJOIN_RAMP_US  600000U
+#define RECOVERY_REJOIN_SPEED    65
 /* Distinguish fresh boundary history from old unrelated observations. */
 #define RECOVERY_HISTORY_US      500000U
 #define RECOVERY_PIVOT_END_US    1150000U
@@ -1966,6 +1968,7 @@ void Main(intptr_t exinf)
     bool recovery_soft = false;
     uint32_t recovery_hard_start = 0U;
     uint32_t last_boundary_hrt = 0U;
+    uint32_t recovery_resume_hrt = 0U;
     float recovery_back_start_mm = 0.0f;
     bool recovery_back_started = false;
     float last_direction = 0.0f;
@@ -2080,6 +2083,7 @@ void Main(intptr_t exinf)
                 last_trusted_steering = 0.0f;
                 have_trusted_boundary = false;
                 last_boundary_hrt = 0U;
+                recovery_resume_hrt = 0U;
                 recovery_soft = false;
                 recovery_back_started = false;
                 previous_steering = 0.0f;
@@ -2258,6 +2262,7 @@ void Main(intptr_t exinf)
             if (boundary_ticks >= RECOVERY_CONFIRM_TICKS && recovery) {
                 recovery = false;
                 recovery_soft = false;
+                recovery_resume_hrt = now_hrt;
                 recovery_back_started = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
@@ -2345,6 +2350,22 @@ void Main(intptr_t exinf)
          * 以前は第2引数を0固定しており、旋回中も直線速度のままになっていた。 */
         int32_t base_speed = calculate_base_speed(
             abs_error, fabsf(odometry.encoder_yaw_rate_deg_s));
+
+        /* After reacquisition, smoothly restore speed rather than jumping
+         * straight from pivot/backtrack to the normal cruising speed. */
+        if (!recovery && recovery_resume_hrt != 0U) {
+            const uint32_t resume_us = (uint32_t)(now_hrt - recovery_resume_hrt);
+            if (resume_us < RECOVERY_REJOIN_RAMP_US) {
+                const float ratio =
+                    (float)resume_us / (float)RECOVERY_REJOIN_RAMP_US;
+                const int32_t permitted = RECOVERY_REJOIN_SPEED +
+                    (int32_t)(ratio * (float)(
+                        BASE_SPEED_STRAIGHT - RECOVERY_REJOIN_SPEED));
+                if (base_speed > permitted) base_speed = permitted;
+            } else {
+                recovery_resume_hrt = 0U;
+            }
+        }
 
         /* 状態が曖昧な遷移中や、幅の広いライン・交差部では減速する */
         if (recovery &&
