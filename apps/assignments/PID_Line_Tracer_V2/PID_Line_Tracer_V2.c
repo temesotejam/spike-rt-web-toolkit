@@ -150,6 +150,10 @@
 #define LINE_SIDE_MIN_CONTRAST   25.0f
 #define LINE_SIDE_MAX_MM         30.0f
 #define LINE_SIDE_MAX_HEADING_DEG 15.0f
+#define LINE_SIDE_SOFT_CONFIDENCE 35.0f
+#define LINE_SIDE_SCAN_CONFIDENCE 20.0f
+#define LINE_TRANSITION_HOLD_TICKS 15U
+#define UNCERTAIN_BASE_SPEED     75
 #define RECOVERY_PIVOT_END_US    1150000U
 #define RECOVERY_BACK_END_US     1650000U
 #define RECOVERY_PIVOT_DPS       40
@@ -1957,6 +1961,7 @@ void Main(intptr_t exinf)
     float filtered_left = 0.0f;
     float filtered_right = 0.0f;
     unsigned int loss_confirm_ticks = 0U;
+    unsigned int transition_uncertain_ticks = 0U;
     uint32_t run_start_hrt = 0;
     force_press_state_t force_press = {0};
     uint32_t reported_overruns = 0;
@@ -1977,6 +1982,8 @@ void Main(intptr_t exinf)
     uint32_t line_side_hrt = 0U;
     float line_side_distance_mm = 0.0f;
     float line_side_heading_rad = 0.0f;
+    float line_side_evidence = 0.0f;
+    float last_reliable_error = 0.0f;
     uint32_t recovery_resume_hrt = 0U;
     float recovery_back_start_mm = 0.0f;
     bool recovery_back_started = false;
@@ -2094,6 +2101,9 @@ void Main(intptr_t exinf)
                 last_boundary_hrt = 0U;
                 line_side = 0;
                 line_side_hrt = 0U;
+                line_side_evidence = 0.0f;
+                last_reliable_error = 0.0f;
+                transition_uncertain_ticks = 0U;
                 recovery_resume_hrt = 0U;
                 recovery_soft = false;
                 recovery_back_started = false;
@@ -2150,6 +2160,11 @@ void Main(intptr_t exinf)
                 pid_initialized = false;
                 reflection_filter_initialized = false;
                 loss_confirm_ticks = 0U;
+                line_side = 0;
+                line_side_hrt = 0U;
+                line_side_evidence = 0.0f;
+                last_reliable_error = 0.0f;
+                transition_uncertain_ticks = 0U;
                 reset_odometry(&odometry);
 
                 syslog(LOG_NOTICE,
@@ -2286,15 +2301,34 @@ void Main(intptr_t exinf)
             line_side_hrt = now_hrt;
             line_side_distance_mm = odometry.distance_mm;
             line_side_heading_rad = odometry.heading_rad;
+            /* Complete black/white edge is stronger evidence than a
+             * partial transition. Never infer side from both-white/dark. */
+            line_side_evidence =
+                (line_state == LINE_STATE_LEFT_EDGE ||
+                 line_state == LINE_STATE_RIGHT_EDGE) ? 100.0f :
+                clamp_float(40.0f + 0.6f * fabsf(
+                    normalized_left - normalized_right), 40.0f, 85.0f);
         }
         float side_heading_change = odometry.heading_rad - line_side_heading_rad;
         while (side_heading_change > ODOM_PI) side_heading_change -= 2.0f * ODOM_PI;
         while (side_heading_change < -ODOM_PI) side_heading_change += 2.0f * ODOM_PI;
+        const float side_age_ratio =
+            line_side_hrt != 0U ?
+            (float)((uint32_t)(now_hrt - line_side_hrt)) /
+                (float)RECOVERY_HISTORY_US : 1.0f;
+        const float side_distance_ratio =
+            fabsf(odometry.distance_mm - line_side_distance_mm) /
+                LINE_SIDE_MAX_MM;
+        const float side_heading_ratio =
+            fabsf(side_heading_change * ODOM_RAD_TO_DEG) /
+                LINE_SIDE_MAX_HEADING_DEG;
+        const float max_side_uncertainty = fmaxf(side_age_ratio,
+            fmaxf(side_distance_ratio, side_heading_ratio));
+        const float side_confidence = line_side != 0 ?
+            line_side_evidence *
+            clamp_float(1.0f - max_side_uncertainty, 0.0f, 1.0f) : 0.0f;
         const bool side_confident =
-            line_side != 0 && line_side_hrt != 0U &&
-            (uint32_t)(now_hrt - line_side_hrt) <= RECOVERY_HISTORY_US &&
-            fabsf(odometry.distance_mm - line_side_distance_mm) <= LINE_SIDE_MAX_MM &&
-            fabsf(side_heading_change * ODOM_RAD_TO_DEG) <= LINE_SIDE_MAX_HEADING_DEG;
+            side_confidence >= LINE_SIDE_SOFT_CONFIDENCE;
         if (matched) {
             if (boundary_ticks < RECOVERY_CONFIRM_TICKS) ++boundary_ticks;
             if (boundary_ticks >= RECOVERY_CONFIRM_TICKS && recovery) {
