@@ -148,6 +148,7 @@
 /* Distinguish fresh boundary history from old unrelated observations. */
 #define RECOVERY_HISTORY_US      500000U
 #define LINE_SIDE_MIN_CONTRAST   25.0f
+#define LINE_SIDE_OBSERVE_TICKS  3U
 #define LINE_SIDE_MAX_MM         30.0f
 #define LINE_SIDE_MAX_HEADING_DEG 15.0f
 #define LINE_SIDE_SOFT_CONFIDENCE 35.0f
@@ -1979,6 +1980,8 @@ void Main(intptr_t exinf)
     /* Physical location of the black line relative to sensor pair:
      * -1 left(B), +1 right(D), 0 unknown. */
     int line_side = 0;
+    int pending_side = 0;
+    unsigned int pending_side_ticks = 0U;
     uint32_t line_side_hrt = 0U;
     float line_side_distance_mm = 0.0f;
     float line_side_heading_rad = 0.0f;
@@ -2100,6 +2103,8 @@ void Main(intptr_t exinf)
                 have_trusted_boundary = false;
                 last_boundary_hrt = 0U;
                 line_side = 0;
+                pending_side = 0;
+                pending_side_ticks = 0U;
                 line_side_hrt = 0U;
                 line_side_evidence = 0.0f;
                 last_reliable_error = 0.0f;
@@ -2161,6 +2166,8 @@ void Main(intptr_t exinf)
                 reflection_filter_initialized = false;
                 loss_confirm_ticks = 0U;
                 line_side = 0;
+                pending_side = 0;
+                pending_side_ticks = 0U;
                 line_side_hrt = 0U;
                 line_side_evidence = 0.0f;
                 last_reliable_error = 0.0f;
@@ -2296,7 +2303,20 @@ void Main(intptr_t exinf)
                  fabsf(normalized_left - normalized_right) >= LINE_SIDE_MIN_CONTRAST) {
             observed_side = normalized_left > normalized_right ? 1 : -1;
         }
-        if (observed_side != 0) {
+        /* Require 3 consistent asymmetric observations before accepting
+         * a side flip. The 30 ms reflection filter is not sufficient to
+         * reject isolated false black/white edge classifications. */
+        if (observed_side == 0) {
+            pending_side = 0;
+            pending_side_ticks = 0U;
+        } else if (observed_side != pending_side) {
+            pending_side = observed_side;
+            pending_side_ticks = 1U;
+        } else if (pending_side_ticks < LINE_SIDE_OBSERVE_TICKS) {
+            pending_side_ticks++;
+        }
+        if (observed_side != 0 &&
+            pending_side_ticks >= LINE_SIDE_OBSERVE_TICKS) {
             line_side = observed_side;
             line_side_hrt = now_hrt;
             line_side_distance_mm = odometry.distance_mm;
@@ -2559,13 +2579,25 @@ void Main(intptr_t exinf)
                 fabsf(odometry.distance_mm - recovery_distance);
             /* A mild deviation gets a short low-speed, forward-only turn.
              * Escalate if the turn has gone on too long or travelled too far. */
+            /* Re-evaluate the estimator during soft recovery. A newly
+             * observed opposite boundary or expiring confidence must stop
+             * forward travel rather than continuing in the old direction. */
             if (recovery_soft &&
                 (recovery_us >= RECOVERY_SOFT_US ||
-                 advance_mm >= RECOVERY_SOFT_MAX_MM)) {
+                 advance_mm >= RECOVERY_SOFT_MAX_MM ||
+                 side_confidence < LINE_SIDE_SCAN_CONFIDENCE ||
+                 opposite ||
+                 (line_side != 0 &&
+                  recovery_direction != (float)line_side &&
+                  side_confidence >= LINE_SIDE_SOFT_CONFIDENCE))) {
                 recovery_soft = false;
                 recovery_hard_start = now_hrt;
                 recovery_back_started = false;
-                syslog(LOG_NOTICE, "BOUNDARY recovery escalating to pivot");
+                if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE)
+                    recovery_direction = (float)line_side;
+                syslog(LOG_NOTICE,
+                       "BOUNDARY recovery escalating to pivot; confidence=%ld",
+                       (long)side_confidence);
             }
 
             if (recovery_soft) {
