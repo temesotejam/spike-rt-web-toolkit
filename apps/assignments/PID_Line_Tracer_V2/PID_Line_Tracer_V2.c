@@ -1824,14 +1824,7 @@ void Main(intptr_t exinf)
     bool have_last_tick = false;
     unsigned int diagnostic_log_ticks = 0;
     unsigned int run_log_ticks = 0;
-    float imu_gyro_latest[3] = {0.0f, 0.0f, 0.0f};
-    float imu_yaw_deg = 0.0f;
-    float imu_z_bias_dps = 0.0f;
-    float imu_z_bias_sum = 0.0f;
-    unsigned int imu_bias_count = 0U;
-    bool imu_bias_valid = false;
-
-    syslog(LOG_NOTICE, "PID V2: boundary=%s; force C starts/stops", right_boundary ? "RIGHT" : "LEFT");
+     syslog(LOG_NOTICE, "PID V2: boundary=%s; force C starts/stops", right_boundary ? "RIGHT" : "LEFT");
 
     while (1) {
         if (!wait_control_tick()) {
@@ -1870,38 +1863,6 @@ void Main(intptr_t exinf)
         }
         const float dt = (float)elapsed_us / 1000000.0f;
 
-        /* Poll the gyro every 10 ms, not only at the 10 Hz CSV log tick.
-         * Bias is estimated while both motors are stationary before a run.
-         * The internal IMU hardware update rate is independent of polling. */
-        if (imu_available) {
-            hub_imu_get_angular_velocity(imu_gyro_latest);
-            if (!running) {
-                const int32_t vl = pup_motor_get_speed(motor_left);
-                const int32_t vr = pup_motor_get_speed(motor_right);
-                if (abs_int32(vl) <= IMU_STATIONARY_DPS &&
-                    abs_int32(vr) <= IMU_STATIONARY_DPS &&
-                    imu_bias_count < IMU_BIAS_SAMPLES) {
-                    imu_z_bias_sum += imu_gyro_latest[2];
-                    imu_bias_count++;
-                    if (imu_bias_count == IMU_BIAS_SAMPLES) {
-                        imu_z_bias_dps =
-                            imu_z_bias_sum / (float)IMU_BIAS_SAMPLES;
-                        imu_bias_valid = true;
-                        syslog(LOG_NOTICE, "PID V2: IMU Z bias calibrated x100=%ld",
-                               (long)(imu_z_bias_dps * 100.0f));
-                    }
-                } else if (!imu_bias_valid &&
-                           (abs_int32(vl) > IMU_STATIONARY_DPS ||
-                            abs_int32(vr) > IMU_STATIONARY_DPS)) {
-                    imu_bias_count = 0U;
-                    imu_z_bias_sum = 0.0f;
-                }
-            } else {
-                imu_yaw_deg +=
-                    (imu_gyro_latest[2] - (imu_bias_valid ? imu_z_bias_dps : 0.0f)) * dt;
-            }
-        }
-
         if (!overrun_warning_sent &&
             control_tick_overruns != reported_overruns) {
             reported_overruns = control_tick_overruns;
@@ -1935,6 +1896,11 @@ void Main(intptr_t exinf)
 
         if (force_event == FORCE_PRESS_SHORT) {
             if (running) {
+                if (imu_available && loc_cpu() == E_OK) {
+                    imu_estimator.running = false;
+                    imu_estimator.stationary = false;
+                    unl_cpu();
+                }
                 running = false;
                 run_finished = true;
                 latest_run_end_reason = RUN_END_FORCE_SENSOR;
@@ -1984,7 +1950,15 @@ void Main(intptr_t exinf)
                 latest_run_error_right = 0;
                 latest_force_press_duration_ms = 0;
                 run_start_hrt = now_hrt;
-                imu_yaw_deg = 0.0f;
+                if (imu_available && loc_cpu() == E_OK) {
+                    imu_estimator.yaw_deg = 0.0f;
+                    imu_estimator.running = true;
+                    imu_estimator.stationary = false;
+                    imu_estimator.samples = 0U;
+                    imu_estimator.max_dt_us = 0U;
+                    imu_estimator.overruns = 0U;
+                    unl_cpu();
+                }
                 diagnostic_log_ticks = 0;
                 run_log_ticks = 0;
 
@@ -2018,6 +1992,12 @@ void Main(intptr_t exinf)
         /* Motion state is computed from the filtered curvature below. */
 
         if (!running) {
+            if (imu_available && loc_cpu() == E_OK) {
+                imu_estimator.stationary =
+                    abs_int32(pup_motor_get_speed(motor_left)) <= IMU_STATIONARY_DPS &&
+                    abs_int32(pup_motor_get_speed(motor_right)) <= IMU_STATIONARY_DPS;
+                unl_cpu();
+            }
             /* モーター停止中もB/Dの認識状態を表示し、走行前にラインとの位置関係を確認する。 */
             const int32_t idle_left =
                 pup_color_sensor_reflection(sensor_left);
@@ -2348,8 +2328,29 @@ void Main(intptr_t exinf)
         if (++run_log_ticks >= RUN_LOG_INTERVAL_TICKS || run_log_count == 0) {
             run_log_ticks = 0;
             float imu_accel[3] = {0.0f, 0.0f, 0.0f};
+            float imu_gyro_latest[3] = {0.0f, 0.0f, 0.0f};
+            float imu_yaw_deg = 0.0f;
+            float imu_z_bias_dps = 0.0f;
+            uint32_t imu_samples = 0U;
+            uint32_t imu_tick_overruns = 0U;
+            uint16_t imu_dt_us = 0U;
+            uint16_t imu_max_dt_us = 0U;
+            bool imu_bias_valid = false;
             if (imu_available) {
                 hub_imu_get_acceleration(imu_accel);
+                if (loc_cpu() == E_OK) {
+                    for (int axis = 0; axis < 3; ++axis) {
+                        imu_gyro_latest[axis] = imu_estimator.gyro[axis];
+                    }
+                    imu_yaw_deg = imu_estimator.yaw_deg;
+                    imu_z_bias_dps = imu_estimator.z_bias_dps;
+                    imu_bias_valid = imu_estimator.bias_valid;
+                    imu_samples = imu_estimator.samples;
+                    imu_dt_us = imu_estimator.dt_us;
+                    imu_max_dt_us = imu_estimator.max_dt_us;
+                    imu_tick_overruns = imu_estimator.overruns;
+                    unl_cpu();
+                }
             }
             append_run_log(
                 now_hrt,
@@ -2366,7 +2367,8 @@ void Main(intptr_t exinf)
                 line_state,
                 motion_state, p_term, KI * integral, d_term, actual_dt_us, recovery,
                 imu_gyro_latest, imu_accel, imu_available,
-                imu_yaw_deg, imu_z_bias_dps, imu_bias_valid
+                imu_yaw_deg, imu_z_bias_dps, imu_bias_valid,
+                imu_samples, imu_dt_us, imu_max_dt_us, imu_tick_overruns
             );
         }
         if (++diagnostic_log_ticks >= DIAGNOSTIC_LOG_INTERVAL_TICKS) {
