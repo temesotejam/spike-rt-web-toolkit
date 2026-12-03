@@ -296,6 +296,7 @@ typedef struct {
     int16_t d_x10;
     uint32_t actual_dt_us;
     uint8_t recovery;
+    uint8_t recovery_stage;
     int16_t imu_gyro_x_x10;
     int16_t imu_gyro_y_x10;
     int16_t imu_gyro_z_x10;
@@ -416,7 +417,7 @@ static void append_run_log(
     const float gyro[3], const float accel[3], bool imu_valid,
     float imu_yaw_deg, float imu_bias_z_dps, bool imu_bias_valid,
     uint32_t imu_samples, uint16_t imu_dt_us, uint16_t imu_max_dt_us,
-    uint32_t imu_tick_overruns)
+    uint32_t imu_tick_overruns, uint8_t recovery_stage)
 {
     run_log_record_t *record = &run_log[run_log_write_index];
 
@@ -449,6 +450,7 @@ static void append_run_log(
     record->d_x10 = log_i16(d * 10.0f);
     record->actual_dt_us = actual_dt_us;
     record->recovery = recovery ? 1U : 0U;
+    record->recovery_stage = recovery_stage;
     record->imu_gyro_x_x10 = log_i16(gyro[0] * 10.0f);
     record->imu_gyro_y_x10 = log_i16(gyro[1] * 10.0f);
     record->imu_gyro_z_x10 = log_i16(gyro[2] * 10.0f);
@@ -604,13 +606,13 @@ static bool export_latest_data(pup_device_t *sensor)
            "odom_x_mm,odom_y_mm,odom_distance_mm,odom_heading_x10,"
            "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery,");
     usb_printf("imu_gyro_x_x10,imu_gyro_y_x10,imu_gyro_z_x10,imu_accel_x,imu_accel_y,imu_accel_z,imu_valid,");
-    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid,imu_samples,imu_dt_us,imu_max_dt_us,imu_tick_overruns\r\n");
+    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid,imu_samples,imu_dt_us,imu_max_dt_us,imu_tick_overruns,recovery_stage\r\n");
     if (export_pause(&press, sensor)) return true;
     if (latest_run_valid) {
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
         for (uint32_t i = 0; i < run_log_count; ++i) {
             const run_log_record_t *r = &run_log[(oldest + i) % RUN_LOG_CAPACITY];
-            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu\r\n",
+            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u\r\n",
                    (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
                    (int)r->normalized_left_x10, (int)r->normalized_right_x10,
                    (unsigned int)r->line_state, (unsigned int)r->motion_state,
@@ -632,7 +634,8 @@ static bool export_latest_data(pup_device_t *sensor)
                    (unsigned long)r->imu_samples,
                    (unsigned int)r->imu_dt_us,
                    (unsigned int)r->imu_max_dt_us,
-                   (unsigned long)r->imu_tick_overruns);
+                   (unsigned long)r->imu_tick_overruns,
+                   (unsigned int)r->recovery_stage);
             if (!csv_write_ok) {
                 syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR row=%lu",
                        (unsigned long)i);
@@ -2436,6 +2439,8 @@ void Main(intptr_t exinf)
         right_speed = clamp_speed(right_speed);
 
         bool recovery_braking = false;
+        uint8_t recovery_stage = 0U; /* 0 normal, 1 soft, 2 brake,
+                                      * 3 initial pivot, 4 reverse, 5 reverse pivot */
         if (recovery) {
             const uint32_t recovery_us = (uint32_t)(now_hrt - recovery_start);
             const float advance_mm =
@@ -2452,6 +2457,7 @@ void Main(intptr_t exinf)
             }
 
             if (recovery_soft) {
+                recovery_stage = 1U;
                 const int32_t correction = recovery_direction > 0.0f
                     ? RECOVERY_SOFT_TURN : -RECOVERY_SOFT_TURN;
                 left_speed = RECOVERY_SOFT_SPEED + correction;
@@ -2465,13 +2471,16 @@ void Main(intptr_t exinf)
                 const int32_t pivot_left = recovery_direction > 0.0f
                     ? RECOVERY_PIVOT_DPS : -RECOVERY_PIVOT_DPS;
                 if (hard_us < RECOVERY_BRAKE_US) {
+                    recovery_stage = 2U;
                     recovery_braking = true;
                     left_speed = 0;
                     right_speed = 0;
                 } else if (hard_us < RECOVERY_PIVOT_END_US) {
+                    recovery_stage = 3U;
                     left_speed = pivot_left;
                     right_speed = -pivot_left;
                 } else if (hard_us < RECOVERY_BACK_END_US) {
+                    recovery_stage = 4U;
                     if (!recovery_back_started) {
                         recovery_back_start_mm = odometry.distance_mm;
                         recovery_back_started = true;
@@ -2487,6 +2496,7 @@ void Main(intptr_t exinf)
                         right_speed = 0;
                     }
                 } else {
+                    recovery_stage = 5U;
                     left_speed = -pivot_left;
                     right_speed = pivot_left;
                 }
@@ -2568,7 +2578,8 @@ void Main(intptr_t exinf)
                 motion_state, p_term, KI * integral, d_term, actual_dt_us, recovery,
                 imu_gyro_latest, imu_accel, imu_available,
                 imu_yaw_deg, imu_z_bias_dps, imu_bias_valid,
-                imu_samples, imu_dt_us, imu_max_dt_us, imu_tick_overruns
+                imu_samples, imu_dt_us, imu_max_dt_us, imu_tick_overruns,
+                recovery_stage
             );
         }
         if (++diagnostic_log_ticks >= DIAGNOSTIC_LOG_INTERVAL_TICKS) {
