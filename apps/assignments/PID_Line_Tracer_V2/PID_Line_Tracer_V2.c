@@ -128,6 +128,8 @@
 #define ODOM_YAW_RATE_THRESHOLD  8.0f
 #define ODOM_YAW_RATE_FULL       60.0f
 #define RECOVERY_BIAS           18.0f
+/* Use confirmed boundary observations to retain the likely side of the line. */
+#define RECOVERY_INITIAL_BIAS_US 1200000U
 #define STEERING_SLEW_DPS2      350.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -1642,6 +1644,8 @@ void Main(intptr_t exinf)
     float recovery_distance = 0.0f;
     float recovery_direction = 0.0f;
     float last_direction = 0.0f;
+    float last_trusted_steering = 0.0f;
+    bool have_trusted_boundary = false;
     unsigned int boundary_ticks = 0;
     float previous_steering = 0.0f;
 
@@ -1744,6 +1748,8 @@ void Main(intptr_t exinf)
                 recovery = false;
                 boundary_ticks = 0;
                 last_direction = 0.0f;
+                last_trusted_steering = 0.0f;
+                have_trusted_boundary = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
 
@@ -1916,13 +1922,36 @@ void Main(intptr_t exinf)
             recovery = true;
             recovery_start = now_hrt;
             recovery_distance = odometry.distance_mm;
-            recovery_direction = opposite ? last_direction : (error >= 0.0f ? 1.0f : -1.0f);
-            if (recovery_direction == 0.0f) recovery_direction = sign;
+            /* Both-white and both-dark indicate which side is likely nearer.
+             * For the opposite boundary, prefer a preceding confirmed tracking
+             * correction instead of the (now untrustworthy) current error.
+             * Positive steering makes the left wheel faster (right turn). */
+            if (line_state == LINE_STATE_BOTH_WHITE) {
+                recovery_direction = sign;
+            } else if (line_state == LINE_STATE_BOTH_DARK) {
+                recovery_direction = -sign;
+            } else if (have_trusted_boundary && last_trusted_steering != 0.0f) {
+                recovery_direction = last_trusted_steering > 0.0f ? 1.0f : -1.0f;
+            } else if (have_trusted_boundary && last_direction != 0.0f) {
+                recovery_direction = last_direction;
+            } else {
+                recovery_direction = sign;
+            }
             pid_initialized = false;
-            syslog(LOG_NOTICE, "BOUNDARY recovery LS=%s", line_state_name(line_state));
+            syslog(LOG_NOTICE, "BOUNDARY recovery LS=%s side=%d trusted=%d",
+                   line_state_name(line_state),
+                   recovery_direction > 0.0f ? 1 : -1,
+                   have_trusted_boundary ? 1 : 0);
         }
         const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);
-        if (!recovery && fabsf(error) > LINE_CENTER_DEADBAND) last_direction = error > 0 ? 1.0f : -1.0f;
+        /* History is updated only with trustworthy boundary observations.
+         * The five uncertain samples preceding loss must not poison it. */
+        if (!recovery && matched) {
+            have_trusted_boundary = true;
+            if (fabsf(error) > LINE_CENTER_DEADBAND) {
+                last_direction = error > 0.0f ? 1.0f : -1.0f;
+            }
+        }
         if (fabsf(error) < LINE_CENTER_DEADBAND) error = 0.0f;
         if (!pid_initialized) {
             last_error = error;
@@ -2014,7 +2043,9 @@ void Main(intptr_t exinf)
                 break;
             }
             float direction = recovery_direction;
-            if (lost_us >= RECOVERY_MAX_US / 2U) direction = -direction;
+            /* Explore the historically likely side first, then the other
+             * side if the initial sweep did not reacquire the boundary. */
+            if (lost_us >= RECOVERY_INITIAL_BIAS_US) direction = -direction;
             steering = matched ? 0.0f : direction * RECOVERY_BIAS;
         } else {
             steering = p_term + KI * integral + d_term;
@@ -2026,6 +2057,9 @@ void Main(intptr_t exinf)
                                previous_steering + max_step);
         steering = clamp_float(steering, -steering_limit, steering_limit);
         previous_steering = steering;
+        if (!recovery && matched && fabsf(steering) > 1.0f) {
+            last_trusted_steering = steering;
+        }
 
         int32_t left_speed =
             (int32_t)((float)base_speed + steering + 0.5f);
