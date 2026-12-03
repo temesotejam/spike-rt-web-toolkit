@@ -64,6 +64,7 @@
 #include "spike/hub/display.h"
 #include "spike/hub/speaker.h"
 #include "spike/hub/light.h"
+#include "spike/hub/imu.h"
 
 /* ポート割り当て */
 #define LEFT_COLOR_SENSOR       PBIO_PORT_ID_B
@@ -284,9 +285,17 @@ typedef struct {
     int16_t d_x10;
     uint32_t actual_dt_us;
     uint8_t recovery;
+    int16_t imu_gyro_x_x10;
+    int16_t imu_gyro_y_x10;
+    int16_t imu_gyro_z_x10;
+    int16_t imu_accel_x;
+    int16_t imu_accel_y;
+    int16_t imu_accel_z;
+    uint8_t imu_valid;
 } run_log_record_t;
 
 static bool latest_right_boundary = false;
+static bool imu_available = false;
 static volatile uint32_t control_tick_overruns = 0;
 /* 実機で成功した校正値を初期値として使用する。
  * 起動後に校正を行わなくても、この値でライントレースを開始できる。
@@ -368,7 +377,8 @@ static void append_run_log(
     int32_t motor_right,
     const odometry_t *odometry,
     line_state_t line_state,
-    motion_state_t motion_state, float p, float i, float d, uint32_t actual_dt_us, bool recovery)
+    motion_state_t motion_state, float p, float i, float d, uint32_t actual_dt_us, bool recovery,
+    const float gyro[3], const float accel[3], bool imu_valid)
 {
     run_log_record_t *record = &run_log[run_log_write_index];
 
@@ -401,6 +411,13 @@ static void append_run_log(
     record->d_x10 = log_i16(d * 10.0f);
     record->actual_dt_us = actual_dt_us;
     record->recovery = recovery ? 1U : 0U;
+    record->imu_gyro_x_x10 = log_i16(gyro[0] * 10.0f);
+    record->imu_gyro_y_x10 = log_i16(gyro[1] * 10.0f);
+    record->imu_gyro_z_x10 = log_i16(gyro[2] * 10.0f);
+    record->imu_accel_x = log_i16(accel[0]);
+    record->imu_accel_y = log_i16(accel[1]);
+    record->imu_accel_z = log_i16(accel[2]);
+    record->imu_valid = imu_valid ? 1U : 0U;
 
     run_log_write_index++;
     if (run_log_write_index >= RUN_LOG_CAPACITY) {
@@ -499,7 +516,9 @@ static bool export_latest_data(pup_device_t *sensor)
     csv_write_ok = true;
     syslog(LOG_NOTICE, "PID V2: CSV export routine entered; samples=%lu",
            (unsigned long)run_log_count);
-    usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,4\r\n");
+    usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,5\r\n");
+    usb_printf("# IMU,valid=%u,gyro_unit=deg_per_s_x10,accel_unit=mm_per_s2,axes=hub_xyz\r\n",
+               imu_available ? 1U : 0U);
     usb_printf("# CALIBRATION,valid=%d,white_left_x10=%ld,black_left_x10=%ld,"
            "white_right_x10=%ld,black_right_x10=%ld\r\n",
            saved_calibration.valid ? 1 : 0,
@@ -537,13 +556,13 @@ static bool export_latest_data(pup_device_t *sensor)
     usb_printf("elapsed_ms,raw_left,raw_right,norm_left_x10,norm_right_x10,"
            "line_state,motion_state,error_x10,steering_x10,motor_left,motor_right,"
            "odom_x_mm,odom_y_mm,odom_distance_mm,odom_heading_x10,"
-           "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery\r\n");
+           "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery,imu_gyro_x_x10,imu_gyro_y_x10,imu_gyro_z_x10,imu_accel_x,imu_accel_y,imu_accel_z,imu_valid\r\n");
     if (export_pause(&press, sensor)) return true;
     if (latest_run_valid) {
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
         for (uint32_t i = 0; i < run_log_count; ++i) {
             const run_log_record_t *r = &run_log[(oldest + i) % RUN_LOG_CAPACITY];
-            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u\r\n",
+            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u\r\n",
                    (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
                    (int)r->normalized_left_x10, (int)r->normalized_right_x10,
                    (unsigned int)r->line_state, (unsigned int)r->motion_state,
@@ -555,7 +574,10 @@ static bool export_latest_data(pup_device_t *sensor)
                    (int)r->measured_left_dps, (int)r->measured_right_dps,
                    (long)r->left_count_deg, (long)r->right_count_deg,
                    (int)r->p_x10, (int)r->i_x10, (int)r->d_x10,
-                   (unsigned long)r->actual_dt_us, (unsigned int)r->recovery);
+                   (unsigned long)r->actual_dt_us, (unsigned int)r->recovery,
+                   (int)r->imu_gyro_x_x10, (int)r->imu_gyro_y_x10, (int)r->imu_gyro_z_x10,
+                   (int)r->imu_accel_x, (int)r->imu_accel_y, (int)r->imu_accel_z,
+                   (unsigned int)r->imu_valid);
             if (!csv_write_ok) {
                 syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR row=%lu",
                        (unsigned long)i);
@@ -1493,6 +1515,10 @@ void Main(intptr_t exinf)
         ext_tsk();
     }
 
+    imu_available = hub_imu_init() == PBIO_SUCCESS;
+    syslog(imu_available ? LOG_NOTICE : LOG_WARNING,
+           "PID V2: hub IMU %s", imu_available ? "available" : "unavailable");
+
     syslog(LOG_NOTICE,
            "PID V2: initialized; A/E motors, B/D colors, C force sensor");
     syslog(LOG_NOTICE,
@@ -2149,6 +2175,12 @@ void Main(intptr_t exinf)
         /* 10Hz RAM sampling; 1Hz live diagnostics. */
         if (++run_log_ticks >= RUN_LOG_INTERVAL_TICKS || run_log_count == 0) {
             run_log_ticks = 0;
+            float imu_gyro[3] = {0.0f, 0.0f, 0.0f};
+            float imu_accel[3] = {0.0f, 0.0f, 0.0f};
+            if (imu_available) {
+                hub_imu_get_angular_velocity(imu_gyro);
+                hub_imu_get_acceleration(imu_accel);
+            }
             append_run_log(
                 now_hrt,
                 run_start_hrt,
@@ -2162,7 +2194,8 @@ void Main(intptr_t exinf)
                 right_speed,
                 &odometry,
                 line_state,
-                motion_state, p_term, KI * integral, d_term, actual_dt_us, recovery
+                motion_state, p_term, KI * integral, d_term, actual_dt_us, recovery,
+                imu_gyro, imu_accel, imu_available
             );
         }
         if (++diagnostic_log_ticks >= DIAGNOSTIC_LOG_INTERVAL_TICKS) {
