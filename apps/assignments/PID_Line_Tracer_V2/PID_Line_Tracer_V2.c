@@ -427,6 +427,10 @@ static const char *run_error_code_name(run_error_code_t code)
     }
 }
 
+/* CDLのcSerialPort[1]はSerialPortUSB1（LogTaskと同じPybricks USB CDC）。
+ * serial_wri_dat()は1始まりなので、この接続先はポートID 2。 */
+#define PID_V2_CSV_USB_PORT_ID 2
+
 /* USB CDCへ直接出力する。syslog用のLogTaskとは別経路でCSVを送る。 */
 static bool usb_printf(const char *format, ...)
 {
@@ -442,7 +446,7 @@ static bool usb_printf(const char *format, ...)
     size_t sent = 0;
     while (sent < (size_t)length) {
         ER_UINT result = serial_wri_dat(
-            SIO_USB_PORTID,
+            PID_V2_CSV_USB_PORT_ID,
             buffer + sent,
             (uint_t)((size_t)length - sent)
         );
@@ -470,6 +474,8 @@ static bool export_pause(force_press_state_t *state, pup_device_t *sensor)
 static bool export_latest_data(pup_device_t *sensor)
 {
     force_press_state_t press = {0};
+    syslog(LOG_NOTICE, "PID V2: CSV export routine entered; samples=%lu",
+           (unsigned long)run_log_count);
     usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,4\r\n");
     usb_printf("# CALIBRATION,valid=%d,white_left_x10=%ld,black_left_x10=%ld,"
            "white_right_x10=%ld,black_right_x10=%ld\r\n",
@@ -1445,6 +1451,8 @@ void Main(intptr_t exinf)
         if (selected == MODE_EXPORT_DATA) {
             wait_hub_buttons_released();
             hub_display_char('D');
+            syslog(LOG_NOTICE, "PID V2: DATA EXPORT selected; USB CDC port=%d; samples=%lu",
+                   PID_V2_CSV_USB_PORT_ID, (unsigned long)run_log_count);
             const bool exit_requested = export_latest_data(start_stop_sensor);
             if (exit_requested) {
                 pup_motor_brake(motor_left);
