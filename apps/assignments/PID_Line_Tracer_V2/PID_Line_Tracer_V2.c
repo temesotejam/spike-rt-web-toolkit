@@ -261,6 +261,29 @@ typedef enum {
     MOTION_STATE_TURNING_RIGHT
 } motion_state_t;
 
+typedef enum {
+    COLOR_CLASS_UNKNOWN = 0,
+    COLOR_CLASS_BLACK,
+    COLOR_CLASS_WHITE,
+    COLOR_CLASS_RED,
+    COLOR_CLASS_YELLOW,
+    COLOR_CLASS_GREEN,
+    COLOR_CLASS_BLUE,
+    COLOR_CLASS_OTHER
+} color_class_t;
+
+typedef struct {
+    float h_deg;
+    float s_pct;
+    float v_pct;
+    color_class_t color;
+} color_features_t;
+
+typedef struct {
+    pup_color_rgb_t rgb;
+    int32_t reflection;
+} color_sample_t;
+
 typedef struct {
     int32_t previous_left_count;
     int32_t previous_right_count;
@@ -282,6 +305,14 @@ typedef struct {
     uint32_t elapsed_ms;
     int16_t raw_left;
     int16_t raw_right;
+    uint16_t rgb_left_r;
+    uint16_t rgb_left_g;
+    uint16_t rgb_left_b;
+    uint16_t rgb_right_r;
+    uint16_t rgb_right_g;
+    uint16_t rgb_right_b;
+    uint8_t color_left;
+    uint8_t color_right;
     int16_t normalized_left_x10;
     int16_t normalized_right_x10;
     int32_t line_error_x10;
@@ -417,6 +448,10 @@ static void append_run_log(
     uint32_t run_start_hrt,
     int32_t reflection_left,
     int32_t reflection_right,
+    const pup_color_rgb_t *rgb_left,
+    const pup_color_rgb_t *rgb_right,
+    color_class_t color_left,
+    color_class_t color_right,
     float normalized_left,
     float normalized_right,
     float line_error,
@@ -437,6 +472,14 @@ static void append_run_log(
     record->elapsed_ms = (uint32_t)(now_hrt - run_start_hrt) / 1000U;
     record->raw_left = (int16_t)reflection_left;
     record->raw_right = (int16_t)reflection_right;
+    record->rgb_left_r = rgb_left->r;
+    record->rgb_left_g = rgb_left->g;
+    record->rgb_left_b = rgb_left->b;
+    record->rgb_right_r = rgb_right->r;
+    record->rgb_right_g = rgb_right->g;
+    record->rgb_right_b = rgb_right->b;
+    record->color_left = (uint8_t)color_left;
+    record->color_right = (uint8_t)color_right;
     record->normalized_left_x10 = log_i16(normalized_left * 10.0f);
     record->normalized_right_x10 = log_i16(normalized_right * 10.0f);
     record->line_error_x10 = (int32_t)(line_error * 10.0f);
@@ -615,21 +658,34 @@ static bool export_latest_data(pup_device_t *sensor)
     usb_printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
     usb_printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
     usb_printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
+    usb_printf("# COLOR_CLASS,0=UNKNOWN,1=BLACK,2=WHITE,3=RED,4=YELLOW,5=GREEN,6=BLUE,7=OTHER\r\n");
     if (export_pause(&press, sensor)) return true;
     usb_printf("DATA_BEGIN\r\n");
-    usb_printf("elapsed_ms,raw_left,raw_right,norm_left_x10,norm_right_x10,"
+    usb_printf("elapsed_ms,raw_left,raw_right,rgb_left_r,rgb_left_g,rgb_left_b,rgb_right_r,rgb_right_g,rgb_right_b,color_left,color_right,norm_left_x10,norm_right_x10,"
            "line_state,motion_state,error_x10,steering_x10,motor_left,motor_right,"
            "odom_x_mm,odom_y_mm,odom_distance_mm,odom_heading_x10,"
            "encoder_yaw_x10,curvature_x1000,speed_mm_s,measured_left_dps,measured_right_dps,left_count_deg,right_count_deg,p_x10,i_x10,d_x10,actual_dt_us,recovery,");
     usb_printf("imu_gyro_x_x10,imu_gyro_y_x10,imu_gyro_z_x10,imu_accel_x,imu_accel_y,imu_accel_z,imu_valid,");
-    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid,imu_samples,imu_dt_us,imu_max_dt_us,imu_tick_overruns,recovery_stage,line_side_estimate,line_confidence\r\n");
+    usb_printf("imu_yaw_x10,imu_gyro_z_bias_x100,imu_bias_valid,imu_samples,imu_dt_us,imu_max_dt_us,imu_tick_overruns,recovery_stage,line_side_estimate,line_confidence,hsv_left_h_x10,hsv_left_s_x10,hsv_left_v_x10,hsv_right_h_x10,hsv_right_s_x10,hsv_right_v_x10\r\n");
     if (export_pause(&press, sensor)) return true;
     if (latest_run_valid) {
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
         for (uint32_t i = 0; i < run_log_count; ++i) {
             const run_log_record_t *r = &run_log[(oldest + i) % RUN_LOG_CAPACITY];
-            usb_printf("%lu,%d,%d,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u\r\n",
+            const pup_color_rgb_t rgb_left = {
+                r->rgb_left_r, r->rgb_left_g, r->rgb_left_b
+            };
+            const pup_color_rgb_t rgb_right = {
+                r->rgb_right_r, r->rgb_right_g, r->rgb_right_b
+            };
+            const color_features_t hsv_left = rgb_to_color_features(&rgb_left);
+            const color_features_t hsv_right = rgb_to_color_features(&rgb_right);
+            usb_printf("%lu,%d,%d,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%ld,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%ld,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u,%d,%d,%d,%d,%d,%d\r\n",
                    (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
+                   (unsigned int)r->rgb_left_r, (unsigned int)r->rgb_left_g,
+                   (unsigned int)r->rgb_left_b, (unsigned int)r->rgb_right_r,
+                   (unsigned int)r->rgb_right_g, (unsigned int)r->rgb_right_b,
+                   (unsigned int)r->color_left, (unsigned int)r->color_right,
                    (int)r->normalized_left_x10, (int)r->normalized_right_x10,
                    (unsigned int)r->line_state, (unsigned int)r->motion_state,
                    (long)r->line_error_x10, (int)r->steering_x10,
@@ -653,7 +709,13 @@ static bool export_latest_data(pup_device_t *sensor)
                    (unsigned long)r->imu_tick_overruns,
                    (unsigned int)r->recovery_stage,
                    (int)r->line_side_estimate,
-                   (unsigned int)r->line_confidence);
+                   (unsigned int)r->line_confidence,
+                   (int)(hsv_left.h_deg * 10.0f),
+                   (int)(hsv_left.s_pct * 10.0f),
+                   (int)(hsv_left.v_pct * 10.0f),
+                   (int)(hsv_right.h_deg * 10.0f),
+                   (int)(hsv_right.s_pct * 10.0f),
+                   (int)(hsv_right.v_pct * 10.0f));
             if (!csv_write_ok) {
                 syslog(LOG_ERROR, "PID V2: CSV_WRITE_ERROR row=%lu",
                        (unsigned long)i);
@@ -1297,6 +1359,54 @@ static bool valid_reflection(int32_t value)
     return value >= 0 && value <= 100;
 }
 
+/* One RGB_I read feeds both legacy line reflectance and color recognition.
+ * No second sensor-mode read or mode switching is performed. */
+static bool read_color_sample(pup_device_t *sensor, color_sample_t *sample)
+{
+    sample->rgb = pup_color_sensor_rgb(sensor);
+    if (sample->rgb.r > 1024U ||
+        sample->rgb.g > 1024U ||
+        sample->rgb.b > 1024U) {
+        return false;
+    }
+    const uint32_t sum = (uint32_t)sample->rgb.r +
+        (uint32_t)sample->rgb.g + (uint32_t)sample->rgb.b;
+    sample->reflection = (int32_t)(sum * 100U / 3072U);
+    return valid_reflection(sample->reflection);
+}
+
+/* Software-only RGB -> HSV. Hue is degrees [0,360), S/V are percentages. */
+static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb)
+{
+    const float r = (float)rgb->r / 1024.0f;
+    const float g = (float)rgb->g / 1024.0f;
+    const float b = (float)rgb->b / 1024.0f;
+    const float maximum = fmaxf(r, fmaxf(g, b));
+    const float minimum = fminf(r, fminf(g, b));
+    const float delta = maximum - minimum;
+    color_features_t out = {0};
+
+    out.v_pct = maximum * 100.0f;
+    out.s_pct = maximum > 0.0001f ? delta * 100.0f / maximum : 0.0f;
+    if (delta > 0.0001f) {
+        if (maximum == r) out.h_deg = 60.0f * fmodf((g - b) / delta, 6.0f);
+        else if (maximum == g) out.h_deg = 60.0f * (((b - r) / delta) + 2.0f);
+        else out.h_deg = 60.0f * (((r - g) / delta) + 4.0f);
+        if (out.h_deg < 0.0f) out.h_deg += 360.0f;
+    }
+
+    /* Initial diagnostic classes only; thresholds need course calibration. */
+    if (out.v_pct <= 18.0f) out.color = COLOR_CLASS_BLACK;
+    else if (out.v_pct >= 70.0f && out.s_pct <= 18.0f) out.color = COLOR_CLASS_WHITE;
+    else if (out.s_pct < 28.0f) out.color = COLOR_CLASS_OTHER;
+    else if (out.h_deg < 15.0f || out.h_deg >= 345.0f) out.color = COLOR_CLASS_RED;
+    else if (out.h_deg >= 35.0f && out.h_deg < 70.0f) out.color = COLOR_CLASS_YELLOW;
+    else if (out.h_deg >= 80.0f && out.h_deg < 165.0f) out.color = COLOR_CLASS_GREEN;
+    else if (out.h_deg >= 190.0f && out.h_deg < 265.0f) out.color = COLOR_CLASS_BLUE;
+    else out.color = COLOR_CLASS_OTHER;
+    return out;
+}
+
 /* 白色面の基準値を使って、各センサーのライン横断検出器を初期化する */
 static void init_sensor_crossing(
     sensor_crossing_t *sensor,
@@ -1475,13 +1585,14 @@ static calibration_result_t calibrate_across_line(
             return CAL_RESULT_EXIT;
         }
 
-        int32_t reflection_left =
-            pup_color_sensor_reflection(sensor_left);
-        int32_t reflection_right =
-            pup_color_sensor_reflection(sensor_right);
+        color_sample_t sample_left = {0};
+        color_sample_t sample_right = {0};
+        const bool valid_left = read_color_sample(sensor_left, &sample_left);
+        const bool valid_right = read_color_sample(sensor_right, &sample_right);
+        const int32_t reflection_left = sample_left.reflection;
+        const int32_t reflection_right = sample_right.reflection;
 
-        if (!valid_reflection(reflection_left) ||
-            !valid_reflection(reflection_right)) {
+        if (!valid_left || !valid_right) {
             pup_motor_brake(motor_left);
             pup_motor_brake(motor_right);
             syslog(LOG_ERROR, "PID V2 CAL: invalid reflection reading");
@@ -2210,12 +2321,13 @@ void Main(intptr_t exinf)
                 }
             }
             /* モーター停止中もB/Dの認識状態を表示し、走行前にラインとの位置関係を確認する。 */
-            const int32_t idle_left =
-                pup_color_sensor_reflection(sensor_left);
-            const int32_t idle_right =
-                pup_color_sensor_reflection(sensor_right);
-            if (!valid_reflection(idle_left) ||
-                !valid_reflection(idle_right)) {
+            color_sample_t idle_sample_left = {0};
+            color_sample_t idle_sample_right = {0};
+            const bool idle_valid_left = read_color_sample(sensor_left, &idle_sample_left);
+            const bool idle_valid_right = read_color_sample(sensor_right, &idle_sample_right);
+            const int32_t idle_left = idle_sample_left.reflection;
+            const int32_t idle_right = idle_sample_right.reflection;
+            if (!idle_valid_left || !idle_valid_right) {
                 set_line_status_light(LINE_STATE_INVALID, right_boundary);
             } else {
                 const float idle_norm_left = normalize_reflection(
@@ -2243,13 +2355,18 @@ void Main(intptr_t exinf)
             continue;
         }
 
-        const int32_t reflection_left =
-            pup_color_sensor_reflection(sensor_left);
-        const int32_t reflection_right =
-            pup_color_sensor_reflection(sensor_right);
+        color_sample_t sample_left = {0};
+        color_sample_t sample_right = {0};
+        const bool valid_left = read_color_sample(sensor_left, &sample_left);
+        const bool valid_right = read_color_sample(sensor_right, &sample_right);
+        const int32_t reflection_left = sample_left.reflection;
+        const int32_t reflection_right = sample_right.reflection;
+        const color_features_t color_features_left =
+            rgb_to_color_features(&sample_left.rgb);
+        const color_features_t color_features_right =
+            rgb_to_color_features(&sample_right.rgb);
 
-        if (!valid_reflection(reflection_left) ||
-            !valid_reflection(reflection_right)) {
+        if (!valid_left || !valid_right) {
             pup_motor_brake(motor_left);
             pup_motor_brake(motor_right);
             running = false;
@@ -2719,6 +2836,10 @@ void Main(intptr_t exinf)
                 run_start_hrt,
                 reflection_left,
                 reflection_right,
+                &sample_left.rgb,
+                &sample_right.rgb,
+                color_features_left.color,
+                color_features_right.color,
                 normalized_left,
                 normalized_right,
                 error,
