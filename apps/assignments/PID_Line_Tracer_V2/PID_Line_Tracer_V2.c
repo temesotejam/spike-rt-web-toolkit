@@ -304,59 +304,57 @@ typedef struct {
 
 /* 1サンプル分の走行記録。浮動小数点値は出力時の扱いを簡単にするため
  * 所定の倍率を掛けた整数として保持する。 */
+/* Natural alignment: wide fields first, then 16-bit and byte fields.
+ * Raw reflectance and color labels are reconstructed from stored RGB on export. */
 typedef struct {
     uint32_t elapsed_ms;
-    int16_t raw_left;
-    int16_t raw_right;
+    uint32_t actual_dt_us;
+    uint32_t imu_samples;
+    uint32_t imu_tick_overruns;
+    int32_t line_error_x10;
+    int32_t odom_x_mm;
+    int32_t odom_y_mm;
+    int32_t odom_distance_mm;
+    int32_t left_count_deg;
+    int32_t right_count_deg;
+    int32_t imu_yaw_x10;
     uint16_t rgb_left_r;
     uint16_t rgb_left_g;
     uint16_t rgb_left_b;
     uint16_t rgb_right_r;
     uint16_t rgb_right_g;
     uint16_t rgb_right_b;
-    uint8_t color_left;
-    uint8_t color_right;
+    uint16_t imu_dt_us;
+    uint16_t imu_max_dt_us;
     int16_t normalized_left_x10;
     int16_t normalized_right_x10;
-    int32_t line_error_x10;
     int16_t steering_x10;
     int16_t motor_left;
     int16_t motor_right;
-    int32_t odom_x_mm;
-    int32_t odom_y_mm;
-    int32_t odom_distance_mm;
     int16_t odom_heading_x10;
     int16_t encoder_yaw_x10;
     int16_t curvature_x1000;
     int16_t speed_mm_s;
-    uint8_t line_state;
-    uint8_t motion_state;
     int16_t measured_left_dps;
     int16_t measured_right_dps;
-    int32_t left_count_deg;
-    int32_t right_count_deg;
     int16_t p_x10;
     int16_t i_x10;
     int16_t d_x10;
-    uint32_t actual_dt_us;
-    uint8_t recovery;
-    uint8_t recovery_stage;
-    int8_t line_side_estimate;
-    uint8_t line_confidence;
     int16_t imu_gyro_x_x10;
     int16_t imu_gyro_y_x10;
     int16_t imu_gyro_z_x10;
     int16_t imu_accel_x;
     int16_t imu_accel_y;
     int16_t imu_accel_z;
-    uint8_t imu_valid;
-    int32_t imu_yaw_x10;
     int16_t imu_gyro_z_bias_x100;
+    uint8_t line_state;
+    uint8_t motion_state;
+    uint8_t recovery;
+    uint8_t recovery_stage;
+    int8_t line_side_estimate;
+    uint8_t line_confidence;
+    uint8_t imu_valid;
     uint8_t imu_bias_valid;
-    uint32_t imu_samples;
-    uint16_t imu_dt_us;
-    uint16_t imu_max_dt_us;
-    uint32_t imu_tick_overruns;
 } run_log_record_t;
 
 static bool latest_right_boundary = false;
@@ -449,12 +447,8 @@ static void clear_latest_run_log(void)
 static void append_run_log(
     uint32_t now_hrt,
     uint32_t run_start_hrt,
-    int32_t reflection_left,
-    int32_t reflection_right,
     const pup_color_rgb_t *rgb_left,
     const pup_color_rgb_t *rgb_right,
-    color_class_t color_left,
-    color_class_t color_right,
     float normalized_left,
     float normalized_right,
     float line_error,
@@ -473,16 +467,12 @@ static void append_run_log(
     run_log_record_t *record = &run_log[run_log_write_index];
 
     record->elapsed_ms = (uint32_t)(now_hrt - run_start_hrt) / 1000U;
-    record->raw_left = (int16_t)reflection_left;
-    record->raw_right = (int16_t)reflection_right;
     record->rgb_left_r = rgb_left->r;
     record->rgb_left_g = rgb_left->g;
     record->rgb_left_b = rgb_left->b;
     record->rgb_right_r = rgb_right->r;
     record->rgb_right_g = rgb_right->g;
     record->rgb_right_b = rgb_right->b;
-    record->color_left = (uint8_t)color_left;
-    record->color_right = (uint8_t)color_right;
     record->normalized_left_x10 = log_i16(normalized_left * 10.0f);
     record->normalized_right_x10 = log_i16(normalized_right * 10.0f);
     record->line_error_x10 = (int32_t)(line_error * 10.0f);
@@ -684,12 +674,16 @@ static bool export_latest_data(pup_device_t *sensor)
             };
             const color_features_t hsv_left = rgb_to_color_features(&rgb_left);
             const color_features_t hsv_right = rgb_to_color_features(&rgb_right);
-            usb_printf("%lu,%d,%d,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%ld,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%ld,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u,%d,%d,%d,%d,%d,%d,%u,%d,%u,%d,%d,%d,%d,%d,%d\r\n",
-                   (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
+            const uint32_t raw_left = ((uint32_t)rgb_left.r +
+                (uint32_t)rgb_left.g + (uint32_t)rgb_left.b) * 100U / 3072U;
+            const uint32_t raw_right = ((uint32_t)rgb_right.r +
+                (uint32_t)rgb_right.g + (uint32_t)rgb_right.b) * 100U / 3072U;
+            usb_printf("%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%ld,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%ld,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u,%d,%d,%d,%d,%d,%d\r\n",
+                   (unsigned long)r->elapsed_ms, (unsigned int)raw_left, (unsigned int)raw_right,
                    (unsigned int)r->rgb_left_r, (unsigned int)r->rgb_left_g,
                    (unsigned int)r->rgb_left_b, (unsigned int)r->rgb_right_r,
                    (unsigned int)r->rgb_right_g, (unsigned int)r->rgb_right_b,
-                   (unsigned int)r->color_left, (unsigned int)r->color_right,
+                   (unsigned int)hsv_left.color, (unsigned int)hsv_right.color,
                    (int)r->normalized_left_x10, (int)r->normalized_right_x10,
                    (unsigned int)r->line_state, (unsigned int)r->motion_state,
                    (long)r->line_error_x10, (int)r->steering_x10,
@@ -2847,12 +2841,8 @@ void Main(intptr_t exinf)
             append_run_log(
                 now_hrt,
                 run_start_hrt,
-                reflection_left,
-                reflection_right,
                 &sample_left.rgb,
                 &sample_right.rgb,
-                color_features_left.color,
-                color_features_right.color,
                 normalized_left,
                 normalized_right,
                 error,
