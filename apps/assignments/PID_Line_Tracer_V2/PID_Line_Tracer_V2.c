@@ -2272,9 +2272,6 @@ void Main(intptr_t exinf)
                 derivative_filtered = 0.0f;
                 recovery = false;
                 boundary_ticks = 0;
-                last_direction = 0.0f;
-                last_trusted_steering = 0.0f;
-                have_trusted_boundary = false;
                 recovery_resume_hrt = 0U;
                 recovery_soft = false;
                 previous_steering = 0.0f;
