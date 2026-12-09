@@ -285,7 +285,7 @@ typedef struct {
     int32_t reflection;
 } color_sample_t;
 
-static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb);
+static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb, float normalized_reflection);
 
 typedef struct {
     int32_t previous_left_count;
@@ -672,8 +672,10 @@ static bool export_latest_data(pup_device_t *sensor)
             const pup_color_rgb_t rgb_right = {
                 r->rgb_right_r, r->rgb_right_g, r->rgb_right_b
             };
-            const color_features_t hsv_left = rgb_to_color_features(&rgb_left);
-            const color_features_t hsv_right = rgb_to_color_features(&rgb_right);
+            const color_features_t hsv_left = rgb_to_color_features(
+                &rgb_left, (float)r->normalized_left_x10 / 10.0f);
+            const color_features_t hsv_right = rgb_to_color_features(
+                &rgb_right, (float)r->normalized_right_x10 / 10.0f);
             const uint32_t raw_left = ((uint32_t)rgb_left.r +
                 (uint32_t)rgb_left.g + (uint32_t)rgb_left.b) * 100U / 3072U;
             const uint32_t raw_right = ((uint32_t)rgb_right.r +
@@ -1374,7 +1376,7 @@ static bool read_color_sample(pup_device_t *sensor, color_sample_t *sample)
 }
 
 /* Software-only RGB -> HSV. Hue is degrees [0,360), S/V are percentages. */
-static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb)
+static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb, float normalized_reflection)
 {
     const float r = (float)rgb->r / 1024.0f;
     const float g = (float)rgb->g / 1024.0f;
@@ -1397,15 +1399,29 @@ static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb)
         }
     }
 
-    /* Initial diagnostic classes only; thresholds need course calibration. */
-    if (out.v_pct <= 18.0f) out.color = COLOR_CLASS_BLACK;
-    else if (out.v_pct >= 70.0f && out.s_pct <= 18.0f) out.color = COLOR_CLASS_WHITE;
-    else if (out.s_pct < 28.0f) out.color = COLOR_CLASS_OTHER;
-    else if (out.h_deg < 15.0f || out.h_deg >= 345.0f) out.color = COLOR_CLASS_RED;
-    else if (out.h_deg >= 35.0f && out.h_deg < 70.0f) out.color = COLOR_CLASS_YELLOW;
-    else if (out.h_deg >= 80.0f && out.h_deg < 165.0f) out.color = COLOR_CLASS_GREEN;
-    else if (out.h_deg >= 190.0f && out.h_deg < 265.0f) out.color = COLOR_CLASS_BLUE;
-    else out.color = COLOR_CLASS_OTHER;
+    /* Use the per-sensor white/black calibration for achromatic classes.
+     * Absolute RGB brightness varies with the sensor and room lighting.
+     * Saturated samples are classified by hue instead of being called black
+     * merely because a colored surface is dark. */
+    if (out.v_pct <= 3.0f) out.s_pct = 0.0f;
+    if (out.s_pct < 20.0f) {
+        if (normalized_reflection <= LINE_DARK_THRESHOLD)
+            out.color = COLOR_CLASS_BLACK;
+        else if (normalized_reflection >= LINE_WHITE_THRESHOLD)
+            out.color = COLOR_CLASS_WHITE;
+        else
+            out.color = COLOR_CLASS_OTHER;
+    } else if (out.h_deg < 15.0f || out.h_deg >= 345.0f) {
+        out.color = COLOR_CLASS_RED;
+    } else if (out.h_deg >= 35.0f && out.h_deg < 70.0f) {
+        out.color = COLOR_CLASS_YELLOW;
+    } else if (out.h_deg >= 80.0f && out.h_deg < 165.0f) {
+        out.color = COLOR_CLASS_GREEN;
+    } else if (out.h_deg >= 190.0f && out.h_deg < 265.0f) {
+        out.color = COLOR_CLASS_BLUE;
+    } else {
+        out.color = COLOR_CLASS_OTHER;
+    }
     return out;
 }
 
