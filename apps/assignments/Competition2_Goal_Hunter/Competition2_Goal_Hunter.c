@@ -3022,6 +3022,16 @@ void Main(intptr_t exinf)
         last_error = error;
     }
 
+    if (competition_mode) {
+        syslog(LOG_NOTICE,
+               "GOAL HUNTER SUMMARY: layout=%s markers=%u score=%u goal=%d time_ms=%lu timing=%s",
+               competition_right_layout ? "R" : "L",
+               (unsigned int)competition_state.marker_count,
+               (unsigned int)competition_state.score_points,
+               competition_state.goal_marker_seen ? 1 : 0,
+               (unsigned long)competition_state.goal_elapsed_ms,
+               competition_state.goal_time_is_contact ? "CUP_CONTACT" : "MARKER9_ESTIMATE");
+    }
     stop_control_clock();
     pup_motor_brake(motor_left);
     pup_motor_brake(motor_right);
