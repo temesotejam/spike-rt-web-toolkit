@@ -71,12 +71,15 @@
 #define LEFT_COLOR_SENSOR       PBIO_PORT_ID_B
 #define RIGHT_COLOR_SENSOR      PBIO_PORT_ID_D
 #define START_STOP_SENSOR       PBIO_PORT_ID_C
-#define GOAL_CONTACT_SENSOR      PBIO_PORT_ID_F
-#define ENABLE_GOAL_CONTACT_SENSOR 0
 #define RED_MARKER_MIN_R         90U
 #define RED_MARKER_RATIO         1.35f
 #define RED_MARKER_CONFIRM_TICKS 3U
 #define RED_MARKER_CLEAR_TICKS   8U
+/* After marker 9 is seen, creep forward a short encoder-measured distance
+ * to reach the cup. Tune this on the actual robot/course. */
+#define GOAL_APPROACH_SPEED_DPS  45
+#define GOAL_APPROACH_DISTANCE_MM 30.0f
+#define GOAL_APPROACH_TIMEOUT_US 1200000U
 #define LEFT_MOTOR              PBIO_PORT_ID_A
 #define RIGHT_MOTOR             PBIO_PORT_ID_E
 
@@ -422,8 +425,8 @@ typedef struct {
     uint8_t clear_ticks;
     bool marker_armed;
     bool goal_marker_seen;
-    bool goal_contact_seen;
-    bool goal_time_is_contact;
+    bool goal_approach_active;
+    float goal_approach_start_distance_mm;
     uint32_t goal_elapsed_ms;
 } competition_state_t;
 static competition_state_t competition_state;
@@ -2487,43 +2490,20 @@ void Main(intptr_t exinf)
                        "GOAL HUNTER: marker=%u elapsed_ms=%lu",
                        (unsigned int)competition_state.marker_count,
                        (unsigned long)((now_hrt - run_start_hrt) / 1000U));
+                if (competition_state.goal_marker_seen) {
+                    competition_state.goal_approach_active = true;
+                    competition_state.goal_approach_start_distance_mm =
+                        odometry.distance_mm;
+                    syslog(LOG_NOTICE,
+                           "GOAL HUNTER: marker9 detected; creep forward %.1f mm",
+                           (double)GOAL_APPROACH_DISTANCE_MM);
+                }
             }
         }
 
-        if (competition_mode && running && competition_state.goal_marker_seen) {
-#if ENABLE_GOAL_CONTACT_SENSOR
-            if (!competition_state.goal_contact_seen &&
-                pup_force_sensor_touched(goal_contact_sensor)) {
-                competition_state.goal_contact_seen = true;
-                competition_state.goal_time_is_contact = true;
-                competition_state.goal_elapsed_ms =
-                    (uint32_t)(now_hrt - run_start_hrt) / 1000U;
-            }
-#else
-            if (!competition_state.goal_contact_seen) {
-                competition_state.goal_contact_seen = true;
-                competition_state.goal_time_is_contact = false;
-                competition_state.goal_elapsed_ms =
-                    (uint32_t)(now_hrt - run_start_hrt) / 1000U;
-            }
-#endif
-            if (competition_state.goal_contact_seen) {
-                running = false;
-                run_finished = true;
-                latest_run_end_reason = RUN_END_FORCE_SENSOR;
-                latest_run_error_code = RUN_ERROR_NONE;
-                latest_run_error_elapsed_ms = competition_state.goal_elapsed_ms;
-                latest_run_end_hrt = now_hrt;
-                pup_motor_brake(motor_left);
-                pup_motor_brake(motor_right);
-                syslog(LOG_NOTICE,
-                       "GOAL HUNTER: marker9 finish time_ms=%lu timing=%s",
-                       (unsigned long)competition_state.goal_elapsed_ms,
-                       competition_state.goal_time_is_contact ? "CUP_CONTACT" : "MARKER9_ESTIMATE");
-                hub_speaker_play_tone(1047, 180);
-                continue;
-            }
-        }
+        /* Marker 9 arms a short, straight low-speed approach to the cup.
+         * The distance is measured by wheel odometry; no second force sensor
+         * is required. */
 
         /* Keep the raw readings in the CSV, but use a 30 ms low-pass filter
          * for steering and line-state transitions. This rejects isolated
@@ -2899,6 +2879,37 @@ void Main(intptr_t exinf)
             }
         }
 
+        if (competition_mode && running && competition_state.goal_approach_active) {
+            const float approach_mm = fabsf(
+                odometry.distance_mm -
+                competition_state.goal_approach_start_distance_mm);
+            const uint32_t approach_us = (uint32_t)(now_hrt - run_start_hrt);
+            if (approach_mm >= GOAL_APPROACH_DISTANCE_MM ||
+                approach_us >= (uint32_t)(competition_state.goal_elapsed_ms * 1000U) +
+                               GOAL_APPROACH_TIMEOUT_US) {
+                competition_state.goal_approach_active = false;
+                competition_state.goal_elapsed_ms =
+                    (uint32_t)(now_hrt - run_start_hrt) / 1000U;
+                running = false;
+                run_finished = true;
+                latest_run_end_reason = RUN_END_NONE;
+                latest_run_error_code = RUN_ERROR_NONE;
+                latest_run_error_elapsed_ms = competition_state.goal_elapsed_ms;
+                latest_run_end_hrt = now_hrt;
+                pup_motor_brake(motor_left);
+                pup_motor_brake(motor_right);
+                syslog(LOG_NOTICE,
+                       "GOAL HUNTER: goal approach complete distance_mm=%.1f elapsed_ms=%lu",
+                       (double)approach_mm,
+                       (unsigned long)competition_state.goal_elapsed_ms);
+                hub_speaker_play_tone(1047, 180);
+                continue;
+            }
+            left_speed = GOAL_APPROACH_SPEED_DPS;
+            right_speed = GOAL_APPROACH_SPEED_DPS;
+            recovery_braking = false;
+        }
+
         const pbio_error_t left_result = recovery_braking
             ? pup_motor_brake(motor_left)
             : pup_motor_set_speed(motor_left, left_speed);
@@ -3019,12 +3030,11 @@ void Main(intptr_t exinf)
 
     if (competition_mode) {
         syslog(LOG_NOTICE,
-               "GOAL HUNTER SUMMARY: layout=%s markers=%u goal=%d time_ms=%lu timing=%s",
+               "GOAL HUNTER SUMMARY: layout=%s markers=%u goal=%d approach_time_ms=%lu",
                competition_right_layout ? "R" : "L",
                (unsigned int)competition_state.marker_count,
                competition_state.goal_marker_seen ? 1 : 0,
-               (unsigned long)competition_state.goal_elapsed_ms,
-               competition_state.goal_time_is_contact ? "CUP_CONTACT" : "MARKER9_ESTIMATE");
+               (unsigned long)competition_state.goal_elapsed_ms);
     }
     stop_control_clock();
     pup_motor_brake(motor_left);
