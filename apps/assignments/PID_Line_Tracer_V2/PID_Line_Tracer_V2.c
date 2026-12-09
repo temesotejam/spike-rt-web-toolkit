@@ -2101,7 +2101,6 @@ void Main(intptr_t exinf)
     float recovery_direction = 0.0f;
     bool recovery_soft = false;
     uint32_t recovery_hard_start = 0U;
-    uint32_t last_boundary_hrt = 0U;
     /* Physical location of the black line relative to sensor pair:
      * -1 left(B), +1 right(D), 0 unknown. */
     int line_side = 0;
@@ -2115,9 +2114,6 @@ void Main(intptr_t exinf)
     uint32_t recovery_resume_hrt = 0U;
     float recovery_back_start_mm = 0.0f;
     bool recovery_back_started = false;
-    float last_direction = 0.0f;
-    float last_trusted_steering = 0.0f;
-    bool have_trusted_boundary = false;
     unsigned int boundary_ticks = 0;
     float previous_steering = 0.0f;
 
@@ -2223,10 +2219,6 @@ void Main(intptr_t exinf)
                 derivative_filtered = 0.0f;
                 recovery = false;
                 boundary_ticks = 0;
-                last_direction = 0.0f;
-                last_trusted_steering = 0.0f;
-                have_trusted_boundary = false;
-                last_boundary_hrt = 0U;
                 line_side = 0;
                 pending_side = 0;
                 pending_side_ticks = 0U;
@@ -2283,7 +2275,6 @@ void Main(intptr_t exinf)
                 last_direction = 0.0f;
                 last_trusted_steering = 0.0f;
                 have_trusted_boundary = false;
-                last_boundary_hrt = 0U;
                 recovery_resume_hrt = 0U;
                 recovery_soft = false;
                 previous_steering = 0.0f;
@@ -2553,15 +2544,6 @@ void Main(intptr_t exinf)
                    (long)side_confidence, recovery_soft ? 1 : 0);
         }
         const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);
-        /* History is updated only with trustworthy boundary observations.
-         * The five uncertain samples preceding loss must not poison it. */
-        if (!recovery && matched) {
-            have_trusted_boundary = true;
-            last_boundary_hrt = now_hrt;
-            if (fabsf(error) > LINE_CENTER_DEADBAND) {
-                last_direction = error > 0.0f ? 1.0f : -1.0f;
-            }
-        }
         if (fabsf(error) < LINE_CENTER_DEADBAND) error = 0.0f;
         if (!pid_initialized) {
             last_error = error;
@@ -2684,9 +2666,6 @@ void Main(intptr_t exinf)
                                previous_steering + max_step);
         steering = clamp_float(steering, -steering_limit, steering_limit);
         previous_steering = recovery ? 0.0f : steering;
-        if (!recovery && matched && fabsf(steering) > 1.0f) {
-            last_trusted_steering = steering;
-        }
 
         int32_t left_speed =
             (int32_t)((float)base_speed + steering + 0.5f);
