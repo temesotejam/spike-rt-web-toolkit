@@ -2165,20 +2165,6 @@ void Main(intptr_t exinf)
         const bool competition_right_layout = selected == MODE_COMPETITION_R;
         const bool right_boundary =
             selected == MODE_RIGHT_BOUNDARY || competition_right_layout;
-        pup_device_t *goal_contact_sensor = NULL;
-#if ENABLE_GOAL_CONTACT_SENSOR
-        if (competition_mode) {
-            goal_contact_sensor = pup_force_sensor_get_device(GOAL_CONTACT_SENSOR);
-            if (goal_contact_sensor == NULL) {
-                syslog(LOG_ERROR, "GOAL HUNTER: goal force sensor missing on F");
-                stop_control_clock();
-                pup_motor_brake(motor_left);
-                pup_motor_brake(motor_right);
-                next_menu_selection = selected;
-                continue;
-            }
-        }
-#endif
         if (competition_mode) {
             competition_reset();
             syslog(LOG_NOTICE, "GOAL HUNTER: selected layout=%s",
