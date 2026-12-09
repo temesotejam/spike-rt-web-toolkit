@@ -1393,10 +1393,14 @@ static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb)
     out.v_pct = maximum * 100.0f;
     out.s_pct = maximum > 0.0001f ? delta * 100.0f / maximum : 0.0f;
     if (delta > 0.0001f) {
-        if (maximum == r) out.h_deg = 60.0f * fmodf((g - b) / delta, 6.0f);
-        else if (maximum == g) out.h_deg = 60.0f * (((b - r) / delta) + 2.0f);
-        else out.h_deg = 60.0f * (((r - g) / delta) + 4.0f);
-        if (out.h_deg < 0.0f) out.h_deg += 360.0f;
+        if (maximum == r) {
+            out.h_deg = 60.0f * ((g - b) / delta);
+            if (out.h_deg < 0.0f) out.h_deg += 360.0f;
+        } else if (maximum == g) {
+            out.h_deg = 60.0f * (((b - r) / delta) + 2.0f);
+        } else {
+            out.h_deg = 60.0f * (((r - g) / delta) + 4.0f);
+        }
     }
 
     /* Initial diagnostic classes only; thresholds need course calibration. */
