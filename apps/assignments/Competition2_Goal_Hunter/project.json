@@ -1,0 +1,6 @@
+{
+  "id": "Competition2_Goal_Hunter",
+  "name": "Competition2_Goal_Hunter",
+  "description": "2026年度後半競技 GOAL HUNTER向け。PID Line Tracer V2を基盤に、L/Rレイアウト選択、RGB赤マーカーの①〜⑨順序追跡、②③④⑤⑥⑧の通過得点、⑨ゴール検出を追加する競技用プログラム。",
+  "warning": "現段階は競技用基盤。赤マーカー認識しきい値は実コース未校正。GOAL_CONTACT_SENSOR(F)は初期無効。指定ボーナスエリアへの走行経路と距離センサー2個の役割は未実装・未確定。"
+}
