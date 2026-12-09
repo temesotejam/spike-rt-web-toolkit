@@ -678,7 +678,7 @@ static bool export_latest_data(pup_device_t *sensor)
                 (uint32_t)rgb_left.g + (uint32_t)rgb_left.b) * 100U / 3072U;
             const uint32_t raw_right = ((uint32_t)rgb_right.r +
                 (uint32_t)rgb_right.g + (uint32_t)rgb_right.b) * 100U / 3072U;
-            usb_printf("%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%ld,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%ld,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u,%d,%d,%d,%d,%d,%d\r\n",
+            usb_printf("%lu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%ld,%d,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%d,%d,%lu,%u,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u,%d,%d,%d,%d,%d,%d\r\n",,
                    (unsigned long)r->elapsed_ms, (unsigned int)raw_left, (unsigned int)raw_right,
                    (unsigned int)r->rgb_left_r, (unsigned int)r->rgb_left_g,
                    (unsigned int)r->rgb_left_b, (unsigned int)r->rgb_right_r,
