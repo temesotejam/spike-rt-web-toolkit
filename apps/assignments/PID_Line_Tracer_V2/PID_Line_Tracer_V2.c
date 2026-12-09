@@ -285,6 +285,8 @@ typedef struct {
     int32_t reflection;
 } color_sample_t;
 
+static color_features_t rgb_to_color_features(const pup_color_rgb_t *rgb);
+
 typedef struct {
     int32_t previous_left_count;
     int32_t previous_right_count;
