@@ -660,6 +660,7 @@ static bool export_latest_data(pup_device_t *sensor)
     usb_printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
     usb_printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
     usb_printf("# COLOR_CLASS,0=UNKNOWN,1=BLACK,2=WHITE,3=RED,4=YELLOW,5=GREEN,6=BLUE,7=OTHER\r\n");
+    usb_printf("# RGB_PIPELINE,source=RGB_I,reflectance=sum_rgb*100/3072,hsv=software_from_same_rgb\r\n");
     if (export_pause(&press, sensor)) return true;
     usb_printf("DATA_BEGIN\r\n");
     usb_printf("elapsed_ms,raw_left,raw_right,rgb_left_r,rgb_left_g,rgb_left_b,rgb_right_r,rgb_right_g,rgb_right_b,color_left,color_right,norm_left_x10,norm_right_x10,"
@@ -681,7 +682,7 @@ static bool export_latest_data(pup_device_t *sensor)
             };
             const color_features_t hsv_left = rgb_to_color_features(&rgb_left);
             const color_features_t hsv_right = rgb_to_color_features(&rgb_right);
-            usb_printf("%lu,%d,%d,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%ld,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%ld,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u,%d,%d,%d,%d,%d,%d\r\n",
+            usb_printf("%lu,%d,%d,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%ld,%d,%d,%ld,%ld,%ld,%d,%d,%d,%d,%ld,%d,%d,%d,%d,%d,%d,%u,%ld,%d,%u,%lu,%u,%u,%lu,%u,%d,%u,%d,%d,%d,%d,%d,%d,%u,%d,%u,%d,%d,%d,%d,%d,%d\r\n",
                    (unsigned long)r->elapsed_ms, (int)r->raw_left, (int)r->raw_right,
                    (unsigned int)r->rgb_left_r, (unsigned int)r->rgb_left_g,
                    (unsigned int)r->rgb_left_b, (unsigned int)r->rgb_right_r,
