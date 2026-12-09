@@ -2159,7 +2159,30 @@ void Main(intptr_t exinf)
             continue;
         }
 
-        const bool right_boundary = selected == MODE_RIGHT_BOUNDARY;
+        const bool competition_mode =
+            selected == MODE_COMPETITION_L || selected == MODE_COMPETITION_R;
+        const bool competition_right_layout = selected == MODE_COMPETITION_R;
+        const bool right_boundary =
+            selected == MODE_RIGHT_BOUNDARY || competition_right_layout;
+        pup_device_t *goal_contact_sensor = NULL;
+#if ENABLE_GOAL_CONTACT_SENSOR
+        if (competition_mode) {
+            goal_contact_sensor = pup_force_sensor_get_device(GOAL_CONTACT_SENSOR);
+            if (goal_contact_sensor == NULL) {
+                syslog(LOG_ERROR, "GOAL HUNTER: goal force sensor missing on F");
+                stop_control_clock();
+                pup_motor_brake(motor_left);
+                pup_motor_brake(motor_right);
+                next_menu_selection = selected;
+                continue;
+            }
+        }
+#endif
+        if (competition_mode) {
+            competition_reset();
+            syslog(LOG_NOTICE, "GOAL HUNTER: selected layout=%s",
+                   competition_right_layout ? "R" : "L");
+        }
         hub_display_char(right_boundary ? 'R' : 'L');
 
     bool running = false;
@@ -2277,7 +2300,9 @@ void Main(intptr_t exinf)
         }
 
         if (force_event == FORCE_PRESS_SHORT) {
-            if (running) {
+            if (running && competition_mode) {
+                /* Competition C input is start-only. Long press remains emergency exit. */
+            } else if (running) {
                 if (imu_available && loc_cpu() == E_OK) {
                     imu_estimator.running = false;
                     imu_estimator.stationary = false;
@@ -2327,6 +2352,7 @@ void Main(intptr_t exinf)
                 running = true;
                 run_finished = false;
                 clear_latest_run_log();
+                if (competition_mode) competition_reset();
                 latest_run_valid = true;
                 latest_right_boundary = right_boundary;
                 latest_run_start_hrt = now_hrt;
@@ -2456,6 +2482,52 @@ void Main(intptr_t exinf)
             derivative_filtered = 0.0f;
             syslog(LOG_ERROR, "GOAL HUNTER: invalid color sensor reading");
             continue;
+        }
+
+        if (competition_mode && running && !competition_state.goal_marker_seen) {
+            if (competition_update_marker(&sample_left.rgb, &sample_right.rgb)) {
+                syslog(LOG_NOTICE,
+                       "GOAL HUNTER: marker=%u score=%u elapsed_ms=%lu",
+                       (unsigned int)competition_state.marker_count,
+                       (unsigned int)competition_state.score_points,
+                       (unsigned long)((now_hrt - run_start_hrt) / 1000U));
+            }
+        }
+
+        if (competition_mode && running && competition_state.goal_marker_seen) {
+#if ENABLE_GOAL_CONTACT_SENSOR
+            if (!competition_state.goal_contact_seen &&
+                pup_force_sensor_touched(goal_contact_sensor)) {
+                competition_state.goal_contact_seen = true;
+                competition_state.goal_time_is_contact = true;
+                competition_state.goal_elapsed_ms =
+                    (uint32_t)(now_hrt - run_start_hrt) / 1000U;
+            }
+#else
+            if (!competition_state.goal_contact_seen) {
+                competition_state.goal_contact_seen = true;
+                competition_state.goal_time_is_contact = false;
+                competition_state.goal_elapsed_ms =
+                    (uint32_t)(now_hrt - run_start_hrt) / 1000U;
+            }
+#endif
+            if (competition_state.goal_contact_seen) {
+                running = false;
+                run_finished = true;
+                latest_run_end_reason = RUN_END_FORCE_SENSOR;
+                latest_run_error_code = RUN_ERROR_NONE;
+                latest_run_error_elapsed_ms = competition_state.goal_elapsed_ms;
+                latest_run_end_hrt = now_hrt;
+                pup_motor_brake(motor_left);
+                pup_motor_brake(motor_right);
+                syslog(LOG_NOTICE,
+                       "GOAL HUNTER: marker9 finish time_ms=%lu timing=%s score=%u",
+                       (unsigned long)competition_state.goal_elapsed_ms,
+                       competition_state.goal_time_is_contact ? "CUP_CONTACT" : "MARKER9_ESTIMATE",
+                       (unsigned int)competition_state.score_points);
+                hub_speaker_play_tone(1047, 180);
+                continue;
+            }
         }
 
         /* Keep the raw readings in the CSV, but use a 30 ms low-pass filter
