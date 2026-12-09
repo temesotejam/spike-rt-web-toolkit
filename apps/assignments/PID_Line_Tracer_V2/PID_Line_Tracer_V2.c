@@ -32,12 +32,13 @@
  *   - 10ms周期の通知とセマフォによる制御タスクの起床。
  *   - fch_hrt()を使った実際の経過時間の測定。
  *   - ラインを横切る白・黒・白の移動校正。
- *   - センサーごとの反射光正規化。
+ *   - RGB_Iを唯一の表面観測として取得し、反射量とHSVをソフトウェアで派生。
+ *   - センサーごとの反射光正規化とRGB色分類。
  *   - 微分項のフィルタと積分アンチワインドアップ。
  *   - 基準速度の適応調整とモーター指令値の制限。
  *   - 車輪エンコーダだけを使う差動二輪オドメトリで相対位置・方位を推定。
- *   - B/Dカラーセンサーの左右反射光平均をPID偏差として操舵に使用。
- *   - ライン状態、反射光、PID各項、車輪実測値を10HzでRAMに記録。
+ *   - B/DカラーセンサーのRGB合計から従来反射量を再現し、PID偏差として操舵に使用。
+ *   - ライン状態、RGB、派生HSV、色分類、PID各項、車輪実測値を10HzでRAMに記録。
  *   - 直前の走行データと校正データをUSBシリアルへCSV出力。
  *   - フォースセンサーCの5秒長押しで、全モードからプログラムを終了。
  *   - Hub RGBライトでB/Dのライン認識状態を待機中・走行中に色表示。
@@ -1520,10 +1521,14 @@ static calibration_result_t calibrate_across_line(
             return CAL_RESULT_EXIT;
         }
 
-        int32_t left = pup_color_sensor_reflection(sensor_left);
-        int32_t right = pup_color_sensor_reflection(sensor_right);
+        color_sample_t sample_left = {0};
+        color_sample_t sample_right = {0};
+        const bool valid_left = read_color_sample(sensor_left, &sample_left);
+        const bool valid_right = read_color_sample(sensor_right, &sample_right);
+        const int32_t left = sample_left.reflection;
+        const int32_t right = sample_right.reflection;
 
-        if (!valid_reflection(left) || !valid_reflection(right) ||
+        if (!valid_left || !valid_right ||
             left < CAL_WHITE_MIN_REFLECT ||
             right < CAL_WHITE_MIN_REFLECT) {
             syslog(LOG_WARNING,
