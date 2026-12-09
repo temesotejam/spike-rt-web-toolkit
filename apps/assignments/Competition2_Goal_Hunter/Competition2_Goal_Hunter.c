@@ -418,7 +418,6 @@ static uint32_t latest_force_press_duration_ms = 0;
 
 typedef struct {
     uint8_t marker_count;
-    uint8_t score_points;
     uint8_t red_confirm_ticks;
     uint8_t clear_ticks;
     bool marker_armed;
@@ -463,8 +462,6 @@ static bool competition_update_marker(
         if (competition_state.marker_count < 9U)
             competition_state.marker_count++;
         const uint8_t n = competition_state.marker_count;
-        if (n == 2U || n == 3U || n == 4U || n == 5U || n == 6U || n == 8U)
-            competition_state.score_points++;
         if (n == 9U) competition_state.goal_marker_seen = true;
         return true;
     }
@@ -2487,9 +2484,8 @@ void Main(intptr_t exinf)
         if (competition_mode && running && !competition_state.goal_marker_seen) {
             if (competition_update_marker(&sample_left.rgb, &sample_right.rgb)) {
                 syslog(LOG_NOTICE,
-                       "GOAL HUNTER: marker=%u score=%u elapsed_ms=%lu",
+                       "GOAL HUNTER: marker=%u elapsed_ms=%lu",
                        (unsigned int)competition_state.marker_count,
-                       (unsigned int)competition_state.score_points,
                        (unsigned long)((now_hrt - run_start_hrt) / 1000U));
             }
         }
@@ -2521,10 +2517,9 @@ void Main(intptr_t exinf)
                 pup_motor_brake(motor_left);
                 pup_motor_brake(motor_right);
                 syslog(LOG_NOTICE,
-                       "GOAL HUNTER: marker9 finish time_ms=%lu timing=%s score=%u",
+                       "GOAL HUNTER: marker9 finish time_ms=%lu timing=%s",
                        (unsigned long)competition_state.goal_elapsed_ms,
-                       competition_state.goal_time_is_contact ? "CUP_CONTACT" : "MARKER9_ESTIMATE",
-                       (unsigned int)competition_state.score_points);
+                       competition_state.goal_time_is_contact ? "CUP_CONTACT" : "MARKER9_ESTIMATE");
                 hub_speaker_play_tone(1047, 180);
                 continue;
             }
@@ -3024,10 +3019,9 @@ void Main(intptr_t exinf)
 
     if (competition_mode) {
         syslog(LOG_NOTICE,
-               "GOAL HUNTER SUMMARY: layout=%s markers=%u score=%u goal=%d time_ms=%lu timing=%s",
+               "GOAL HUNTER SUMMARY: layout=%s markers=%u goal=%d time_ms=%lu timing=%s",
                competition_right_layout ? "R" : "L",
                (unsigned int)competition_state.marker_count,
-               (unsigned int)competition_state.score_points,
                competition_state.goal_marker_seen ? 1 : 0,
                (unsigned long)competition_state.goal_elapsed_ms,
                competition_state.goal_time_is_contact ? "CUP_CONTACT" : "MARKER9_ESTIMATE");
