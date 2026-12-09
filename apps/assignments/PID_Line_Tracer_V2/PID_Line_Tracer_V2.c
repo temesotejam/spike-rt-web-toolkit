@@ -2373,11 +2373,6 @@ void Main(intptr_t exinf)
         const bool valid_right = read_color_sample(sensor_right, &sample_right);
         const int32_t reflection_left = sample_left.reflection;
         const int32_t reflection_right = sample_right.reflection;
-        const color_features_t color_features_left =
-            rgb_to_color_features(&sample_left.rgb);
-        const color_features_t color_features_right =
-            rgb_to_color_features(&sample_right.rgb);
-
         if (!valid_left || !valid_right) {
             pup_motor_brake(motor_left);
             pup_motor_brake(motor_right);
@@ -2843,6 +2838,12 @@ void Main(intptr_t exinf)
                     unl_cpu();
                 }
             }
+            /* Color classification is currently diagnostic/logging only.
+             * Compute HSV at the 10 Hz log cadence, not every 100 Hz PID tick. */
+            const color_features_t color_features_left =
+                rgb_to_color_features(&sample_left.rgb);
+            const color_features_t color_features_right =
+                rgb_to_color_features(&sample_right.rgb);
             append_run_log(
                 now_hrt,
                 run_start_hrt,
