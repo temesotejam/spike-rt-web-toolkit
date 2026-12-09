@@ -427,6 +427,7 @@ typedef struct {
     bool goal_marker_seen;
     bool goal_approach_active;
     float goal_approach_start_distance_mm;
+    uint32_t goal_approach_start_hrt;
     uint32_t goal_elapsed_ms;
 } competition_state_t;
 static competition_state_t competition_state;
@@ -2494,6 +2495,7 @@ void Main(intptr_t exinf)
                     competition_state.goal_approach_active = true;
                     competition_state.goal_approach_start_distance_mm =
                         odometry.distance_mm;
+                    competition_state.goal_approach_start_hrt = now_hrt;
                     syslog(LOG_NOTICE,
                            "GOAL HUNTER: marker9 detected; creep forward %.1f mm",
                            (double)GOAL_APPROACH_DISTANCE_MM);
@@ -2883,10 +2885,10 @@ void Main(intptr_t exinf)
             const float approach_mm = fabsf(
                 odometry.distance_mm -
                 competition_state.goal_approach_start_distance_mm);
-            const uint32_t approach_us = (uint32_t)(now_hrt - run_start_hrt);
+            const uint32_t approach_us =
+                (uint32_t)(now_hrt - competition_state.goal_approach_start_hrt);
             if (approach_mm >= GOAL_APPROACH_DISTANCE_MM ||
-                approach_us >= (uint32_t)(competition_state.goal_elapsed_ms * 1000U) +
-                               GOAL_APPROACH_TIMEOUT_US) {
+                approach_us >= GOAL_APPROACH_TIMEOUT_US) {
                 competition_state.goal_approach_active = false;
                 competition_state.goal_elapsed_ms =
                     (uint32_t)(now_hrt - run_start_hrt) / 1000U;
