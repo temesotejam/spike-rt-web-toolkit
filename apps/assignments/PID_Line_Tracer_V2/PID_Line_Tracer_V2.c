@@ -112,20 +112,20 @@
 
 /* PIDゲインは演習プログラムの初期値を引き継ぐ */
 #define KP                      1.0f
-#define KP_TURN                 1.5f
+#define KP_TURN                 1.6f
 #define KI                      0.1f
 #define KD                      0.1f
 #define I_TERM_LIMIT            20.0f
 #define DERIVATIVE_FILTER_TAU_S 0.040f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
-#define BASE_SPEED_STRAIGHT     150
-#define BASE_SPEED_TURN         85
+#define BASE_SPEED_STRAIGHT     165
+#define BASE_SPEED_TURN         95
 #define SLOWDOWN_ERROR          55.0f
-#define ODOM_CURVATURE_FULL     3.0f
-#define ODOM_CURVATURE_KP_FULL  3.0f
+#define ODOM_CURVATURE_FULL     2.5f
+#define ODOM_CURVATURE_KP_FULL  2.5f
 #define MIN_WHEEL_SPEED         30
-#define MAX_WHEEL_SPEED         200
+#define MAX_WHEEL_SPEED         215
 #define MAX_STEERING            100.0f
 
 /* 差動二輪オドメトリの機体寸法：M_S6の構成値 */
