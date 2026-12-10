@@ -116,7 +116,7 @@
 #define KI                      0.1f
 #define KD                      0.1f
 #define I_TERM_LIMIT            20.0f
-#define DERIVATIVE_FILTER_TAU_S 0.040f
+#define DERIVATIVE_FILTER_TAU_S 0.025f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
 #define BASE_SPEED_STRAIGHT     165
@@ -125,7 +125,7 @@
 #define ODOM_CURVATURE_FULL     2.5f
 #define ODOM_CURVATURE_KP_FULL  2.0f
 #define LINE_TURN_PREVIEW_FULL  900.0f
-#define LINE_TURN_PREVIEW_SLOWDOWN 35
+#define LINE_TURN_PREVIEW_SLOWDOWN 15
 #define MIN_WHEEL_SPEED         30
 #define MAX_WHEEL_SPEED         215
 #define MAX_STEERING            100.0f
@@ -166,12 +166,12 @@
 #define RECOVERY_PIVOT_DPS       40
 #define RECOVERY_BACK_DPS        40
 #define RECOVERY_BACK_MAX_MM     30.0f
-#define STEERING_SLEW_DPS2      350.0f
+#define STEERING_SLEW_DPS2      1200.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
 #define LINE_WHITE_THRESHOLD     70.0f
 /* Suppress brief reflections/shadows without changing black/white calibration. */
-#define REFLECTION_FILTER_TAU_S  0.030f
+#define REFLECTION_FILTER_TAU_S  0.015f
 #define LINE_LOSS_CONFIRM_TICKS  15U
 #define RECOVERY_MAX_MM          120.0f
 #define RECOVERY_MAX_US          3000000U
@@ -2426,7 +2426,11 @@ void Main(intptr_t exinf)
         const line_state_t line_state = classify_line_state(normalized_left, normalized_right);
         set_line_status_light(line_state, right_boundary);
         const float sign = right_boundary ? -1.0f : 1.0f;
-        float error = sign * ((normalized_left + normalized_right) * 0.5f - 50.0f);
+        /* Edge-following target: for LEFT mode B must remain white and D
+         * dark, placing the physical line edge between the two sensors.
+         * Keep this explicit rather than treating the black stripe center as
+         * the target. The signed mean-reflectance error is the edge offset. */
+        float error = sign * ((normalized_left + normalized_right) - 100.0f) * 0.5f;
         const bool matched = correct_boundary(line_state, right_boundary);
         const bool opposite = line_state == (right_boundary ? LINE_STATE_RIGHT_EDGE : LINE_STATE_LEFT_EDGE);
 
