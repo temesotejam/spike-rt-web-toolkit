@@ -112,16 +112,18 @@
 
 /* PIDゲインは演習プログラムの初期値を引き継ぐ */
 #define KP                      1.0f
-#define KP_TURN                 1.3f
+#define KP_TURN                 1.5f
 #define KI                      0.1f
 #define KD                      0.1f
 #define I_TERM_LIMIT            20.0f
 #define DERIVATIVE_FILTER_TAU_S 0.040f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
-#define BASE_SPEED_STRAIGHT     120
-#define BASE_SPEED_TURN         70
-#define SLOWDOWN_ERROR          40.0f
+#define BASE_SPEED_STRAIGHT     150
+#define BASE_SPEED_TURN         85
+#define SLOWDOWN_ERROR          55.0f
+#define ODOM_CURVATURE_FULL     3.0f
+#define ODOM_CURVATURE_KP_FULL  3.0f
 #define MIN_WHEEL_SPEED         30
 #define MAX_WHEEL_SPEED         200
 #define MAX_STEERING            100.0f
@@ -778,14 +780,14 @@ static int32_t clamp_speed(int32_t value)
 
 /* ライン偏差または旋回角速度が大きい場合に前進速度を下げる。
  * オドメトリによる速度調整は過度にならないよう控えめにする。 */
-static int32_t calculate_base_speed(float abs_error, float abs_yaw_rate)
+static int32_t calculate_base_speed(float abs_error, float abs_curvature)
 {
     const float error_ratio =
         clamp_float(abs_error / SLOWDOWN_ERROR, 0.0f, 1.0f);
-    const float yaw_ratio =
-        clamp_float(abs_yaw_rate / ODOM_YAW_RATE_FULL, 0.0f, 1.0f);
+    const float curvature_ratio =
+        clamp_float(abs_curvature / ODOM_CURVATURE_FULL, 0.0f, 1.0f);
     const float ratio =
-        error_ratio > yaw_ratio ? error_ratio : yaw_ratio;
+        error_ratio > curvature_ratio ? error_ratio : curvature_ratio;
 
     return (int32_t)(
         (float)BASE_SPEED_STRAIGHT -
@@ -2586,7 +2588,7 @@ void Main(intptr_t exinf)
         /* 曲線ではエンコーダ由来の旋回角速度も使って減速する。
          * 以前は第2引数を0固定しており、旋回中も直線速度のままになっていた。 */
         int32_t base_speed = calculate_base_speed(
-            abs_error, fabsf(odometry.encoder_yaw_rate_deg_s));
+            abs_error, fabsf(odometry.curvature_per_m));
 
         /* After reacquisition, smoothly restore speed rather than jumping
          * straight from pivot/backtrack to the normal cruising speed. */
@@ -2643,8 +2645,11 @@ void Main(intptr_t exinf)
 
         /* Tighten proportional steering only while encoder odometry confirms
          * a turn; retain the original gain on straight sections. */
-        const float active_kp =
-            motion_state == MOTION_STATE_STRAIGHT ? KP : KP_TURN;
+        const float curvature_gain_ratio = clamp_float(
+            fabsf(odometry.curvature_per_m) / ODOM_CURVATURE_KP_FULL,
+            0.0f, 1.0f);
+        const float active_kp = KP +
+            (KP_TURN - KP) * curvature_gain_ratio;
         const float p_term = active_kp * error;
         const float d_term = KD * derivative_filtered;
         const float candidate_output =
