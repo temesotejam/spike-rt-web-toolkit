@@ -112,6 +112,7 @@
 
 /* PIDゲインは演習プログラムの初期値を引き継ぐ */
 #define KP                      1.0f
+#define KP_TURN                 1.2f
 #define KI                      0.1f
 #define KD                      0.1f
 #define I_TERM_LIMIT            20.0f
@@ -119,7 +120,7 @@
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
 #define BASE_SPEED_STRAIGHT     120
-#define BASE_SPEED_TURN         80
+#define BASE_SPEED_TURN         70
 #define SLOWDOWN_ERROR          40.0f
 #define MIN_WHEEL_SPEED         30
 #define MAX_WHEEL_SPEED         200
@@ -2634,7 +2635,11 @@ void Main(intptr_t exinf)
                 (I_TERM_LIMIT / KI)
             );
 
-        const float p_term = KP * error;
+        /* Tighten proportional steering only while encoder odometry confirms
+         * a turn; retain the original gain on straight sections. */
+        const float active_kp =
+            motion_state == MOTION_STATE_STRAIGHT ? KP : KP_TURN;
+        const float p_term = active_kp * error;
         const float d_term = KD * derivative_filtered;
         const float candidate_output =
             p_term + KI * integral_candidate + d_term;
