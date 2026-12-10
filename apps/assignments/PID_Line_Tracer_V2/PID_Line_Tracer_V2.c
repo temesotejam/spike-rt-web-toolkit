@@ -564,16 +564,19 @@ static const char *run_error_code_name(run_error_code_t code)
 
 /* USB CDCへ直接出力する。syslog用のLogTaskとは別経路でCSVを送る。 */
 static bool csv_write_ok = true;
+/* Export runs in the menu task only; static storage avoids extra task stack use. */
+static char csv_format_buffer[1024];
 
 static bool usb_printf(const char *format, ...)
 {
-    char buffer[320];
+    if (!csv_write_ok) return false;
+    char *buffer = csv_format_buffer;
     va_list args;
     va_start(args, format);
-    int length = vsnprintf(buffer, sizeof(buffer), format, args);
+    int length = vsnprintf(buffer, sizeof(csv_format_buffer), format, args);
     va_end(args);
 
-    if (length < 0 || (size_t)length >= sizeof(buffer)) {
+    if (length < 0 || (size_t)length >= sizeof(csv_format_buffer)) {
         csv_write_ok = false;
         return false;
     }
