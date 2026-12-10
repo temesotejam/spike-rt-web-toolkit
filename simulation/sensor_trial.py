@@ -1,7 +1,9 @@
-import math,csv,pathlib
+import math,csv,pathlib,random
 from baseline import P,nearest,wrap,DT,TRACK
 from sensor_controller import Controller
-def run(speed):
+def run(speed,seed=None):
+    rng=random.Random(seed)
+    noisy=seed is not None
     c=Controller(target=-12)
     x,y,h=0,12,0
     vl=vr=0.
@@ -9,7 +11,11 @@ def run(speed):
     done=False
     for k in range(20000):
         b,d=[max(0,min(100,(nearest(x+35*math.cos(h)-lat*math.sin(h),y+35*math.sin(h)+lat*math.cos(h))[0]-12)*10)) for lat in (20,-20)]
-        l,r=c.step(b,d,(vr-vl)/TRACK,(vl+vr)/2,DT,speed)
+        if noisy:
+            ambient=8*math.sin(k*DT*.7)
+            b=max(0,min(100,b+ambient+rng.gauss(0,3)))
+            d=max(0,min(100,d+ambient+rng.gauss(0,3)))
+        l,r=c.step(b,d,(vr-vl)/TRACK+(rng.gauss(0,.02) if noisy else 0),(vl+vr)/2,DT,speed)
         vl+=(l-vl)*DT/.08;vr+=(r-vr)*DT/.08
         h=wrap(h+(vr-vl)/TRACK*DT)
         x+=(vl+vr)/2*math.cos(h)*DT;y+=(vl+vr)/2*math.sin(h)*DT
@@ -26,4 +32,7 @@ def main():
         with (out/f"sensor_{speed}.csv").open("w") as f:
             w=csv.writer(f);w.writerow("t x y heading B D vl vr segment distance_to_line estimated_offset lost_seconds".split());w.writerows(rows)
         print("SENSOR",speed,done,round(rows[-1][0],2),round(max(r[9] for r in rows),2),rows[-1][8])
+    for speed in (100,150,200,250,300):
+        results=[run(speed,seed) for seed in range(10)]
+        print("ROBUST",speed,sum(done for _,done in results),len(results),round(max(max(r[9] for r in rows) for rows,_ in results),2))
 if __name__=="__main__":main()
