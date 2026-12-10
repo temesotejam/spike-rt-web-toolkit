@@ -71,8 +71,8 @@
 #define LEFT_COLOR_SENSOR       PBIO_PORT_ID_B
 #define RIGHT_COLOR_SENSOR      PBIO_PORT_ID_D
 #define START_STOP_SENSOR       PBIO_PORT_ID_C
-#define LEFT_MOTOR              PBIO_PORT_ID_A
-#define RIGHT_MOTOR             PBIO_PORT_ID_E
+#define LEFT_MOTOR              PBIO_PORT_ID_E
+#define RIGHT_MOTOR             PBIO_PORT_ID_A
 
 /* 制御タイミング */
 #define CONTROL_PERIOD_US       10000U
@@ -1893,7 +1893,7 @@ void Main(intptr_t exinf)
         pup_motor_get_device(RIGHT_MOTOR);
 
     if (motor_left == NULL || motor_right == NULL) {
-        syslog(LOG_ERROR, "PID V2: motor not found on A/E");
+        syslog(LOG_ERROR, "PID V2: motor not found on E/A (left=E, right=A)");
         if (motor_left != NULL) {
             pup_motor_stop(motor_left);
         }
@@ -1904,10 +1904,10 @@ void Main(intptr_t exinf)
     }
 
     if (pup_motor_setup(
-            motor_left, PUP_DIRECTION_COUNTERCLOCKWISE, true)
+            motor_left, PUP_DIRECTION_CLOCKWISE, true)
             != PBIO_SUCCESS ||
         pup_motor_setup(
-            motor_right, PUP_DIRECTION_CLOCKWISE, true)
+            motor_right, PUP_DIRECTION_COUNTERCLOCKWISE, true)
             != PBIO_SUCCESS) {
         syslog(LOG_ERROR, "PID V2: motor setup failed");
         pup_motor_stop(motor_left);
