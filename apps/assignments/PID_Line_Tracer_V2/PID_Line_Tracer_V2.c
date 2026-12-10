@@ -2433,10 +2433,12 @@ void Main(intptr_t exinf)
             (int32_t)(filtered_right + 0.5f),
             adaptive_black_right, adaptive_white_right);
         const float ambient_alpha = clamp_float(dt / (0.75f + dt), 0.0f, 0.04f);
-        if (preliminary_left >= 70.0f && preliminary_right <= 35.0f) {
+        if (preliminary_left >= 55.0f && preliminary_right <= 45.0f &&
+            preliminary_left - preliminary_right >= 35.0f) {
             adaptive_white_left += ambient_alpha * (filtered_left - adaptive_white_left);
             adaptive_black_right += ambient_alpha * (filtered_right - adaptive_black_right);
-        } else if (preliminary_right >= 70.0f && preliminary_left <= 35.0f) {
+        } else if (preliminary_right >= 55.0f && preliminary_left <= 45.0f &&
+                   preliminary_right - preliminary_left >= 35.0f) {
             adaptive_white_right += ambient_alpha * (filtered_right - adaptive_white_right);
             adaptive_black_left += ambient_alpha * (filtered_left - adaptive_black_left);
         }
