@@ -2515,7 +2515,7 @@ void Main(intptr_t exinf)
             transition_uncertain_ticks = 0U;
         }
         const bool boundary_lost =
-            opposite || line_state == LINE_STATE_BOTH_WHITE ||
+            line_state == LINE_STATE_BOTH_WHITE ||
             line_state == LINE_STATE_BOTH_DARK ||
             transition_uncertain_ticks >= LINE_TRANSITION_HOLD_TICKS;
         if (!boundary_lost) {
@@ -2525,9 +2525,15 @@ void Main(intptr_t exinf)
         }
         /* Do not manufacture a large PID turn from symmetric sensor states.
          * Brief uncertainty uses the last reliable signed error. */
-        if (matched) {
+        if (opposite) {
+            /* The line has crossed to the opposite sensor. This is a signed
+             * lateral error, not a lost line: steer back using sensor contrast
+             * instead of entering the slow pivot/recovery state. */
+            error = 0.5f * (normalized_left - normalized_right);
             last_reliable_error = error;
-        } else if ((boundary_lost && !opposite) || transition_uncertain) {
+        } else if (matched) {
+            last_reliable_error = error;
+        } else if (boundary_lost || transition_uncertain) {
             error = last_reliable_error;
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
