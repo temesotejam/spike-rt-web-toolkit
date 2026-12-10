@@ -123,7 +123,9 @@
 #define BASE_SPEED_TURN         95
 #define SLOWDOWN_ERROR          55.0f
 #define ODOM_CURVATURE_FULL     2.5f
-#define ODOM_CURVATURE_KP_FULL  2.5f
+#define ODOM_CURVATURE_KP_FULL  2.0f
+#define LINE_TURN_PREVIEW_FULL  900.0f
+#define LINE_TURN_PREVIEW_SLOWDOWN 35
 #define MIN_WHEEL_SPEED         30
 #define MAX_WHEEL_SPEED         215
 #define MAX_STEERING            100.0f
@@ -2589,6 +2591,16 @@ void Main(intptr_t exinf)
          * 以前は第2引数を0固定しており、旋回中も直線速度のままになっていた。 */
         int32_t base_speed = calculate_base_speed(
             abs_error, fabsf(odometry.curvature_per_m));
+        /* Preview a corner from the rate of change of line error. Encoder
+         * curvature confirms the turn after it begins; line-error derivative
+         * can request a modest speed reduction before that confirmation. */
+        const float preview_ratio = clamp_float(
+            fabsf(derivative_filtered) / LINE_TURN_PREVIEW_FULL,
+            0.0f, 1.0f);
+        const int32_t preview_reduction = (int32_t)(
+            preview_ratio * (float)LINE_TURN_PREVIEW_SLOWDOWN + 0.5f);
+        base_speed -= preview_reduction;
+        if (base_speed < BASE_SPEED_TURN) base_speed = BASE_SPEED_TURN;
 
         /* After reacquisition, smoothly restore speed rather than jumping
          * straight from pivot/backtrack to the normal cruising speed. */
@@ -2646,7 +2658,9 @@ void Main(intptr_t exinf)
         /* Tighten proportional steering only while encoder odometry confirms
          * a turn; retain the original gain on straight sections. */
         const float curvature_gain_ratio = clamp_float(
-            fabsf(odometry.curvature_per_m) / ODOM_CURVATURE_KP_FULL,
+            fmaxf(fabsf(odometry.curvature_per_m),
+                  fabsf(derivative_filtered) / 900.0f) /
+                ODOM_CURVATURE_KP_FULL,
             0.0f, 1.0f);
         const float active_kp = KP +
             (KP_TURN - KP) * curvature_gain_ratio;
