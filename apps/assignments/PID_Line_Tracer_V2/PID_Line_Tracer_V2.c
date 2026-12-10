@@ -119,15 +119,15 @@
 #define DERIVATIVE_FILTER_TAU_S 0.025f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
-#define BASE_SPEED_STRAIGHT     390
-#define BASE_SPEED_TURN         220
+#define BASE_SPEED_STRAIGHT     240
+#define BASE_SPEED_TURN         140
 #define SLOWDOWN_ERROR          55.0f
 #define ODOM_CURVATURE_FULL     2.5f
 #define ODOM_CURVATURE_KP_FULL  2.0f
 #define LINE_TURN_PREVIEW_FULL  900.0f
 #define LINE_TURN_PREVIEW_SLOWDOWN 15
 #define MIN_WHEEL_SPEED         30
-#define MAX_WHEEL_SPEED         500
+#define MAX_WHEEL_SPEED         280
 #define MAX_STEERING            100.0f
 
 /* 差動二輪オドメトリの機体寸法：M_S6の構成値 */
@@ -146,11 +146,11 @@
 /* Mild loss: retain forward movement while steering back toward the boundary.
  * Enter hard search only after this short, bounded attempt fails. */
 #define RECOVERY_SOFT_US         400000U
-#define RECOVERY_SOFT_SPEED      150
-#define RECOVERY_SOFT_TURN       80
+#define RECOVERY_SOFT_SPEED      75
+#define RECOVERY_SOFT_TURN       45
 #define RECOVERY_SOFT_MAX_MM     35.0f
 #define RECOVERY_REJOIN_RAMP_US  600000U
-#define RECOVERY_REJOIN_SPEED    150
+#define RECOVERY_REJOIN_SPEED    75
 /* Distinguish fresh boundary history from old unrelated observations. */
 #define RECOVERY_HISTORY_US      500000U
 #define LINE_SIDE_MIN_CONTRAST   25.0f
@@ -160,10 +160,10 @@
 #define LINE_SIDE_SOFT_CONFIDENCE 35.0f
 #define LINE_SIDE_SCAN_CONFIDENCE 20.0f
 #define LINE_TRANSITION_HOLD_TICKS 15U
-#define UNCERTAIN_BASE_SPEED     160
+#define UNCERTAIN_BASE_SPEED     85
 #define RECOVERY_PIVOT_END_US    1150000U
 #define RECOVERY_BACK_END_US     1650000U
-#define RECOVERY_PIVOT_DPS       100
+#define RECOVERY_PIVOT_DPS       65
 #define RECOVERY_BACK_DPS        40
 #define RECOVERY_BACK_MAX_MM     30.0f
 #define STEERING_SLEW_DPS2      1200.0f
@@ -177,8 +177,8 @@
 #define RECOVERY_MAX_US          3000000U
 #define RECOVERY_CONFIRM_TICKS   3U
 #define LINE_CENTER_DEADBAND     4.0f
-#define LINE_BOTH_DARK_MAX_SPEED 140
-#define LINE_TRANSITION_MAX_SPEED 190
+#define LINE_BOTH_DARK_MAX_SPEED 85
+#define LINE_TRANSITION_MAX_SPEED 120
 
 typedef enum {
     MODE_LINE_TRACE = 0,
@@ -2777,7 +2777,7 @@ void Main(intptr_t exinf)
                 /* Corner recovery: continue forward slowly with a firm arc in
                  * the same direction, rather than stopping and reversing. */
                 recovery_stage = 1U;
-                const int32_t turn = RECOVERY_SOFT_TURN + 15;
+                const int32_t turn = RECOVERY_SOFT_TURN;
                 const int32_t correction = recovery_direction > 0.0f ? turn : -turn;
                 left_speed = RECOVERY_SOFT_SPEED + correction;
                 right_speed = RECOVERY_SOFT_SPEED - correction;
