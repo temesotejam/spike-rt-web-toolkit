@@ -119,15 +119,15 @@
 #define DERIVATIVE_FILTER_TAU_S 0.025f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
-#define BASE_SPEED_STRAIGHT     165
-#define BASE_SPEED_TURN         95
+#define BASE_SPEED_STRAIGHT     175
+#define BASE_SPEED_TURN         100
 #define SLOWDOWN_ERROR          55.0f
 #define ODOM_CURVATURE_FULL     2.5f
 #define ODOM_CURVATURE_KP_FULL  2.0f
 #define LINE_TURN_PREVIEW_FULL  900.0f
 #define LINE_TURN_PREVIEW_SLOWDOWN 15
 #define MIN_WHEEL_SPEED         30
-#define MAX_WHEEL_SPEED         215
+#define MAX_WHEEL_SPEED         225
 #define MAX_STEERING            100.0f
 
 /* 差動二輪オドメトリの機体寸法：M_S6の構成値 */
@@ -146,8 +146,8 @@
 /* Mild loss: retain forward movement while steering back toward the boundary.
  * Enter hard search only after this short, bounded attempt fails. */
 #define RECOVERY_SOFT_US         400000U
-#define RECOVERY_SOFT_SPEED      55
-#define RECOVERY_SOFT_TURN       25
+#define RECOVERY_SOFT_SPEED      65
+#define RECOVERY_SOFT_TURN       35
 #define RECOVERY_SOFT_MAX_MM     35.0f
 #define RECOVERY_REJOIN_RAMP_US  600000U
 #define RECOVERY_REJOIN_SPEED    65
@@ -2124,6 +2124,7 @@ void Main(intptr_t exinf)
     float recovery_distance = 0.0f;
     float recovery_direction = 0.0f;
     bool recovery_soft = false;
+    bool recovery_on_curve = false;
     uint32_t recovery_hard_start = 0U;
     /* Physical location of the black line relative to sensor pair:
      * -1 left(B), +1 right(D), 0 unknown. */
@@ -2546,6 +2547,7 @@ void Main(intptr_t exinf)
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
             recovery = true;
+            recovery_on_curve = fabsf(odometry.encoder_yaw_rate_deg_s) > ODOM_YAW_RATE_THRESHOLD;
             recovery_start = now_hrt;
             recovery_distance = odometry.distance_mm;
             recovery_back_started = false;
@@ -2563,10 +2565,14 @@ void Main(intptr_t exinf)
             recovery_hard_start = recovery_soft ? 0U : now_hrt;
             if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE) {
                 recovery_direction = (float)line_side;
+            } else if (recovery_on_curve) {
+                recovery_direction = odometry.encoder_yaw_rate_deg_s >= 0.0f ? 1.0f : -1.0f;
             } else {
-                /* Unknown side: no forward recovery. Search conservatively
-                 * starting from the selected boundary side. */
                 recovery_direction = sign;
+            }
+            if (recovery_on_curve) {
+                recovery_soft = false;
+                recovery_hard_start = now_hrt;
             }
             pid_initialized = false;
             syslog(LOG_NOTICE,
@@ -2738,7 +2744,7 @@ void Main(intptr_t exinf)
              * observed opposite boundary or expiring confidence must stop
              * forward travel rather than continuing in the old direction. */
             if (recovery_soft &&
-                (recovery_us >= RECOVERY_SOFT_US ||
+                (recovery_on_curve || recovery_us >= RECOVERY_SOFT_US ||
                  advance_mm >= RECOVERY_SOFT_MAX_MM ||
                  side_confidence < LINE_SIDE_SCAN_CONFIDENCE ||
                  opposite ||
@@ -2755,7 +2761,7 @@ void Main(intptr_t exinf)
                        (long)side_confidence);
             }
 
-            if (recovery_soft) {
+            if (recovery_soft && !recovery_on_curve) {
                 recovery_stage = 1U;
                 const int32_t correction = recovery_direction > 0.0f
                     ? RECOVERY_SOFT_TURN : -RECOVERY_SOFT_TURN;
