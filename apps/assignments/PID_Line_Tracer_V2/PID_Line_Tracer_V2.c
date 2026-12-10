@@ -1904,10 +1904,10 @@ void Main(intptr_t exinf)
     }
 
     if (pup_motor_setup(
-            motor_left, PUP_DIRECTION_CLOCKWISE, true)
+            motor_left, PUP_DIRECTION_COUNTERCLOCKWISE, true)
             != PBIO_SUCCESS ||
         pup_motor_setup(
-            motor_right, PUP_DIRECTION_COUNTERCLOCKWISE, true)
+            motor_right, PUP_DIRECTION_CLOCKWISE, true)
             != PBIO_SUCCESS) {
         syslog(LOG_ERROR, "PID V2: motor setup failed");
         pup_motor_stop(motor_left);
