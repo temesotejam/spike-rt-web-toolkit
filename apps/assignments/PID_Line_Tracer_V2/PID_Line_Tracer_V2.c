@@ -112,7 +112,7 @@
 
 /* PIDゲインは演習プログラムの初期値を引き継ぐ */
 #define KP                      1.0f
-#define KP_TURN                 1.2f
+#define KP_TURN                 1.3f
 #define KI                      0.1f
 #define KD                      0.1f
 #define I_TERM_LIMIT            20.0f
@@ -168,7 +168,7 @@
 #define LINE_WHITE_THRESHOLD     70.0f
 /* Suppress brief reflections/shadows without changing black/white calibration. */
 #define REFLECTION_FILTER_TAU_S  0.030f
-#define LINE_LOSS_CONFIRM_TICKS  5U
+#define LINE_LOSS_CONFIRM_TICKS  15U
 #define RECOVERY_MAX_MM          120.0f
 #define RECOVERY_MAX_US          3000000U
 #define RECOVERY_CONFIRM_TICKS   3U
@@ -2527,7 +2527,7 @@ void Main(intptr_t exinf)
          * Brief uncertainty uses the last reliable signed error. */
         if (matched) {
             last_reliable_error = error;
-        } else if (boundary_lost || transition_uncertain) {
+        } else if ((boundary_lost && !opposite) || transition_uncertain) {
             error = last_reliable_error;
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
