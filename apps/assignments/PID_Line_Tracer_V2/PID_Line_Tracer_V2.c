@@ -119,7 +119,7 @@
 #define DERIVATIVE_FILTER_TAU_S 0.025f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
-#define BASE_SPEED_STRAIGHT     175
+#define BASE_SPEED_STRAIGHT     185
 #define BASE_SPEED_TURN         100
 #define SLOWDOWN_ERROR          55.0f
 #define ODOM_CURVATURE_FULL     2.5f
@@ -135,7 +135,7 @@
 #define WHEEL_DIAMETER_MM        88.0f
 #define WHEEL_TRACK_MM           144.0f
 #define ODOM_RAD_TO_DEG          57.2957795f
-#define ODOM_YAW_RATE_THRESHOLD  8.0f
+#define ODOM_YAW_RATE_THRESHOLD  3.0f
 #define ODOM_YAW_RATE_FULL       60.0f
 #define RECOVERY_BIAS           18.0f
 /* Use confirmed boundary observations to retain the likely side of the line. */
@@ -2579,7 +2579,8 @@ void Main(intptr_t exinf)
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
             recovery = true;
-            recovery_on_curve = fabsf(odometry.encoder_yaw_rate_deg_s) > ODOM_YAW_RATE_THRESHOLD;
+            recovery_on_curve = fabsf(odometry.encoder_yaw_rate_deg_s) > ODOM_YAW_RATE_THRESHOLD ||
+                fabsf(odometry.curvature_per_m) > 0.8f;
             recovery_start = now_hrt;
             recovery_distance = odometry.distance_mm;
             recovery_back_started = false;
@@ -2595,14 +2596,18 @@ void Main(intptr_t exinf)
                  line_state == LINE_STATE_BOTH_DARK ||
                  transition_uncertain);
             recovery_hard_start = recovery_soft ? 0U : now_hrt;
-            if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE) {
-                recovery_direction = (float)line_side;
-            } else if (recovery_on_curve) {
+            if (recovery_on_curve) {
+                /* Preserve the actual corner direction at the instant of loss;
+                 * stale lateral-side estimates can point the search outward. */
                 recovery_direction = odometry.encoder_yaw_rate_deg_s >= 0.0f ? 1.0f : -1.0f;
+            } else if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE) {
+                recovery_direction = (float)line_side;
             } else {
                 recovery_direction = sign;
             }
             if (recovery_on_curve) {
+                /* Curved-line loss uses a rolling, direction-preserving arc;
+                 * avoid brake/pivot/reverse which repeatedly loses the edge. */
                 recovery_soft = false;
                 recovery_hard_start = now_hrt;
             }
@@ -2768,6 +2773,15 @@ void Main(intptr_t exinf)
                                       * 3 initial pivot, 4 reverse, 5 reverse pivot */
         if (recovery) {
             const uint32_t recovery_us = (uint32_t)(now_hrt - recovery_start);
+            if (recovery_on_curve) {
+                /* Corner recovery: continue forward slowly with a firm arc in
+                 * the same direction, rather than stopping and reversing. */
+                recovery_stage = 1U;
+                const int32_t turn = RECOVERY_SOFT_TURN + 15;
+                const int32_t correction = recovery_direction > 0.0f ? turn : -turn;
+                left_speed = RECOVERY_SOFT_SPEED + correction;
+                right_speed = RECOVERY_SOFT_SPEED - correction;
+            } else {
             const float advance_mm =
                 fabsf(odometry.distance_mm - recovery_distance);
             /* A mild deviation gets a short low-speed, forward-only turn.
@@ -2837,6 +2851,7 @@ void Main(intptr_t exinf)
                     left_speed = -pivot_left;
                     right_speed = pivot_left;
                 }
+            }
             }
         }
 
