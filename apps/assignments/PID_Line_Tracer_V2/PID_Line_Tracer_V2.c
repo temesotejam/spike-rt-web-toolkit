@@ -2110,6 +2110,12 @@ void Main(intptr_t exinf)
     bool reflection_filter_initialized = false;
     float filtered_left = 0.0f;
     float filtered_right = 0.0f;
+    /* Slow per-sensor endpoint adaptation compensates for changing room light
+     * while preserving the calibrated black/white contrast. */
+    float adaptive_black_left = 0.0f;
+    float adaptive_white_left = 0.0f;
+    float adaptive_black_right = 0.0f;
+    float adaptive_white_right = 0.0f;
     unsigned int loss_confirm_ticks = 0U;
     unsigned int transition_uncertain_ticks = 0U;
     uint32_t run_start_hrt = 0;
@@ -2406,6 +2412,10 @@ void Main(intptr_t exinf)
         if (!reflection_filter_initialized) {
             filtered_left = (float)reflection_left;
             filtered_right = (float)reflection_right;
+            adaptive_black_left = saved_calibration.black_left;
+            adaptive_white_left = saved_calibration.white_left;
+            adaptive_black_right = saved_calibration.black_right;
+            adaptive_white_right = saved_calibration.white_right;
             reflection_filter_initialized = true;
         } else {
             const float a = clamp_float(
@@ -2413,16 +2423,36 @@ void Main(intptr_t exinf)
             filtered_left += a * ((float)reflection_left - filtered_left);
             filtered_right += a * ((float)reflection_right - filtered_right);
         }
+        /* Learn endpoints only during a clear black/white edge observation.
+         * This avoids adapting while both sensors see the stripe, a junction,
+         * or an ambiguous transition. Each sensor updates its own endpoints. */
+        const float preliminary_left = normalize_reflection(
+            (int32_t)(filtered_left + 0.5f),
+            adaptive_black_left, adaptive_white_left);
+        const float preliminary_right = normalize_reflection(
+            (int32_t)(filtered_right + 0.5f),
+            adaptive_black_right, adaptive_white_right);
+        const float ambient_alpha = clamp_float(dt / (0.75f + dt), 0.0f, 0.04f);
+        if (preliminary_left >= 70.0f && preliminary_right <= 35.0f) {
+            adaptive_white_left += ambient_alpha * (filtered_left - adaptive_white_left);
+            adaptive_black_right += ambient_alpha * (filtered_right - adaptive_black_right);
+        } else if (preliminary_right >= 70.0f && preliminary_left <= 35.0f) {
+            adaptive_white_right += ambient_alpha * (filtered_right - adaptive_white_right);
+            adaptive_black_left += ambient_alpha * (filtered_left - adaptive_black_left);
+        }
+        /* Never allow the learned black/white span to collapse. */
+        if (adaptive_white_left < adaptive_black_left + 12.0f)
+            adaptive_white_left = adaptive_black_left + 12.0f;
+        if (adaptive_white_right < adaptive_black_right + 12.0f)
+            adaptive_white_right = adaptive_black_right + 12.0f;
         const float normalized_left = normalize_reflection(
             (int32_t)(filtered_left + 0.5f),
-            saved_calibration.black_left,
-            saved_calibration.white_left
-        );
+            (int32_t)(adaptive_black_left + 0.5f),
+            (int32_t)(adaptive_white_left + 0.5f));
         const float normalized_right = normalize_reflection(
             (int32_t)(filtered_right + 0.5f),
-            saved_calibration.black_right,
-            saved_calibration.white_right
-        );
+            (int32_t)(adaptive_black_right + 0.5f),
+            (int32_t)(adaptive_white_right + 0.5f));
 
         const line_state_t line_state = classify_line_state(normalized_left, normalized_right);
         set_line_status_light(line_state, right_boundary);
