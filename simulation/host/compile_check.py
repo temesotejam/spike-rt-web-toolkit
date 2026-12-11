@@ -28,6 +28,10 @@ def main():
         subprocess.run(["cc", "-std=c11", "-I", str(HOST), str(HOST / "host_spike.c"),
                         str(inc / "firmware.o"), "-lm", "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=10)
+        run = subprocess.run([str(exe), 'run'], check=True, timeout=10, capture_output=True, text=True)
+        print(run.stdout, run.stderr)
+        assert 'run finished; return to menu' in run.stderr
+        assert 'FORCE_SENSOR' in run.stderr
 
 if __name__ == "__main__":
     main()
