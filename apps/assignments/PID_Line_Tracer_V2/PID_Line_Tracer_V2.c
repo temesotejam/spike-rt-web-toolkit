@@ -2739,10 +2739,14 @@ void Main(intptr_t exinf)
                 pup_motor_brake(motor_right);
                 latest_run_end_reason = RUN_END_LINE_LOST;
                 latest_run_end_hrt = now_hrt;
+                latest_run_error_elapsed_ms = (now_hrt - run_start_hrt) / 1000U;
+                latest_run_error_left = (int32_t)(lost_us / 1000U);
+                latest_run_error_right = (int32_t)lost_mm;
+                hub_display_char('X');
                 syslog(LOG_WARNING,
-                       "BOUNDARY recovery limit; return to menu; lost_ms=%lu lost_mm=%.1f LS=%s NORMx10=%ld,%ld",
+                       "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=%lu lost_mmx10=%ld LS=%s NORMx10=%ld,%ld",
                        (unsigned long)(lost_us / 1000U),
-                       (double)lost_mm,
+                       (long)(lost_mm * 10.0f),
                        line_state_name(line_state),
                        (long)(normalized_left * 10.0f),
                        (long)(normalized_right * 10.0f));
@@ -2976,6 +2980,11 @@ void Main(intptr_t exinf)
     stop_control_clock();
     pup_motor_brake(motor_left);
     pup_motor_brake(motor_right);
+    if (imu_available && loc_cpu() == E_OK) {
+        imu_estimator.running = false;
+        imu_estimator.stationary = false;
+        unl_cpu();
+    }
     hub_display_char('M');
     syslog(LOG_NOTICE,
            "PID V2: run finished; return to menu; samples=%lu overwritten=%lu",
