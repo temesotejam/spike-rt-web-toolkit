@@ -11,12 +11,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -m pip install matplotlib pillow
       - run: python simulation/host/compile_check.py
       - run: python -m unittest simulation/test_line_loss_terminal.py
       - run: python simulation/baseline.py
       - run: python simulation/sensor_trial.py
-      - run: python -m pip install matplotlib pillow
       - run: python simulation/visualize.py
+        if: ${{ hashFiles('simulation/course_lines_color.png') == '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: line-simulation
