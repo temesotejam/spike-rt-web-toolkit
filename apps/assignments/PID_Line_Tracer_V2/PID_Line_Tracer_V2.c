@@ -2599,7 +2599,8 @@ void Main(intptr_t exinf)
             if (recovery_on_curve) {
                 /* Preserve the actual corner direction at the instant of loss;
                  * stale lateral-side estimates can point the search outward. */
-                recovery_direction = odometry.encoder_yaw_rate_deg_s >= 0.0f ? 1.0f : -1.0f;
+                /* Encoder yaw is right-minus-left; recovery command is left-minus-right. */
+                recovery_direction = odometry.encoder_yaw_rate_deg_s >= 0.0f ? -1.0f : 1.0f;
             } else if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE) {
                 recovery_direction = (float)line_side;
             } else {
