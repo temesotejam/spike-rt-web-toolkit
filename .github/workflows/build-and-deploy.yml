@@ -81,7 +81,7 @@ jobs:
           mapfile -t APP_DIRS < <(
             find "${APPS_ROOT}" -mindepth 1 -maxdepth 1 -type d ! -name assignments -print
             if [[ -d "${APPS_ROOT}/assignments" ]]; then
-              find "${APPS_ROOT}/assignments" -mindepth 1 -maxdepth 1 -type d -print
+              find "${APPS_ROOT}/assignments" -mindepth 1 -maxdepth 1 -type d ! -name Competition2_Goal_Hunter -print
             fi
           )
           test "${#APP_DIRS[@]}" -gt 0
