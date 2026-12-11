@@ -1,4 +1,4 @@
-/* Host-only adapter: initial link smoke test, not a physical plant. */
+/* Host-only adapter with provisional differential-drive plant. */
 #include "host_spike.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +13,9 @@ static pup_motor_t motors[5];
 static pup_device_t devices[5];
 static int32_t commands[5];
 static double velocity[5], encoder[5];
-static bool plant_mode;
+static bool plant_mode, long_mode;
+static uint32_t next_trace;
+static double yaw_dps;
 static double x=0,y=12,heading=0;
 static double line_distance(double sx,double sy){
     const double p[][2]={{0,0},{3000,0},{3000,-2100},{1000,-2100}};
@@ -33,9 +35,11 @@ static void advance(uint32_t us){
         if(plant_mode){
             double l=velocity[4]*3.141592653589793*88/360,r=velocity[0]*3.141592653589793*88/360;
             double w=(r-l)/144,v=(r+l)/2;
+            yaw_dps=w*180/3.141592653589793;
             x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
         }
         clock_us+=step;us-=step;
+        if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f\n",clock_us,x,y,heading,velocity[4],velocity[0]);next_trace=clock_us+100000;}
     }
 }
 int act_tsk(int id){(void)id;return E_OK;}
@@ -69,7 +73,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
     double black=d->port==1?26.4:21.1,white=d->port==1?82.4:72.1;
     uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
     return (pup_color_rgb_t){rgb,rgb,rgb};}
-bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;return (t>=200000 && t<400000)||(t>=1200000 && t<1400000);}
+bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;return (t>=200000 && t<400000)||(long_mode?(t>=60000000 && t<60200000):(t>=1200000 && t<1400000));}
 pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=(run_mode && !returned && !control_active && clock_us>=3100000 && clock_us<3300000)?HUB_BUTTON_CENTER:0;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return 8000;}
 void hub_display_char(char c){if(c=='L')menu_seen=true;if(c=='M')returned=true;}
@@ -80,5 +84,5 @@ void hub_speaker_play_tone(int f,int ms){(void)f;(void)ms;}
 void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
-void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=a[2]=0;}
-int main(int argc,char **argv){(void)argv;run_mode=argc>1;plant_mode=argc>2;Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
+void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
+int main(int argc,char **argv){(void)argv;run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
