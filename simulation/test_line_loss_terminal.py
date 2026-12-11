@@ -46,5 +46,16 @@ class LineLossTerminalStateTests(unittest.TestCase):
         self.assertRegex(CODE, r"#define\s+RECOVERY_MAX_US\s+3000000U")
 
 
+class SyslogFormatTests(unittest.TestCase):
+    def test_literal_syslog_formats_match_toppers_supported_subset(self):
+        calls = re.findall(r'\bsyslog\s*\(\s*[^,]+,\s*((?:"(?:\\.|[^"\\])*"\s*)+)', CODE)
+        self.assertGreater(len(calls), 0)
+        for fmt in calls:
+            with self.subTest(fmt=fmt):
+                specs = re.findall(r'%(?:%|[0-9]*[ltT]?[duxXpcs])', fmt)
+                self.assertNotIn("%", re.sub(r'%(?:%|[0-9]*[ltT]?[duxXpcs])', "", fmt))
+                self.assertLessEqual(sum(spec != "%%" for spec in specs), 5)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
