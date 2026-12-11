@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+typedef unsigned int uint_t;
 typedef int ER_UINT;
 typedef int pbio_error_t;
 typedef int hub_button_t;
