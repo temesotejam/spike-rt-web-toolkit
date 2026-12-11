@@ -2782,7 +2782,7 @@ void Main(intptr_t exinf)
                 /* Corner recovery: continue forward slowly with a firm arc in
                  * the same direction, rather than stopping and reversing. */
                 recovery_stage = 1U;
-                const int32_t turn = RECOVERY_SOFT_TURN;
+                const int32_t turn = RECOVERY_SOFT_SPEED;
                 const int32_t correction = recovery_direction > 0.0f ? turn : -turn;
                 left_speed = RECOVERY_SOFT_SPEED + correction;
                 right_speed = RECOVERY_SOFT_SPEED - correction;
