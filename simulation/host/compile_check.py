@@ -1,0 +1,29 @@
+"""Compile the unmodified firmware against host-only API declarations."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+HOST = Path(__file__).resolve().parent
+APP = ROOT / "apps/assignments/PID_Line_Tracer_V2"
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        inc = Path(tmp)
+        headers = ["kernel.h", "kernel_cfg.h", "t_syslog.h", "syssvc/serial.h",
+                   "serial/serial.h"]
+        headers += ["spike/pup/" + x + ".h" for x in ("motor", "colorsensor", "forcesensor")]
+        headers += ["spike/hub/" + x + ".h" for x in
+                    ("button", "battery", "display", "speaker", "light", "imu")]
+        for name in headers:
+            p = inc / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text('#include "host_spike.h"\n')
+        subprocess.run(["cc", "-std=c11", "-Werror=implicit-function-declaration",
+                        "-I", str(inc), "-I", str(HOST), "-I", str(APP),
+                        "-c", str(APP / "PID_Line_Tracer_V2.c"),
+                        "-o", str(inc / "firmware.o")], check=True)
+        print("HOST FIRMWARE COMPILE OK (object only)")
+
+if __name__ == "__main__":
+    main()
