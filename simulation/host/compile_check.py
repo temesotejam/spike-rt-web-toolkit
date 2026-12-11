@@ -44,6 +44,24 @@ def main():
         (out / 'firmware_trajectory.csv').write_text('time_us,x_mm,y_mm,heading_rad,left_dps,right_dps\n' + '\n'.join(traces) + '\n')
         print(long.stderr)
         print('HOST LONG TRACE', len(traces), traces[-1])
+        import sys, json, math
+        sys.path.insert(0, str(ROOT / 'simulation'))
+        from baseline import nearest, P
+        poses = [tuple(map(float, row.split(','))) for row in traces]
+        distances = [nearest(p[1], p[2]) for p in poses]
+        metrics = {
+            'trace_samples': len(poses),
+            'trace_duration_s': (poses[-1][0]-poses[0][0])/1e6,
+            'max_cross_track_mm': max(d[0] for d in distances),
+            'final_segment': distances[-1][1],
+            'goal_distance_mm': math.hypot(poses[-1][1]-P[-1][0], poses[-1][2]-P[-1][1]),
+            'goal_reached': any(d[1]==2 and math.hypot(p[1]-P[-1][0],p[2]-P[-1][1])<50 for p,d in zip(poses,distances)),
+            'recovery_entries': long.stderr.count('BOUNDARY recovery LS='),
+            'reacquisitions': long.stderr.count('BOUNDARY reacquired'),
+            'line_lost_stop': 'BOUNDARY recovery limit' in long.stderr,
+        }
+        (out / 'firmware_metrics.json').write_text(json.dumps(metrics, indent=2)+'\n')
+        print('HOST METRICS', json.dumps(metrics))
         assert 'run finished; return to menu' in long.stderr
 
 if __name__ == "__main__":
