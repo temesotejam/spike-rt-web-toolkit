@@ -33,6 +33,10 @@ def main():
         assert 'run finished; return to menu' in run.stderr
         assert 'stopped by force sensor C' in run.stderr
         assert 'samples=10 overwritten=0' in run.stderr
+        plant = subprocess.run([str(exe), 'run', 'plant'], check=True, timeout=10, capture_output=True, text=True)
+        print(plant.stdout, plant.stderr)
+        assert 'HOST PLANT x=' in plant.stdout
+        assert 'stopped by force sensor C' in plant.stderr
 
 if __name__ == "__main__":
     main()
