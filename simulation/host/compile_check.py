@@ -24,6 +24,10 @@ def main():
                         "-c", str(APP / "PID_Line_Tracer_V2.c"),
                         "-o", str(inc / "firmware.o")], check=True)
         print("HOST FIRMWARE COMPILE OK (object only)")
+        exe = inc / "host_smoke"
+        subprocess.run(["cc", "-std=c11", "-I", str(HOST), str(HOST / "host_spike.c"),
+                        str(inc / "firmware.o"), "-lm", "-o", str(exe)], check=True)
+        subprocess.run([str(exe)], check=True)
 
 if __name__ == "__main__":
     main()
