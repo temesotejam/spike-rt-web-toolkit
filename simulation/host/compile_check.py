@@ -37,6 +37,14 @@ def main():
         print(plant.stdout, plant.stderr)
         assert 'HOST PLANT x=' in plant.stdout
         assert 'stopped by force sensor C' in plant.stderr
+        long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
+        traces = [line.removeprefix('TRACE,') for line in long.stdout.splitlines() if line.startswith('TRACE,')]
+        out = ROOT / 'simulation/output'
+        out.mkdir(parents=True, exist_ok=True)
+        (out / 'firmware_trajectory.csv').write_text('time_us,x_mm,y_mm,heading_rad,left_dps,right_dps\n' + '\n'.join(traces) + '\n')
+        print(long.stderr)
+        print('HOST LONG TRACE', len(traces), traces[-1])
+        assert 'run finished; return to menu' in long.stderr
 
 if __name__ == "__main__":
     main()
