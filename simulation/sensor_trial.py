@@ -1,4 +1,6 @@
-import math,csv,pathlib,random
+import math,csv,pathlib,random,json
+MODEL=json.loads(pathlib.Path(__file__).with_name('measured_model.json').read_text())
+TAU=MODEL['fit'][1]['tau']
 from baseline import P,nearest,wrap,DT,TRACK
 from sensor_controller import Controller
 def run(speed,seed=None):
@@ -16,7 +18,7 @@ def run(speed,seed=None):
             b=max(0,min(100,b+ambient+rng.gauss(0,3)))
             d=max(0,min(100,d+ambient+rng.gauss(0,3)))
         l,r=c.step(b,d,(vr-vl)/TRACK+(rng.gauss(0,.02) if noisy else 0),(vl+vr)/2,DT,speed)
-        vl+=(l-vl)*DT/.08;vr+=(r-vr)*DT/.08
+        vl+=(l-vl)*DT/TAU;vr+=(r-vr)*DT/TAU
         h=wrap(h+(vr-vl)/TRACK*DT)
         x+=(vl+vr)/2*math.cos(h)*DT;y+=(vl+vr)/2*math.sin(h)*DT
         dist,seg,_,_=nearest(x,y)
