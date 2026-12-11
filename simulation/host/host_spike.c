@@ -23,6 +23,7 @@ static double x=0,y=12,heading=0;
 static unsigned char *course_rgb;
 static int course_w,course_h;
 static double origin_x,origin_y;
+static const double sensor_half_spacing_mm=12.0;
 static uint32_t stop_us=60000000;
 static double goal_x,goal_y,goal_radius;
 static uint32_t goal_press_start;
@@ -102,7 +103,8 @@ bool pup_motor_is_stalled(pup_motor_t *m){(void)m;return false;}
 pup_device_t *pup_color_sensor_get_device(int p){if(p<0||p>=5)return NULL;devices[p].port=p;return &devices[p];}
 pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_device(p);}
 pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup_color_rgb_t){100,100,100};
-    double lat=d->port==1?20:-20;
+    double half_spacing=course_rgb?sensor_half_spacing_mm:20.0;
+    double lat=d->port==1?half_spacing:-half_spacing;
     double sx=x+35*cos(heading)-lat*sin(heading),sy=y+35*sin(heading)+lat*cos(heading);
     if(course_rgb)return raster_sensor(sx,sy,d->port);
     double dist=line_distance(sx,sy);
@@ -124,5 +126,5 @@ pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
 int main(int argc,char **argv){(void)argv;run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;if(argc>4){load_course(argv[4]);origin_x=570;origin_y=35;x=12;y=0;heading=-3.141592653589793/2;
-    if(argc==12){origin_x=strtod(argv[5],NULL);origin_y=strtod(argv[6],NULL);heading=-strtod(argv[7],NULL)*3.141592653589793/180;x=-20*sin(heading);y=20*cos(heading);goal_x=(strtod(argv[8],NULL)-origin_x)*4;goal_y=(origin_y-strtod(argv[9],NULL))*4;goal_radius=strtod(argv[10],NULL)*4;stop_us=(uint32_t)(strtod(argv[11],NULL)*1000000);}
+    if(argc==12){origin_x=strtod(argv[5],NULL);origin_y=strtod(argv[6],NULL);heading=-strtod(argv[7],NULL)*3.141592653589793/180;x=-sensor_half_spacing_mm*sin(heading);y=sensor_half_spacing_mm*cos(heading);goal_x=(strtod(argv[8],NULL)-origin_x)*4;goal_y=(origin_y-strtod(argv[9],NULL))*4;goal_radius=strtod(argv[10],NULL)*4;stop_us=(uint32_t)(strtod(argv[11],NULL)*1000000);}
     else if(argc!=5){fputs("Invalid scenario arguments\n",stderr);return 2;}}Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
