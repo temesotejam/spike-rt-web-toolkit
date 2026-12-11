@@ -2784,8 +2784,9 @@ void Main(intptr_t exinf)
                 recovery_stage = 1U;
                 const int32_t turn = RECOVERY_SOFT_SPEED;
                 const int32_t correction = recovery_direction > 0.0f ? turn : -turn;
-                left_speed = RECOVERY_SOFT_SPEED + correction;
-                right_speed = RECOVERY_SOFT_SPEED - correction;
+                /* Tight arc: allow the inner wheel to reverse, limiting outward drift. */
+                left_speed = RECOVERY_SOFT_SPEED / 2 + correction;
+                right_speed = RECOVERY_SOFT_SPEED / 2 - correction;
             } else {
             const float advance_mm =
                 fabsf(odometry.distance_mm - recovery_distance);
