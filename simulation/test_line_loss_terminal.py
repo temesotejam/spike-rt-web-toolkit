@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import unittest
 
+from simulation.line_loss_lifecycle import LineLossLifecycle
+
 SOURCE = Path(__file__).resolve().parents[1] / "apps/assignments/PID_Line_Tracer_V2/PID_Line_Tracer_V2.c"
 CODE = SOURCE.read_text(encoding="utf-8")
 
@@ -67,6 +69,47 @@ class LineLossTerminalStateTests(unittest.TestCase):
     def test_recovery_limit_remains_bounded(self):
         self.assertRegex(CODE, r"#define\s+RECOVERY_MAX_MM\s+120\.0f")
         self.assertRegex(CODE, r"#define\s+RECOVERY_MAX_US\s+3000000U")
+
+
+
+class LineLossLifecycleModelTests(unittest.TestCase):
+    def test_recovery_limit_enters_hold_without_powering_off(self):
+        model = LineLossLifecycle()
+        model.observe_recovery(lost_us=3_000_000, lost_mm=40.0)
+        self.assertEqual(model.state, "LINE_LOST_HOLD")
+        self.assertEqual(model.end_reason, "LINE_LOST")
+        self.assertEqual((model.left_motor_command, model.right_motor_command), (0, 0))
+        self.assertEqual(model.display, "X")
+        self.assertEqual(model.led_mode, "LINE_STATUS")
+        self.assertTrue(model.hub_powered)
+
+    def test_distance_limit_also_enters_hold(self):
+        model = LineLossLifecycle()
+        model.observe_recovery(lost_us=500_000, lost_mm=120.0)
+        self.assertEqual(model.state, "LINE_LOST_HOLD")
+        self.assertEqual(model.end_reason, "LINE_LOST")
+
+    def test_menu_transition_can_turn_led_off_without_power_loss(self):
+        model = LineLossLifecycle()
+        model.observe_recovery(lost_us=3_000_000, lost_mm=20.0)
+        model.force_short_press()
+        self.assertEqual(model.state, "MENU")
+        self.assertEqual(model.end_reason, "LINE_LOST")
+        self.assertEqual(model.led_mode, "OFF")
+        self.assertTrue(model.hub_powered)
+
+    def test_normal_force_short_press_is_distinct_from_line_loss(self):
+        model = LineLossLifecycle()
+        model.force_short_press()
+        self.assertEqual(model.state, "MENU")
+        self.assertEqual(model.end_reason, "FORCE_SENSOR")
+
+    def test_program_exit_is_distinct_from_hub_power_off(self):
+        model = LineLossLifecycle()
+        model.force_long_press()
+        self.assertEqual(model.state, "PROGRAM_EXIT")
+        self.assertEqual(model.end_reason, "PROGRAM_EXIT")
+        self.assertTrue(model.hub_powered)
 
 
 if __name__ == "__main__":
