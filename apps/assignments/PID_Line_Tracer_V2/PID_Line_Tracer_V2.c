@@ -2744,9 +2744,9 @@ void Main(intptr_t exinf)
                 latest_run_error_right = (int32_t)lost_mm;
                 hub_display_char('X');
                 syslog(LOG_WARNING,
-                       "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=%lu lost_mm=%.1f LS=%s NORMx10=%ld,%ld",
+                       "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=%lu lost_mmx10=%ld LS=%s NORMx10=%ld,%ld",
                        (unsigned long)(lost_us / 1000U),
-                       (double)lost_mm,
+                       (long)(lost_mm * 10.0f),
                        line_state_name(line_state),
                        (long)(normalized_left * 10.0f),
                        (long)(normalized_right * 10.0f));
