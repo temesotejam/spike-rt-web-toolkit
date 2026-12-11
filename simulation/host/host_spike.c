@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <math.h>
 static uint32_t clock_us;
 static bool menu_seen, run_mode, returned, control_active;
 static uint32_t control_start;
@@ -11,16 +12,24 @@ extern void Main(intptr_t);
 static pup_motor_t motors[5];
 static pup_device_t devices[5];
 static int32_t commands[5];
+static double velocity[5], encoder[5];
+/* Measured motor time constant; speed/count units are degrees/s and degrees. */
+static void advance(uint32_t us){
+    while(us){uint32_t step=us>2500?2500:us;double dt=step*1e-6;
+        for(int p=0;p<5;p++){double old=velocity[p];velocity[p]+=(commands[p]-old)*(1-exp(-dt/0.110773));encoder[p]+=(old+velocity[p])*0.5*dt;}
+        clock_us+=step;us-=step;
+    }
+}
 int act_tsk(int id){(void)id;return E_OK;}
 int ter_tsk(int id){(void)id;return E_OK;}
 int sta_cyc(int id){if(id==CYC_CONTROL_TICK){control_active=true;control_start=clock_us;}return E_OK;}
 int stp_cyc(int id){if(id==CYC_CONTROL_TICK)control_active=false;return E_OK;}
 int ini_sem(int id){(void)id;return E_OK;}
 int isig_sem(int id){(void)id;return E_OK;}
-int wai_sem(int id){clock_us+=id==SEM_IMU_TICK?2500:10000;return E_OK;}
+int wai_sem(int id){advance(id==SEM_IMU_TICK?2500:10000);return E_OK;}
 int loc_cpu(void){return E_OK;}
 int unl_cpu(void){return E_OK;}
-int dly_tsk(uint32_t us){clock_us+=us;return E_OK;}
+int dly_tsk(uint32_t us){advance(us);return E_OK;}
 uint32_t fch_hrt(void){return clock_us;}
 void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} puts("HOST MAIN MENU EXIT OK");exit(0);}
 void syslog(unsigned level,const char *fmt,...){(void)level;va_list ap;va_start(ap,fmt);vfprintf(stderr,fmt,ap);va_end(ap);fputc('\n',stderr);}
@@ -30,8 +39,8 @@ pbio_error_t pup_motor_setup(pup_motor_t *m,int dir,bool reset){(void)m;(void)di
 pbio_error_t pup_motor_set_speed(pup_motor_t *m,int32_t v){commands[m->port]=v;if(v)nonzero_commands++;return PBIO_SUCCESS;}
 pbio_error_t pup_motor_brake(pup_motor_t *m){return pup_motor_set_speed(m,0);}
 pbio_error_t pup_motor_stop(pup_motor_t *m){return pup_motor_brake(m);}
-int32_t pup_motor_get_speed(pup_motor_t *m){return commands[m->port];}
-int32_t pup_motor_get_count(pup_motor_t *m){(void)m;return 0;}
+int32_t pup_motor_get_speed(pup_motor_t *m){return (int32_t)lround(velocity[m->port]);}
+int32_t pup_motor_get_count(pup_motor_t *m){return (int32_t)lround(encoder[m->port]);}
 bool pup_motor_is_stalled(pup_motor_t *m){(void)m;return false;}
 pup_device_t *pup_color_sensor_get_device(int p){if(p<0||p>=5)return NULL;devices[p].port=p;return &devices[p];}
 pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_device(p);}
