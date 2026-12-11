@@ -7,11 +7,13 @@ from baseline import P
 out=pathlib.Path("simulation/output")
 for file in sorted(out.glob("*.csv")):
     rows=list(csv.DictReader(file.open()))
-    x=[float(r["x"]) for r in rows];y=[float(r["y"]) for r in rows]
+    firmware = file.stem == "firmware_trajectory"
+    x=[float(r["x_mm" if firmware else "x"]) for r in rows];y=[float(r["y_mm" if firmware else "y"]) for r in rows]
     fig,ax=plt.subplots(figsize=(8,6))
     ax.plot(*zip(*P),color="black",linewidth=5,label="Reference course")
     ax.plot(x,y,color="tab:blue",label="Simulated trajectory")
-    ax.set_aspect("equal");ax.legend();ax.set_title(file.stem+" mm/s — "+("sensor feedback" if file.stem.startswith("sensor") else "oracle baseline"))
+    ax.set_aspect("equal");ax.legend();ax.set_title("Original firmware — host plant" if firmware else file.stem+" mm/s — "+("sensor feedback" if file.stem.startswith(("sensor","stress")) else "oracle baseline"))
+    if firmware: ax.scatter(x[-1],y[-1],color="tab:red",label="Final pose");ax.legend()
     ax.set_xlabel("x [mm]");ax.set_ylabel("y [mm]")
     fig.savefig(file.with_suffix(".png"),dpi=130)
     if file.stem in ("run_300","sensor_300"):
