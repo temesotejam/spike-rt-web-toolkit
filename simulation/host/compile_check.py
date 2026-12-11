@@ -31,7 +31,8 @@ def main():
         run = subprocess.run([str(exe), 'run'], check=True, timeout=10, capture_output=True, text=True)
         print(run.stdout, run.stderr)
         assert 'run finished; return to menu' in run.stderr
-        assert 'FORCE_SENSOR' in run.stderr
+        assert 'stopped by force sensor C' in run.stderr
+        assert 'samples=10 overwritten=0' in run.stderr
 
 if __name__ == "__main__":
     main()
