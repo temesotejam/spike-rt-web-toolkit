@@ -2105,7 +2105,6 @@ void Main(intptr_t exinf)
 
     bool running = false;
     bool run_finished = false;
-    bool line_loss_hold = false;
     bool pid_initialized = false;
     bool overrun_warning_sent = false;
     bool reflection_filter_initialized = false;
@@ -2234,16 +2233,14 @@ void Main(intptr_t exinf)
                 }
                 running = false;
                 run_finished = true;
-                if (!line_loss_hold) latest_run_end_reason = RUN_END_FORCE_SENSOR;
-                if (!line_loss_hold) latest_run_error_code = RUN_ERROR_FORCE_SENSOR_SHORT_PRESS;
+                latest_run_end_reason = RUN_END_FORCE_SENSOR;
+                latest_run_error_code = RUN_ERROR_FORCE_SENSOR_SHORT_PRESS;
                 latest_run_error_elapsed_ms =
                     (uint32_t)(now_hrt - run_start_hrt) / 1000U;
                 latest_force_press_duration_ms =
                     force_press.last_duration_us / 1000U;
-                if (!line_loss_hold) {
-                    latest_run_error_left = (int32_t)latest_force_press_duration_ms;
-                    latest_run_error_right = 0;
-                }
+                latest_run_error_left = (int32_t)latest_force_press_duration_ms;
+                latest_run_error_right = 0;
                 latest_run_end_hrt = now_hrt;
                 pup_motor_brake(motor_left);
                 pup_motor_brake(motor_right);
@@ -2737,22 +2734,23 @@ void Main(intptr_t exinf)
              * speed clamp, allowing a brake, pivot and short reverse. */
             uint32_t lost_us = now_hrt - recovery_start;
             float lost_mm = fabsf(odometry.distance_mm - recovery_distance);
-            if (!line_loss_hold && (lost_us >= RECOVERY_MAX_US || lost_mm >= RECOVERY_MAX_MM)) {
-                line_loss_hold = true;
+            if (lost_us >= RECOVERY_MAX_US || lost_mm >= RECOVERY_MAX_MM) {
                 pup_motor_brake(motor_left);
                 pup_motor_brake(motor_right);
                 latest_run_end_reason = RUN_END_LINE_LOST;
                 latest_run_end_hrt = now_hrt;
+                latest_run_error_elapsed_ms = (now_hrt - run_start_hrt) / 1000U;
                 latest_run_error_left = (int32_t)(lost_us / 1000U);
                 latest_run_error_right = (int32_t)lost_mm;
                 hub_display_char('X');
                 syslog(LOG_WARNING,
-                       "BOUNDARY recovery limit; motors stopped; press C to export; lost_ms=%lu lost_mm=%.1f LS=%s NORMx10=%ld,%ld",
+                       "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=%lu lost_mm=%.1f LS=%s NORMx10=%ld,%ld",
                        (unsigned long)(lost_us / 1000U),
                        (double)lost_mm,
                        line_state_name(line_state),
                        (long)(normalized_left * 10.0f),
                        (long)(normalized_right * 10.0f));
+                break;
             }
             steering = 0.0f;
         } else {
@@ -2861,12 +2859,6 @@ void Main(intptr_t exinf)
             }
         }
 
-        if (line_loss_hold) {
-            recovery_braking = true;
-            recovery_stage = 6U;
-            left_speed = right_speed = 0;
-            steering = 0.0f;
-        }
         const pbio_error_t left_result = recovery_braking
             ? pup_motor_brake(motor_left)
             : pup_motor_set_speed(motor_left, left_speed);
@@ -2988,6 +2980,11 @@ void Main(intptr_t exinf)
     stop_control_clock();
     pup_motor_brake(motor_left);
     pup_motor_brake(motor_right);
+    if (imu_available && loc_cpu() == E_OK) {
+        imu_estimator.running = false;
+        imu_estimator.stationary = false;
+        unl_cpu();
+    }
     hub_display_char('M');
     syslog(LOG_NOTICE,
            "PID V2: run finished; return to menu; samples=%lu overwritten=%lu",
