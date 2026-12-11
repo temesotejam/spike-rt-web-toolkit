@@ -14,7 +14,10 @@ static pup_device_t devices[5];
 static int32_t commands[5];
 static double velocity[5], encoder[5];
 static bool plant_mode, long_mode;
-static uint32_t next_trace;
+static uint32_t next_trace, next_imu;
+static bool imu_active, imu_dispatch, imu_token;
+static unsigned imu_samples;
+extern void imu_sampler_task(intptr_t);
 static double yaw_dps;
 static double x=0,y=12,heading=0;
 static double line_distance(double sx,double sy){
@@ -39,21 +42,22 @@ static void advance(uint32_t us){
             x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
         }
         clock_us+=step;us-=step;
+        if(imu_active && clock_us>=next_imu){imu_dispatch=true;imu_token=true;imu_sampler_task(0);imu_dispatch=false;imu_samples++;next_imu+=2500;}
         if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f\n",clock_us,x,y,heading,velocity[4],velocity[0]);next_trace=clock_us+100000;}
     }
 }
 int act_tsk(int id){(void)id;return E_OK;}
 int ter_tsk(int id){(void)id;return E_OK;}
-int sta_cyc(int id){if(id==CYC_CONTROL_TICK){control_active=true;control_start=clock_us;}return E_OK;}
-int stp_cyc(int id){if(id==CYC_CONTROL_TICK)control_active=false;return E_OK;}
+int sta_cyc(int id){if(id==CYC_IMU_TICK){imu_active=true;next_imu=clock_us+2500;}if(id==CYC_CONTROL_TICK){control_active=true;control_start=clock_us;}return E_OK;}
+int stp_cyc(int id){if(id==CYC_IMU_TICK)imu_active=false;if(id==CYC_CONTROL_TICK)control_active=false;return E_OK;}
 int ini_sem(int id){(void)id;return E_OK;}
 int isig_sem(int id){(void)id;return E_OK;}
-int wai_sem(int id){advance(id==SEM_IMU_TICK?2500:10000);return E_OK;}
+int wai_sem(int id){if(id==SEM_IMU_TICK && imu_dispatch){if(imu_token){imu_token=false;return E_OK;}return -1;}advance(id==SEM_IMU_TICK?2500:10000);return E_OK;}
 int loc_cpu(void){return E_OK;}
 int unl_cpu(void){return E_OK;}
 int dly_tsk(uint32_t us){advance(us);return E_OK;}
 uint32_t fch_hrt(void){return clock_us;}
-void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} if(plant_mode)printf("HOST PLANT x=%.3f y=%.3f heading=%.6f\n",x,y,heading);puts("HOST MAIN MENU EXIT OK");exit(0);}
+void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} if(plant_mode)printf("HOST PLANT x=%.3f y=%.3f heading=%.6f\n",x,y,heading);printf("HOST IMU SAMPLES %u\n",imu_samples);puts("HOST MAIN MENU EXIT OK");exit(0);}
 void syslog(unsigned level,const char *fmt,...){(void)level;va_list ap;va_start(ap,fmt);vfprintf(stderr,fmt,ap);va_end(ap);fputc('\n',stderr);}
 ER_UINT serial_wri_dat(int id,const char *s,unsigned n){(void)id;return (ER_UINT)fwrite(s,1,n,stdout);}
 pup_motor_t *pup_motor_get_device(int p){if(p<0||p>=5)return NULL;motors[p].port=p;return &motors[p];}
