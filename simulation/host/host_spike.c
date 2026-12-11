@@ -124,5 +124,5 @@ pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
 int main(int argc,char **argv){(void)argv;run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;if(argc>4){load_course(argv[4]);origin_x=570;origin_y=35;x=12;y=0;heading=-3.141592653589793/2;
-    if(argc==12){origin_x=strtod(argv[5],NULL);origin_y=strtod(argv[6],NULL);heading=-strtod(argv[7],NULL)*3.141592653589793/180;x=0;y=0;goal_x=(strtod(argv[8],NULL)-origin_x)*4;goal_y=(origin_y-strtod(argv[9],NULL))*4;goal_radius=strtod(argv[10],NULL)*4;stop_us=(uint32_t)(strtod(argv[11],NULL)*1000000);}
+    if(argc==12){origin_x=strtod(argv[5],NULL);origin_y=strtod(argv[6],NULL);heading=-strtod(argv[7],NULL)*3.141592653589793/180;x=-20*sin(heading);y=20*cos(heading);goal_x=(strtod(argv[8],NULL)-origin_x)*4;goal_y=(origin_y-strtod(argv[9],NULL))*4;goal_radius=strtod(argv[10],NULL)*4;stop_us=(uint32_t)(strtod(argv[11],NULL)*1000000);}
     else if(argc!=5){fputs("Invalid scenario arguments\n",stderr);return 2;}}Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
