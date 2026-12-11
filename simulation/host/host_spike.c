@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <stdarg.h>
 static uint32_t clock_us;
+static bool menu_seen;
+extern void Main(intptr_t);
 static pup_motor_t motors[5];
 static pup_device_t devices[5];
 static int32_t commands[5];
@@ -18,7 +20,7 @@ int loc_cpu(void){return E_OK;}
 int unl_cpu(void){return E_OK;}
 int dly_tsk(uint32_t us){clock_us+=us;return E_OK;}
 uint32_t fch_hrt(void){return clock_us;}
-void ext_tsk(void){exit(0);}
+void ext_tsk(void){if(!menu_seen){fputs("HOST premature task exit\n",stderr);exit(1);} puts("HOST MAIN MENU EXIT OK");exit(0);}
 void syslog(unsigned level,const char *fmt,...){(void)level;va_list ap;va_start(ap,fmt);vfprintf(stderr,fmt,ap);va_end(ap);fputc('\n',stderr);}
 ER_UINT serial_wri_dat(int id,const char *s,unsigned n){(void)id;return (ER_UINT)fwrite(s,1,n,stdout);}
 pup_motor_t *pup_motor_get_device(int p){if(p<0||p>=5)return NULL;motors[p].port=p;return &motors[p];}
@@ -32,10 +34,10 @@ bool pup_motor_is_stalled(pup_motor_t *m){(void)m;return false;}
 pup_device_t *pup_color_sensor_get_device(int p){if(p<0||p>=5)return NULL;devices[p].port=p;return &devices[p];}
 pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_device(p);}
 pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){(void)d;return (pup_color_rgb_t){100,100,100};}
-bool pup_force_sensor_touched(pup_device_t *d){(void)d;return false;}
+bool pup_force_sensor_touched(pup_device_t *d){(void)d;return menu_seen;}
 pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=0;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return 8000;}
-void hub_display_char(char c){(void)c;}
+void hub_display_char(char c){if(c=='L')menu_seen=true;}
 void hub_display_number(int8_t n){(void)n;}
 void hub_light_off(void){}
 void hub_light_on_color(int c){(void)c;}
@@ -44,4 +46,4 @@ void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=a[2]=0;}
-int main(void){puts("HOST LINK SMOKE OK (firmware Main not executed)");return 0;}
+int main(void){Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
