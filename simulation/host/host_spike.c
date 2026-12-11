@@ -20,6 +20,33 @@ static unsigned imu_samples;
 extern void imu_sampler_task(intptr_t);
 static double yaw_dps;
 static double x=0,y=12,heading=0;
+static unsigned char *course_rgb;
+static int course_w,course_h;
+static double origin_x,origin_y;
+static void load_course(const char *path){
+    FILE *f=fopen(path,"rb");int maxval;char magic[3];
+    if(!f || fscanf(f,"%2s%d%d%d",magic,&course_w,&course_h,&maxval)!=4 ||
+       magic[0]!='P'||magic[1]!='6'||course_w!=1058||course_h!=719||maxval!=255){
+        fputs("Invalid course PPM\n",stderr);exit(2);
+    }
+    fgetc(f);
+    size_t n=(size_t)course_w*course_h*3;
+    course_rgb=malloc(n);
+    if(!course_rgb||fread(course_rgb,1,n,f)!=n){fputs("Truncated course PPM\n",stderr);exit(2);}
+    fclose(f);
+}
+static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
+    int px=(int)lround(origin_x+sx/4),py=(int)lround(origin_y-sy/4);
+    double sum[3]={0,0,0};
+    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+        int a=px+dx,b=py+dy;
+        for(int c=0;c<3;c++)sum[c]+=(a>=0&&a<course_w&&b>=0&&b<course_h)?course_rgb[3*(b*course_w+a)+c]:255;
+    }
+    double black=port==1?26.4:21.1,white=port==1?82.4:72.1;
+    uint16_t rgb[3];
+    for(int c=0;c<3;c++)rgb[c]=(uint16_t)lround((black+(white-black)*sum[c]/2295)*10.24);
+    return (pup_color_rgb_t){rgb[0],rgb[1],rgb[2]};
+}
 static double line_distance(double sx,double sy){
     const double p[][2]={{0,0},{3000,0},{3000,-2100},{1000,-2100}};
     double best=1e30;
@@ -72,7 +99,9 @@ pup_device_t *pup_color_sensor_get_device(int p){if(p<0||p>=5)return NULL;device
 pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_device(p);}
 pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup_color_rgb_t){100,100,100};
     double lat=d->port==1?20:-20;
-    double dist=line_distance(x+35*cos(heading)-lat*sin(heading),y+35*sin(heading)+lat*cos(heading));
+    double sx=x+35*cos(heading)-lat*sin(heading),sy=y+35*sin(heading)+lat*cos(heading);
+    if(course_rgb)return raster_sensor(sx,sy,d->port);
+    double dist=line_distance(sx,sy);
     double norm=fmax(0,fmin(1,(dist-12)/10));
     double black=d->port==1?26.4:21.1,white=d->port==1?82.4:72.1;
     uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
@@ -89,4 +118,4 @@ void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
-int main(int argc,char **argv){(void)argv;run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
+int main(int argc,char **argv){(void)argv;run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;if(argc>4){load_course(argv[4]);origin_x=570;origin_y=35;x=12;y=0;heading=-3.141592653589793/2;}Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
