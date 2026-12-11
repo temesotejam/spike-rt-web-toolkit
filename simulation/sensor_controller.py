@@ -12,12 +12,14 @@ class Controller:
         self.rejoin=0.
         self.stopped=False
         self.loss_heading=0.
+        self.visible_count=0
     def step(self,b,d,yaw_rate,v,dt,speed):
         if self.stopped: return 0.,0.
         self.heading+=yaw_rate*dt
         contrast=(d-b)/100
         visible=min(b,d)<85
-        if visible:
+        self.visible_count=self.visible_count+1 if visible else 0
+        if visible and (self.lost==0 or self.visible_count>=3):
             if abs(contrast)>.12:
                 self.last_side=1 if contrast>0 else -1
             # Single dark sensor: infer line near that sensor, with a
@@ -41,7 +43,7 @@ class Controller:
         error=self.offset-self.target
         if self.lost:
             # Limit forward drift during uncertain recovery; sweep back if the first search fails.
-            omega=self.direction*(1.7 if self.lost<1.2 else -1.7)
+            omega=self.direction*(1.7 if self.direction*self.loss_heading<1.45 and self.lost<1.6 else -1.7)
             forward=min(speed,30 if self.lost<1.2 else 0)
             if self.lost>3: self.stopped=True; return 0.,0.
         else:
