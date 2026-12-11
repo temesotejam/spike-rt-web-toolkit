@@ -27,7 +27,7 @@ def main():
         exe = inc / "host_smoke"
         subprocess.run(["cc", "-std=c11", "-I", str(HOST), str(HOST / "host_spike.c"),
                         str(inc / "firmware.o"), "-lm", "-o", str(exe)], check=True)
-        subprocess.run([str(exe)], check=True)
+        subprocess.run([str(exe)], check=True, timeout=10)
 
 if __name__ == "__main__":
     main()
