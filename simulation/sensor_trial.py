@@ -34,7 +34,7 @@ def run(speed,seed=None,stress=False):
         if k%10==0:rows.append((k*DT,x,y,h,b,d,vl,vr,seg,dist,c.offset,c.lost))
         if seg==2 and math.hypot(x-P[-1][0],y-P[-1][1])<50:
             done=True;break
-        if c.lost>3.5:break
+        if c.stopped:break
     return rows,done
 def main():
     out=pathlib.Path("simulation/output");out.mkdir(parents=True,exist_ok=True)
