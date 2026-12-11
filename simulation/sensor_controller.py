@@ -10,7 +10,10 @@ class Controller:
         self.lost=0.
         self.direction=0
         self.rejoin=0.
+        self.stopped=False
+        self.loss_heading=0.
     def step(self,b,d,yaw_rate,v,dt,speed):
+        if self.stopped: return 0.,0.
         self.heading+=yaw_rate*dt
         contrast=(d-b)/100
         visible=min(b,d)<85
@@ -26,19 +29,26 @@ class Controller:
             if contrast<-.12: observed=-20-(d-50)*.18
             self.offset+=.35*(observed-self.offset)
             self.heading*=.96
+            if self.lost>0: self.rejoin=.35
             self.lost=0.
         else:
             if self.lost==0:
                 self.direction=self.last_side or (1 if self.offset>0 else -1)
+                self.loss_heading=0.
             self.lost+=dt
+            self.loss_heading+=yaw_rate*dt
             self.offset=self.direction*max(25,abs(self.offset))
         error=self.offset-self.target
         if self.lost:
-            omega=self.direction*1.7
-            forward=min(speed,45)
-            if self.lost>3: return 0.,0.
+            # Limit forward drift during uncertain recovery; sweep back if the first search fails.
+            omega=self.direction*(1.7 if self.lost<1.2 else -1.7)
+            forward=min(speed,30 if self.lost<1.2 else 0)
+            if self.lost>3: self.stopped=True; return 0.,0.
         else:
             omega=max(-2.5,min(2.5,.065*error-.25*yaw_rate))
             forward=speed/(1+abs(omega)*1.2)
+            if self.rejoin>0:
+                forward=min(forward,60+(speed-60)*(1-self.rejoin/.35))
+                self.rejoin=max(0.,self.rejoin-dt)
         self.last_b,self.last_d=b,d
         return forward-72*omega,forward+72*omega
