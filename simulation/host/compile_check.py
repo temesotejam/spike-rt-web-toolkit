@@ -37,6 +37,18 @@ def main():
         print(plant.stdout, plant.stderr)
         assert 'HOST PLANT x=' in plant.stdout
         assert 'stopped by force sensor C' in plant.stderr
+        course = ROOT / "simulation/course_lines_color.png"
+        if course.exists():
+            out = ROOT / "simulation/output/competition"
+            out.mkdir(parents=True, exist_ok=True)
+            ppm = inc / "course.ppm"
+            fixtures = inc / "fixtures"
+            import sys
+            subprocess.run([sys.executable,str(HOST/"prepare_course.py"),str(course),str(ppm)],check=True)
+            subprocess.run([sys.executable,str(HOST/"extract_fixtures.py"),str(course),str(fixtures)],check=True)
+            subprocess.run([sys.executable,str(HOST/"run_fixtures.py"),str(exe),str(course),str(ppm),str(fixtures/"fixtures.json"),str(out)],check=True)
+            return
+        print("COMPETITION NOT RUN: missing original course PNG")
         long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
         traces = [line.removeprefix('TRACE,') for line in long.stdout.splitlines() if line.startswith('TRACE,')]
         out = ROOT / 'simulation/output'
