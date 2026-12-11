@@ -4,15 +4,17 @@
 #include <stdlib.h>
 #include <stdarg.h>
 static uint32_t clock_us;
-static bool menu_seen;
+static bool menu_seen, run_mode, returned, control_active;
+static uint32_t control_start;
+static unsigned nonzero_commands;
 extern void Main(intptr_t);
 static pup_motor_t motors[5];
 static pup_device_t devices[5];
 static int32_t commands[5];
 int act_tsk(int id){(void)id;return E_OK;}
 int ter_tsk(int id){(void)id;return E_OK;}
-int sta_cyc(int id){(void)id;return E_OK;}
-int stp_cyc(int id){(void)id;return E_OK;}
+int sta_cyc(int id){if(id==CYC_CONTROL_TICK){control_active=true;control_start=clock_us;}return E_OK;}
+int stp_cyc(int id){if(id==CYC_CONTROL_TICK)control_active=false;return E_OK;}
 int ini_sem(int id){(void)id;return E_OK;}
 int isig_sem(int id){(void)id;return E_OK;}
 int wai_sem(int id){clock_us+=id==SEM_IMU_TICK?2500:10000;return E_OK;}
@@ -20,12 +22,12 @@ int loc_cpu(void){return E_OK;}
 int unl_cpu(void){return E_OK;}
 int dly_tsk(uint32_t us){clock_us+=us;return E_OK;}
 uint32_t fch_hrt(void){return clock_us;}
-void ext_tsk(void){if(!menu_seen){fputs("HOST premature task exit\n",stderr);exit(1);} puts("HOST MAIN MENU EXIT OK");exit(0);}
+void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} puts("HOST MAIN MENU EXIT OK");exit(0);}
 void syslog(unsigned level,const char *fmt,...){(void)level;va_list ap;va_start(ap,fmt);vfprintf(stderr,fmt,ap);va_end(ap);fputc('\n',stderr);}
 ER_UINT serial_wri_dat(int id,const char *s,unsigned n){(void)id;return (ER_UINT)fwrite(s,1,n,stdout);}
 pup_motor_t *pup_motor_get_device(int p){if(p<0||p>=5)return NULL;motors[p].port=p;return &motors[p];}
 pbio_error_t pup_motor_setup(pup_motor_t *m,int dir,bool reset){(void)m;(void)dir;(void)reset;return PBIO_SUCCESS;}
-pbio_error_t pup_motor_set_speed(pup_motor_t *m,int32_t v){commands[m->port]=v;return PBIO_SUCCESS;}
+pbio_error_t pup_motor_set_speed(pup_motor_t *m,int32_t v){commands[m->port]=v;if(v)nonzero_commands++;return PBIO_SUCCESS;}
 pbio_error_t pup_motor_brake(pup_motor_t *m){return pup_motor_set_speed(m,0);}
 pbio_error_t pup_motor_stop(pup_motor_t *m){return pup_motor_brake(m);}
 int32_t pup_motor_get_speed(pup_motor_t *m){return commands[m->port];}
@@ -34,10 +36,10 @@ bool pup_motor_is_stalled(pup_motor_t *m){(void)m;return false;}
 pup_device_t *pup_color_sensor_get_device(int p){if(p<0||p>=5)return NULL;devices[p].port=p;return &devices[p];}
 pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_device(p);}
 pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){(void)d;return (pup_color_rgb_t){100,100,100};}
-bool pup_force_sensor_touched(pup_device_t *d){(void)d;return menu_seen;}
-pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=0;return PBIO_SUCCESS;}
+bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;return (t>=200000 && t<400000)||(t>=1200000 && t<1400000);}
+pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=(run_mode && !returned && !control_active && clock_us>=3100000 && clock_us<3300000)?HUB_BUTTON_CENTER:0;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return 8000;}
-void hub_display_char(char c){if(c=='L')menu_seen=true;}
+void hub_display_char(char c){if(c=='L')menu_seen=true;if(c=='M')returned=true;}
 void hub_display_number(int8_t n){(void)n;}
 void hub_light_off(void){}
 void hub_light_on_color(int c){(void)c;}
@@ -46,4 +48,4 @@ void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=a[2]=0;}
-int main(void){Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
+int main(int argc,char **argv){(void)argv;run_mode=argc>1;Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
