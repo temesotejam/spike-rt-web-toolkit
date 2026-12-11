@@ -13,10 +13,28 @@ static pup_motor_t motors[5];
 static pup_device_t devices[5];
 static int32_t commands[5];
 static double velocity[5], encoder[5];
+static bool plant_mode;
+static double x=0,y=12,heading=0;
+static double line_distance(double sx,double sy){
+    const double p[][2]={{0,0},{3000,0},{3000,-2100},{1000,-2100}};
+    double best=1e30;
+    for(int i=0;i<3;i++){
+        double dx=p[i+1][0]-p[i][0],dy=p[i+1][1]-p[i][1];
+        double t=((sx-p[i][0])*dx+(sy-p[i][1])*dy)/(dx*dx+dy*dy);
+        t=fmax(0,fmin(1,t));
+        best=fmin(best,hypot(sx-p[i][0]-t*dx,sy-p[i][1]-t*dy));
+    }
+    return best;
+}
 /* Measured motor time constant; speed/count units are degrees/s and degrees. */
 static void advance(uint32_t us){
     while(us){uint32_t step=us>2500?2500:us;double dt=step*1e-6;
         for(int p=0;p<5;p++){double old=velocity[p];velocity[p]+=(commands[p]-old)*(1-exp(-dt/0.110773));encoder[p]+=(old+velocity[p])*0.5*dt;}
+        if(plant_mode){
+            double l=velocity[4]*3.141592653589793*88/360,r=velocity[0]*3.141592653589793*88/360;
+            double w=(r-l)/144,v=(r+l)/2;
+            x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
+        }
         clock_us+=step;us-=step;
     }
 }
@@ -31,7 +49,7 @@ int loc_cpu(void){return E_OK;}
 int unl_cpu(void){return E_OK;}
 int dly_tsk(uint32_t us){advance(us);return E_OK;}
 uint32_t fch_hrt(void){return clock_us;}
-void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} puts("HOST MAIN MENU EXIT OK");exit(0);}
+void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} if(plant_mode)printf("HOST PLANT x=%.3f y=%.3f heading=%.6f\n",x,y,heading);puts("HOST MAIN MENU EXIT OK");exit(0);}
 void syslog(unsigned level,const char *fmt,...){(void)level;va_list ap;va_start(ap,fmt);vfprintf(stderr,fmt,ap);va_end(ap);fputc('\n',stderr);}
 ER_UINT serial_wri_dat(int id,const char *s,unsigned n){(void)id;return (ER_UINT)fwrite(s,1,n,stdout);}
 pup_motor_t *pup_motor_get_device(int p){if(p<0||p>=5)return NULL;motors[p].port=p;return &motors[p];}
@@ -44,7 +62,13 @@ int32_t pup_motor_get_count(pup_motor_t *m){return (int32_t)lround(encoder[m->po
 bool pup_motor_is_stalled(pup_motor_t *m){(void)m;return false;}
 pup_device_t *pup_color_sensor_get_device(int p){if(p<0||p>=5)return NULL;devices[p].port=p;return &devices[p];}
 pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_device(p);}
-pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){(void)d;return (pup_color_rgb_t){100,100,100};}
+pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup_color_rgb_t){100,100,100};
+    double lat=d->port==1?20:-20;
+    double dist=line_distance(x+35*cos(heading)-lat*sin(heading),y+35*sin(heading)+lat*cos(heading));
+    double norm=fmax(0,fmin(1,(dist-12)/10));
+    double black=d->port==1?26.4:21.1,white=d->port==1?82.4:72.1;
+    uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
+    return (pup_color_rgb_t){rgb,rgb,rgb};}
 bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;return (t>=200000 && t<400000)||(t>=1200000 && t<1400000);}
 pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=(run_mode && !returned && !control_active && clock_us>=3100000 && clock_us<3300000)?HUB_BUTTON_CENTER:0;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return 8000;}
@@ -57,4 +81,4 @@ void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=a[2]=0;}
-int main(int argc,char **argv){(void)argv;run_mode=argc>1;Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
+int main(int argc,char **argv){(void)argv;run_mode=argc>1;plant_mode=argc>2;Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
