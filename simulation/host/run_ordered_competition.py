@@ -103,12 +103,33 @@ def main():
             errors.append(math.hypot(
                 point[0]-reference[index][0], point[1]-reference[index][1]))
 
+        # Goal proximity alone cannot prove traversal of the required loops.
+        # Check numbered markers in temporal order using the actual sensor row.
+        sensor_path = [
+            (point[0] + math.cos(row[3]) * SENSOR_FORWARD_MM / MM_PER_PX,
+             point[1] - math.sin(row[3]) * SENSOR_FORWARD_MM / MM_PER_PX)
+            for point, row in zip(actual, traces)
+        ]
+        cursor = 0
+        visits = []
+        for item in items:
+            if item.get("number") is None:
+                continue
+            mx, my = item["point_px"]
+            hit = next((i for i in range(cursor, len(sensor_path))
+                        if math.hypot(sensor_path[i][0]-mx, sensor_path[i][1]-my) <= 12.0), None)
+            if hit is None:
+                break
+            visits.append({"marker": item["number"], "time_s": traces[hit][0]/1e6})
+            cursor = hit + 1
         checkpoint = "HOST CHECKPOINT 1" in run.stdout
         boundary_mode = "RIGHT" if "boundary=RIGHT" in run.stderr else "LEFT" if "boundary=LEFT" in run.stderr else "UNKNOWN"
         duration = traces[-1][0] / 1e6 if traces else 0.0
         summary[route_name] = {
             "boundary_mode_reported": boundary_mode,
             "checkpoint_reached": checkpoint,
+            "ordered_marker_visits": visits,
+            "ordered_markers_complete": len(visits) == 9,
             "line_lost": "BOUNDARY recovery limit" in run.stderr,
             "trace_samples": len(traces),
             "duration_s": round(duration, 3),
