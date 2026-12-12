@@ -65,11 +65,12 @@ def main():
             str(gx), str(gy), str(radius), str(max_duration),
         ]
         env = os.environ.copy()
+        env["HOST_FAST_SIM"] = "1"
         env["HOST_SENSOR_CENTER_SPACING_MM"] = "24"
         env["HOST_SENSOR_FOOTPRINT_PX"] = "3"
         env["HOST_BOUNDARY_MODE"] = "RIGHT" if route_name == "right_route" else "LEFT"
         run = subprocess.run(
-            args, capture_output=True, text=True, timeout=150, env=env)
+            args, capture_output=True, text=True, timeout=300, env=env)
 
         traces = []
         for line in run.stdout.splitlines():
