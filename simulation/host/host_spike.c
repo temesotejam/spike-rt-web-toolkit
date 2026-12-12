@@ -16,6 +16,7 @@ static double velocity[5], encoder[5];
 static bool plant_mode, long_mode;
 static bool host_select_right;
 static int sensor_reflection_b, sensor_reflection_d;
+static uint32_t host_step_limit_us=2500U;
 static uint32_t next_trace, next_imu;
 static bool imu_active, imu_dispatch, imu_token;
 static unsigned imu_samples;
@@ -72,7 +73,7 @@ static double line_distance(double sx,double sy){
 }
 /* Measured motor time constant; speed/count units are degrees/s and degrees. */
 static void advance(uint32_t us){
-    while(us){uint32_t step=us>2500?2500:us;double dt=step*1e-6;
+    while(us){uint32_t step=us>host_step_limit_us?host_step_limit_us:us;double dt=step*1e-6;
         for(int p=0;p<5;p++){double old=velocity[p];velocity[p]+=(commands[p]-old)*(1-exp(-dt/0.110773));encoder[p]+=(old+velocity[p])*0.5*dt;}
         if(plant_mode){
             double l=velocity[4]*3.141592653589793*88/360,r=velocity[0]*3.141592653589793*88/360;
@@ -81,7 +82,7 @@ static void advance(uint32_t us){
             x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
         }
         clock_us+=step;us-=step;
-        if(imu_active && clock_us>=next_imu){imu_dispatch=true;imu_token=true;imu_sampler_task(0);imu_dispatch=false;imu_samples++;next_imu+=2500;}
+        while(imu_active && clock_us>=next_imu){imu_dispatch=true;imu_token=true;imu_sampler_task(0);imu_dispatch=false;imu_samples++;next_imu+=2500;}
         if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f,%d,%d\n",clock_us,x,y,heading,velocity[4],velocity[0],sensor_reflection_b,sensor_reflection_d);next_trace=clock_us+100000;}
     }
 }
@@ -141,6 +142,8 @@ pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
 int main(int argc,char **argv){(void)argv;
+    const char *fast_env=getenv("HOST_FAST_SIM");
+    if(fast_env && fast_env[0]=='1')host_step_limit_us=10000U;
     const char *boundary_env=getenv("HOST_BOUNDARY_MODE");
     host_select_right=boundary_env && boundary_env[0]=='R';
     const char *spacing_env=getenv("HOST_SENSOR_CENTER_SPACING_MM");
