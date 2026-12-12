@@ -47,27 +47,33 @@ def main():
             subprocess.run([sys.executable,str(HOST/"prepare_course.py"),str(course),str(ppm)],check=True)
             subprocess.run([sys.executable,str(HOST/"extract_fixtures.py"),str(course),str(fixtures)],check=True)
 
-            # A/B test current 24 mm baseline against the 20 mm candidate.
+            # Controlled host-only comparisons: baseline, spacing, then footprint.
+            # Firmware source and PID gains remain unchanged.
             geometry_results = {}
-            for spacing_mm in (24, 20):
-                out = ROOT / ("simulation/output/competition_spacing_" + str(spacing_mm) + "mm")
+            scenarios = ((24, 3), (20, 3), (24, 5))
+            for spacing_mm, footprint_px in scenarios:
+                key = str(spacing_mm) + 'mm_' + str(footprint_px) + 'px'
+                out = ROOT / ('simulation/output/competition_' + key)
                 scenario_env = os.environ.copy()
-                scenario_env["HOST_SENSOR_CENTER_SPACING_MM"] = str(spacing_mm)
+                scenario_env['HOST_SENSOR_CENTER_SPACING_MM'] = str(spacing_mm)
+                scenario_env['HOST_SENSOR_FOOTPRINT_PX'] = str(footprint_px)
                 subprocess.run(
-                    [sys.executable, str(HOST/"run_fixtures.py"), str(exe),
-                     str(course), str(ppm), str(fixtures/"fixtures.json"), str(out)],
+                    [sys.executable, str(HOST/'run_fixtures.py'), str(exe),
+                     str(course), str(ppm), str(fixtures/'fixtures.json'), str(out)],
                     check=True, env=scenario_env)
-                metrics = json.loads((out / "competition_metrics.json").read_text())
-                geometry_results[str(spacing_mm)] = {
-                    "checkpoint_passes": sum(1 for item in metrics.values() if item["checkpoint"]),
-                    "line_lost": sum(1 for item in metrics.values() if item["line_lost"]),
-                    "scenario_count": len(metrics),
-                    "details": metrics,
+                metrics = json.loads((out / 'competition_metrics.json').read_text())
+                geometry_results[key] = {
+                    'sensor_spacing_mm': spacing_mm,
+                    'sensor_footprint_px': footprint_px,
+                    'checkpoint_passes': sum(1 for item in metrics.values() if item['checkpoint']),
+                    'line_lost': sum(1 for item in metrics.values() if item['line_lost']),
+                    'scenario_count': len(metrics),
+                    'details': metrics,
                 }
-            comparison = ROOT / "simulation/output/sensor_geometry_competition_comparison.json"
+            comparison = ROOT / 'simulation/output/sensor_geometry_competition_comparison.json'
             comparison.write_text(json.dumps(geometry_results, indent=2) + chr(10))
-            print("SENSOR GEOMETRY COMPETITION A/B", json.dumps(
-                {key: {name: value for name, value in result.items() if name != "details"}
+            print('SENSOR GEOMETRY COMPETITION A/B', json.dumps(
+                {key: {name: value for name, value in result.items() if name != 'details'}
                  for key, result in geometry_results.items()}, indent=2))
             return
         print("COMPETITION NOT RUN: missing original course PNG")
