@@ -14,6 +14,8 @@ static pup_device_t devices[5];
 static int32_t commands[5];
 static double velocity[5], encoder[5];
 static bool plant_mode, long_mode;
+static bool host_select_right;
+static int sensor_reflection_b, sensor_reflection_d;
 static uint32_t next_trace, next_imu;
 static bool imu_active, imu_dispatch, imu_token;
 static unsigned imu_samples;
@@ -80,7 +82,7 @@ static void advance(uint32_t us){
         }
         clock_us+=step;us-=step;
         if(imu_active && clock_us>=next_imu){imu_dispatch=true;imu_token=true;imu_sampler_task(0);imu_dispatch=false;imu_samples++;next_imu+=2500;}
-        if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f\n",clock_us,x,y,heading,velocity[4],velocity[0]);next_trace=clock_us+100000;}
+        if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f,%d,%d\n",clock_us,x,y,heading,velocity[4],velocity[0],sensor_reflection_b,sensor_reflection_d);next_trace=clock_us+100000;}
     }
 }
 int act_tsk(int id){(void)id;return E_OK;}
@@ -111,15 +113,23 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
     double half_spacing=course_rgb?sensor_half_spacing_mm:20.0;
     double lat=d->port==1?half_spacing:-half_spacing;
     double sx=x+35*cos(heading)-lat*sin(heading),sy=y+35*sin(heading)+lat*cos(heading);
-    if(course_rgb)return raster_sensor(sx,sy,d->port);
-    double dist=line_distance(sx,sy);
-    double norm=fmax(0,fmin(1,(dist-12)/10));
-    double black=d->port==1?26.4:21.1,white=d->port==1?82.4:72.1;
-    uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
-    return (pup_color_rgb_t){rgb,rgb,rgb};}
+    pup_color_rgb_t value;
+    if(course_rgb)value=raster_sensor(sx,sy,d->port);
+    else {
+        double dist=line_distance(sx,sy);
+        double norm=fmax(0,fmin(1,(dist-12)/10));
+        double black=d->port==1?26.4:21.1,white=d->port==1?82.4:72.1;
+        uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
+        value=(pup_color_rgb_t){rgb,rgb,rgb};
+    }
+    int reflection=((int)value.r+(int)value.g+(int)value.b)*100/3072;
+    if(d->port==1)sensor_reflection_b=reflection;
+    if(d->port==3)sensor_reflection_d=reflection;
+    return value;
+}
 bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;if(goal_radius>0 && t>400000 && !goal_seen && hypot(x-goal_x,y-goal_y)<=goal_radius){goal_seen=true;goal_press_start=t;}
     return (t>=200000 && t<400000)||(goal_seen && t>=goal_press_start && t-goal_press_start<200000)||(long_mode?(t>=stop_us && t-stop_us<200000):(t>=1200000 && t<1400000));}
-pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=(run_mode && !returned && !control_active && clock_us>=3100000 && clock_us<3300000)?HUB_BUTTON_CENTER:0;return PBIO_SUCCESS;}
+pbio_error_t hub_button_is_pressed(hub_button_t *b){if(!run_mode || returned || control_active){*b=0;return PBIO_SUCCESS;}if(host_select_right && clock_us>=3100000 && clock_us<3200000)*b=HUB_BUTTON_RIGHT;else if(host_select_right && clock_us>=3300000 && clock_us<3500000)*b=HUB_BUTTON_CENTER;else if(!host_select_right && clock_us>=3100000 && clock_us<3300000)*b=HUB_BUTTON_CENTER;else *b=0;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return 8000;}
 void hub_display_char(char c){if(c=='L')menu_seen=true;if(c=='M')returned=true;}
 void hub_display_number(int8_t n){(void)n;}
@@ -131,6 +141,8 @@ pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
 int main(int argc,char **argv){(void)argv;
+    const char *boundary_env=getenv("HOST_BOUNDARY_MODE");
+    host_select_right=boundary_env && boundary_env[0]=='R';
     const char *spacing_env=getenv("HOST_SENSOR_CENTER_SPACING_MM");
     if(spacing_env && *spacing_env){double spacing=strtod(spacing_env,NULL);if(!isfinite(spacing)||spacing<=0){fputs("Invalid HOST_SENSOR_CENTER_SPACING_MM\\n",stderr);return 2;}sensor_half_spacing_mm=spacing/2.0;}
     const char *footprint_env=getenv("HOST_SENSOR_FOOTPRINT_PX");
