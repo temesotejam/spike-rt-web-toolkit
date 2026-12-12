@@ -45,11 +45,11 @@ def nearest_path_index(point, path):
 
 
 def main():
-    exe, ppm, waypoint_path, route_dir, output_dir = map(Path, sys.argv[1:])
+    exe, ppm, image_path, waypoint_path, route_dir, output_dir = map(Path, sys.argv[1:])
     waypoints = json.loads(waypoint_path.read_text())
     output_dir.mkdir(parents=True, exist_ok=True)
     summary = {}
-    overview = Image.open(ppm.with_suffix(".png")).convert("RGB")
+    overview = Image.open(image_path).convert("RGB")
     draw = ImageDraw.Draw(overview)
 
     for route_name, items in waypoints["routes"].items():
