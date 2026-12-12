@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-
 COLORS = {
     "BLACK": (0, 0, 0),
     "BLUE": (21, 112, 184),
@@ -21,22 +20,17 @@ def nearest(image, x, y, color, radius=30):
             sx, sy = px + dx, py + dy
             if 0 <= sx < image.width and 0 <= sy < image.height:
                 if image.getpixel((sx, sy)) == color:
-                    d = math.hypot(dx, dy)
-                    if best is None or d < best[0]:
-                        best = (d, sx, sy)
+                    distance = math.hypot(dx, dy)
+                    if best is None or distance < best[0]:
+                        best = (distance, sx, sy)
     if best is None:
         return {"distance_px": None, "pixel": None}
-    return {
-        "distance_px": round(best[0], 2),
-        "pixel": [best[1], best[2]],
-    }
+    return {"distance_px": round(best[0], 2), "pixel": [best[1], best[2]]}
 
 
 def inspect(image, point):
-    return {
-        name: nearest(image, point[0], point[1], color)
-        for name, color in COLORS.items()
-    }
+    return {name: nearest(image, point[0], point[1], color)
+            for name, color in COLORS.items()}
 
 
 def main():
@@ -52,7 +46,12 @@ def main():
         fx, fy = math.cos(heading), math.sin(heading)
         # B is the left sensor in the host adapter's body-frame convention.
         nx, ny = math.sin(heading), -math.cos(heading)
-        # host_spike.c offsets the robot reference point by +half-spacing\n        # along the B-side normal before the sensors are sampled.\n        sensor_row = (\n            sx + fx * forward + nx * half_spacing,\n            sy + fy * forward + ny * half_spacing,\n        )
+        # host_spike.c offsets the robot reference point by +half-spacing
+        # along the B-side normal before the sensors are sampled.
+        sensor_row = (
+            sx + fx * forward + nx * half_spacing,
+            sy + fy * forward + ny * half_spacing,
+        )
         left_sensor = (
             sensor_row[0] + nx * half_spacing,
             sensor_row[1] + ny * half_spacing,
@@ -65,7 +64,10 @@ def main():
             "start_px": [sx, sy],
             "heading_image_deg": fixture["heading_image_deg"],
             "start_robot_center_nearest": inspect(image, (sx, sy)),
-            "start_sensor_row_px": [round(sensor_row[0], 2), round(sensor_row[1], 2)],\n            "sensor_geometry_note": "matches host_spike.c initial chassis offset and 35 mm sensor-forward placement",
+            "start_sensor_row_px": [round(sensor_row[0], 2), round(sensor_row[1], 2)],
+            "sensor_geometry_note": (
+                "matches host_spike.c initial chassis offset and 35 mm sensor-forward placement"
+            ),
             "left_sensor_nearest": inspect(image, left_sensor),
             "right_sensor_nearest": inspect(image, right_sensor),
             "checkpoint_px": [gx, gy],
