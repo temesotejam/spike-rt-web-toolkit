@@ -112,14 +112,22 @@ def main():
         ]
         cursor = 0
         visits = []
+        marker_diagnostics = []
+        ordered_prefix = True
         for item in items:
             if item.get("number") is None:
                 continue
             mx, my = item["point_px"]
+            distances = [math.hypot(x-mx, y-my) for x,y in sensor_path]
+            closest = min(range(len(distances)), key=distances.__getitem__) if distances else None
+            marker_diagnostics.append({"marker": item["number"], "closest_distance_px": round(distances[closest], 3) if closest is not None else None, "closest_time_s": traces[closest][0]/1e6 if closest is not None else None})
+            if not ordered_prefix:
+                continue
             hit = next((i for i in range(cursor, len(sensor_path))
                         if math.hypot(sensor_path[i][0]-mx, sensor_path[i][1]-my) <= 12.0), None)
             if hit is None:
-                break
+                ordered_prefix = False
+                continue
             visits.append({"marker": item["number"], "time_s": traces[hit][0]/1e6})
             cursor = hit + 1
         checkpoint = "HOST CHECKPOINT 1" in run.stdout
@@ -129,6 +137,8 @@ def main():
             "boundary_mode_reported": boundary_mode,
             "checkpoint_reached": checkpoint,
             "ordered_marker_visits": visits,
+            "marker_diagnostics": marker_diagnostics,
+            "competition_route_pass": checkpoint and len(visits) == 9 and "BOUNDARY recovery limit" not in run.stderr,
             "ordered_markers_complete": len(visits) == 9,
             "line_lost": "BOUNDARY recovery limit" in run.stderr,
             "trace_samples": len(traces),
