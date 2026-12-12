@@ -29,7 +29,7 @@ def main():
         ]
         with (out / (name + ".csv")).open("w", newline="") as csv_file:
             writer = csv.writer(csv_file)
-            writer.writerow(["time_us", "x_mm", "y_mm", "heading_rad", "left_dps", "right_dps"])
+            writer.writerow(["time_us", "x_mm", "y_mm", "heading_rad", "left_dps", "right_dps", "sensor_b_reflection", "sensor_d_reflection"])
             writer.writerows(rows)
         (out / (name + ".log")).write_text(run.stderr)
 
