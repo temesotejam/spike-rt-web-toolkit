@@ -4,6 +4,7 @@ This is an oracle feed-forward replay, not the firmware controller. It uses the
 current host plant's motor time constant and the firmware wheel geometry/speed
 limits, then samples the virtual B/D sensors at the dynamically integrated pose.
 """
+import argparse
 import csv
 import json
 import math
@@ -73,9 +74,18 @@ def unwrap_angles(values):
 
 
 def main():
-    image = Image.open(sys.argv[1]).convert("RGB")
-    oracle_path = Path(sys.argv[2])
-    output = Path(sys.argv[3])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("image")
+    parser.add_argument("oracle_summary")
+    parser.add_argument("output_dir")
+    parser.add_argument("--nominal-wheel-dps", type=float, default=NOMINAL_WHEEL_DPS)
+    args = parser.parse_args()
+    if args.nominal_wheel_dps <= 0 or args.nominal_wheel_dps > MAX_WHEEL_DPS:
+        parser.error("nominal wheel speed must be in (0, 225] deg/s")
+    image = Image.open(args.image).convert("RGB")
+    oracle_path = Path(args.oracle_summary)
+    output = Path(args.output_dir)
+    nominal_wheel_dps = args.nominal_wheel_dps
     output.mkdir(parents=True, exist_ok=True)
     oracle = json.loads(oracle_path.read_text())
     summary = {}
@@ -123,9 +133,14 @@ def main():
             ds_px = math.hypot(ideal_x[next_i] - ideal_x[i],
                                ideal_y[next_i] - ideal_y[i])
             ds_mm = ds_px * oracle["mm_per_px_provisional"]
-            speed_ratio = float(ideal_rows[i]["nominal_speed_ratio_cap"])
+            wheel_factor = max(
+                abs(1.0 - abs(curvature[i]) * WHEEL_TRACK_MM / 2.0),
+                abs(1.0 + abs(curvature[i]) * WHEEL_TRACK_MM / 2.0),
+            )
+            speed_ratio = min(
+                1.0, MAX_WHEEL_DPS / max(1e-9, nominal_wheel_dps * wheel_factor))
             chassis_speed_mm_s = (
-                NOMINAL_WHEEL_DPS * math.pi * WHEEL_DIAMETER_MM / 360.0
+                nominal_wheel_dps * math.pi * WHEEL_DIAMETER_MM / 360.0
                 * speed_ratio
             )
             dt = ds_mm / max(1.0, chassis_speed_mm_s)
@@ -228,7 +243,7 @@ def main():
 
         summary[fixture] = {
             "oracle_route_config": route_name,
-            "oracle_lateral_offset_px": offset,
+            "oracle_lateral_offset_px": offset,\n            "nominal_wheel_dps": nominal_wheel_dps,
             "duration_s": round(elapsed, 3),
             "sample_count": len(records),
             "mean_tracking_error_px": round(sum(errors) / n, 3),
@@ -246,7 +261,7 @@ def main():
     (output / "god_view_dynamic_replay_summary.json").write_text(
         json.dumps(summary, indent=2) + chr(10))
     overview.save(output / "god_view_dynamic_replay_overview.png")
-    print("GOD VIEW DYNAMIC REPLAY", json.dumps(summary, indent=2))
+    print("GOD VIEW DYNAMIC REPLAY", json.dumps({"nominal_wheel_dps": nominal_wheel_dps, "fixtures": summary}, indent=2))
 
 
 if __name__ == "__main__":
