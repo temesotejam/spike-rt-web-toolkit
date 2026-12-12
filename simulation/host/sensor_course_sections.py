@@ -198,15 +198,12 @@ def main():
                         }
                         visible = [offset for offset, label in state_by_offset.items()
                                    if label != "BOTH_WHITE"]
-                        center_black_distance = nearest_black_distance(
-                            image, center["x"], center["y"])
                         center_black_distance = nearest_black_distance(image, center['x'], center['y'])
                         left_black_distance = nearest_black_distance(
                             image, sensor_row_x + nx * half_px, sensor_row_y + ny * half_px)
                         right_black_distance = nearest_black_distance(
                             image, sensor_row_x - nx * half_px, sensor_row_y - ny * half_px)
                         line_profile = cross_section_profile(
-                            image, sensor_row_x, sensor_row_y, nx, ny)
                             image, sensor_row_x, sensor_row_y, nx, ny)
                         summaries.append({
                             "section": section_name,
