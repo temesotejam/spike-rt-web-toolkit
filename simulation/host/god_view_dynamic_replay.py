@@ -243,7 +243,8 @@ def main():
 
         summary[fixture] = {
             "oracle_route_config": route_name,
-            "oracle_lateral_offset_px": offset,\n            "nominal_wheel_dps": nominal_wheel_dps,
+            "oracle_lateral_offset_px": offset,
+            "nominal_wheel_dps": nominal_wheel_dps,
             "duration_s": round(elapsed, 3),
             "sample_count": len(records),
             "mean_tracking_error_px": round(sum(errors) / n, 3),
