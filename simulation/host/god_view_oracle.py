@@ -268,51 +268,68 @@ def main():
         start = nearest_traversable(traversable, fixture["start_px"])
         goal = nearest_traversable(traversable, fixture["checkpoint_px"])
         candidates = []
+        lateral_offsets_px = (-4.0, -2.0, 0.0, 2.0, 4.0)
         for config in CONFIGS:
             route, path_cost = astar(
                 traversable, distance, blue, start, goal,
-                config["edge_weight"], config["blue_penalty"])
+                config['edge_weight'], config['blue_penalty'])
             smoothed = smooth_route(route)
-            samples, path_length = resample_route(smoothed, spacing_px=1.0)
-            sensor_rows, metrics = evaluate_candidate(
-                image, samples, args.footprint_px,
-                args.sensor_spacing_mm, args.mm_per_px)
-            candidate = {
-                "config": config,
-                "path_cost": round(path_cost, 3),
-                "path_length_px": round(path_length, 3),
-                "path_length_mm_provisional": round(path_length * args.mm_per_px, 2),
-                **metrics,
-            }
-            candidates.append((candidate, samples, sensor_rows))
+            base_samples, path_length = resample_route(smoothed, spacing_px=1.0)
+            for offset_px in lateral_offsets_px:
+                offset_samples = []
+                for i, (cx, cy) in enumerate(base_samples):
+                    before = base_samples[max(0, i - 2)]
+                    after = base_samples[min(len(base_samples) - 1, i + 2)]
+                    dx, dy = after[0] - before[0], after[1] - before[1]
+                    norm = max(1e-9, math.hypot(dx, dy))
+                    nx, ny = dy / norm, -dx / norm
+                    offset_samples.append((cx + nx * offset_px, cy + ny * offset_px))
+                samples = np.asarray(offset_samples, dtype=float)
+                sensor_rows, metrics = evaluate_candidate(
+                    image, samples, args.footprint_px,
+                    args.sensor_spacing_mm, args.mm_per_px)
+                candidate = {
+                    'config': config,
+                    'lateral_offset_px': offset_px,
+                    'lateral_offset_mm_provisional': round(offset_px * args.mm_per_px, 2),
+                    'path_cost': round(path_cost, 3),
+                    'path_length_px': round(path_length, 3),
+                    'path_length_mm_provisional': round(path_length * args.mm_per_px, 2),
+                    **metrics,
+                }
+                candidates.append((candidate, samples, sensor_rows))
         candidates.sort(
-            key=lambda item: item[0]["sensor_observability_score_diagnostic_only"],
+            key=lambda item: item[0]['sensor_observability_score_diagnostic_only'],
             reverse=True)
         best = candidates[0]
         all_results[fixture_name] = {
-            "start_px": list(start),
-            "goal_px": list(goal),
-            "candidates": [item[0] for item in candidates],
-            "selected_by_sensor_score": best[0]["config"]["name"],
-            "selection_note": "diagnostic ranking only; not yet a deployable controller reference",
+            'start_px': list(start),
+            'goal_px': list(goal),
+            'candidate_count': len(candidates),
+            'candidates': [item[0] for item in candidates],
+            'selected_by_sensor_score': {
+                'route_config': best[0]['config']['name'],
+                'lateral_offset_px': best[0]['lateral_offset_px'],
+                'lateral_offset_mm_provisional': best[0]['lateral_offset_mm_provisional'],
+            },
+            'selection_note': 'diagnostic ranking only; not yet a deployable controller reference',
         }
 
-        for rank, (candidate, samples, sensor_rows) in enumerate(candidates):
-            csv_path = output / f"{fixture_name}_{candidate['config']['name']}_oracle.csv"
-            with csv_path.open("w", newline="") as csv_file:
-                fields = ["sample_index"] + list(sensor_rows[0].keys())
-                writer = csv.DictWriter(csv_file, fieldnames=fields)
+        for candidate, samples, sensor_rows in candidates:
+            csv_path = output / (
+                f\"{fixture_name}_{candidate['config']['name']}_offset_\"
+                f\"{candidate['lateral_offset_px']:+.1f}px_oracle.csv\"
+            )
+            with csv_path.open('w', newline='') as csv_file:
+                writer = csv.DictWriter(csv_file, fieldnames=list(sensor_rows[0].keys()))
                 writer.writeheader()
-                for point, row in zip(samples, sensor_rows):
-                    writer.writerow({
-                        "robot_center_x_px": round(float(point[0]), 3),
-                        "robot_center_y_px": round(float(point[1]), 3),
-                        **row,
-                    })
-            color = ((0, 170, 0), (255, 140, 0), (160, 0, 200))[rank]
-            points = [(int(round(x)), int(round(y))) for x, y in samples]
-            if len(points) > 1:
-                overview_draw.line(points, fill=color, width=2)
+                writer.writerows(sensor_rows)
+
+        # Draw only the highest-scoring sensor-friendly candidate for each fixture.
+        color = (0, 170, 0) if fixture_name.startswith('R_') else (0, 100, 220)
+        points = [(int(round(x)), int(round(y))) for x, y in best[1]]
+        if len(points) > 1:
+            overview_draw.line(points, fill=color, width=3)
         draw = ImageDraw.Draw(overview)
         sx, sy = start
         gx, gy = goal
@@ -331,6 +348,7 @@ def main():
             "right_black_white": list(CALIBRATION["right"]),
         },
         "route_cost_configurations": list(CONFIGS),
+        "lateral_offsets_px_tested": [-4.0, -2.0, 0.0, 2.0, 4.0],
         "score_definition": (
             "100*(1-BOTH_WHITE_fraction)-35*BOTH_DARK_fraction"
             "-12*TRANSITION_fraction+min(20,median_abs_dD_dy_per_px)"
