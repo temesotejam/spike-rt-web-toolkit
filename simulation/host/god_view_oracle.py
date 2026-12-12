@@ -316,10 +316,11 @@ def main():
         }
 
         for candidate, samples, sensor_rows in candidates:
-            csv_path = output / (
-                f\"{fixture_name}_{candidate['config']['name']}_offset_\"
-                f\"{candidate['lateral_offset_px']:+.1f}px_oracle.csv\"
+            csv_name = (
+                fixture_name + '_' + candidate['config']['name'] + '_offset_'
+                + ('%+.1f' % candidate['lateral_offset_px']) + 'px_oracle.csv'
             )
+            csv_path = output / csv_name
             with csv_path.open('w', newline='') as csv_file:
                 writer = csv.DictWriter(csv_file, fieldnames=list(sensor_rows[0].keys()))
                 writer.writeheader()
