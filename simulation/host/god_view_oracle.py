@@ -175,41 +175,57 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
         right_raw, right = sensor_value(
             image, sensor_x - nx * half_px, sensor_y - ny * half_px,
             CALIBRATION["right"], footprint)
-        # Estimate local lateral observability by perturbing the robot/sensor
-        # row +/-2 px while keeping its heading fixed.
+        # Test local observability and edge-state stability under +/-1 px
+        # lateral perturbations (4 mm at the provisional raster scale).
         _, left_plus = sensor_value(
-            image, sensor_x + nx * (half_px + 2), sensor_y + ny * (half_px + 2),
-            CALIBRATION["left"], footprint)
+            image, sensor_x + nx * (half_px + 1), sensor_y + ny * (half_px + 1),
+            CALIBRATION['left'], footprint)
         _, right_plus = sensor_value(
-            image, sensor_x - nx * (half_px - 2), sensor_y - ny * (half_px - 2),
-            CALIBRATION["right"], footprint)
+            image, sensor_x - nx * (half_px - 1), sensor_y - ny * (half_px - 1),
+            CALIBRATION['right'], footprint)
         _, left_minus = sensor_value(
-            image, sensor_x + nx * (half_px - 2), sensor_y + ny * (half_px - 2),
-            CALIBRATION["left"], footprint)
+            image, sensor_x + nx * (half_px - 1), sensor_y + ny * (half_px - 1),
+            CALIBRATION['left'], footprint)
         _, right_minus = sensor_value(
-            image, sensor_x - nx * (half_px + 2), sensor_y - ny * (half_px + 2),
-            CALIBRATION["right"], footprint)
+            image, sensor_x - nx * (half_px + 1), sensor_y - ny * (half_px + 1),
+            CALIBRATION['right'], footprint)
         d_plus = left_plus - right_plus
         d_minus = left_minus - right_minus
-        gradient = abs(d_plus - d_minus) / 4.0
+        gradient = abs(d_plus - d_minus) / 2.0
         lateral_gradients.append(gradient)
         difference = left - right
         d_values.append(difference)
+        base_state = classify(left, right)
+        plus_state = classify(left_plus, right_plus)
+        minus_state = classify(left_minus, right_minus)
+        edge_states = ('LEFT_DARK_RIGHT_WHITE', 'LEFT_WHITE_RIGHT_DARK')
+        robust_edge = base_state in edge_states and plus_state == base_state and minus_state == base_state
+        if base_state == 'LEFT_DARK_RIGHT_WHITE':
+            threshold_margin = min(45.0 - left, right - 70.0)
+        elif base_state == 'LEFT_WHITE_RIGHT_DARK':
+            threshold_margin = min(left - 70.0, 45.0 - right)
+        else:
+            threshold_margin = 0.0
         rows.append({
-            "sample_index": i,
-            "robot_center_x_px": round(robot_x, 3),
-            "robot_center_y_px": round(robot_y, 3),
-            "sensor_row_x_px": round(sensor_x, 3),
-            "sensor_row_y_px": round(sensor_y, 3),
-            "heading_image_deg": round(math.degrees(math.atan2(fy, fx)), 3),
-            "left_raw": left_raw,
-            "right_raw": right_raw,
-            "left_norm": round(left, 3),
-            "right_norm": round(right, 3),
-            "difference": round(difference, 3),
-            "sum": round(left + right, 3),
-            "state": classify(left, right),
-            "lateral_observability_per_px": round(gradient, 4),
+            'sample_index': i,
+            'robot_center_x_px': round(robot_x, 3),
+            'robot_center_y_px': round(robot_y, 3),
+            'sensor_row_x_px': round(sensor_x, 3),
+            'sensor_row_y_px': round(sensor_y, 3),
+            'heading_image_deg': round(math.degrees(math.atan2(fy, fx)), 3),
+            'left_raw': left_raw,
+            'right_raw': right_raw,
+            'left_norm': round(left, 3),
+            'right_norm': round(right, 3),
+            'difference': round(difference, 3),
+            'sum': round(left + right, 3),
+            'state': base_state,
+            'state_plus_1px': plus_state,
+            'state_minus_1px': minus_state,
+            'robust_edge_under_pm1px': int(robust_edge),
+            'threshold_margin': round(threshold_margin, 3),
+            'lateral_observability_per_px': round(gradient, 4),
+        })
         })
     counts = {}
     for label in ("BOTH_WHITE", "BOTH_DARK", "LEFT_DARK_RIGHT_WHITE",
@@ -219,20 +235,27 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
     fractions = {key: value / n for key, value in counts.items()}
     median_gradient = float(np.median(lateral_gradients)) if lateral_gradients else 0.0
     p10_gradient = float(np.percentile(lateral_gradients, 10)) if lateral_gradients else 0.0
-    # Transparent diagnostic score: penalize unobservable white/dark states,
-    # reward lateral sensitivity, and mildly penalize transitions.
+    robust_fraction = sum(row["robust_edge_under_pm1px"] for row in rows) / n
+    edge_margins = [row["threshold_margin"] for row in rows if row["state"] in (
+        "LEFT_DARK_RIGHT_WHITE", "LEFT_WHITE_RIGHT_DARK")]
+    median_margin = float(np.median(edge_margins)) if edge_margins else 0.0
+    # Diagnostic ranking emphasizes stable one-dark/one-white readings,
+    # useful lateral sensitivity, and distance from the classification thresholds.
     score = (
-        100.0 * (1.0 - fractions["BOTH_WHITE"])
-        - 35.0 * fractions["BOTH_DARK"]
-        - 12.0 * fractions["TRANSITION"]
-        + min(20.0, median_gradient)
+        80.0 * robust_fraction
+        + 0.35 * median_gradient
+        + 0.60 * p10_gradient
+        + 0.40 * median_margin
+        - 30.0 * fractions["BOTH_WHITE"]
+        - 25.0 * fractions["BOTH_DARK"]
+        - 20.0 * fractions["TRANSITION"]
     )
     return rows, {
         "sample_count": len(rows),
         "state_counts": counts,
         "state_fractions": {k: round(v, 4) for k, v in fractions.items()},
         "median_abs_dD_dy_per_px": round(median_gradient, 4),
-        "p10_abs_dD_dy_per_px": round(p10_gradient, 4),
+        "p10_abs_dD_dy_per_px": round(p10_gradient, 4),\n        "robust_edge_fraction_under_pm1px": round(robust_fraction, 4),\n        "median_edge_threshold_margin": round(median_margin, 3),
         "sensor_observability_score_diagnostic_only": round(score, 3),
     }
 
