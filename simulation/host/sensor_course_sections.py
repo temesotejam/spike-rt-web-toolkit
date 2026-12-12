@@ -27,6 +27,43 @@ def state(left, right):
     return "TRANSITION"
 
 
+def cross_section_profile(image, x, y, nx, ny, half_width_px=20.0, step_px=0.5):
+    samples = []
+    count = int(round(2.0 * half_width_px / step_px)) + 1
+    for index in range(count):
+        offset = -half_width_px + index * step_px
+        px = math.floor(x + nx * offset + 0.5)
+        py = math.floor(y + ny * offset + 0.5)
+        if 0 <= px < image.width and 0 <= py < image.height:
+            rgb = image.getpixel((px, py))
+            label = 'BLACK' if rgb == (0, 0, 0) else 'BLUE' if rgb == (21, 112, 184) else 'RED' if rgb == (217, 56, 53) else 'WHITE'
+        else:
+            label = 'OUTSIDE'
+        samples.append((round(offset, 2), label))
+    runs = []
+    start = 0
+    while start < len(samples):
+        label = samples[start][1]
+        end = start
+        while end + 1 < len(samples) and samples[end + 1][1] == label:
+            end += 1
+        if label != 'WHITE':
+            runs.append({
+                'color': label,
+                'start_offset_px': samples[start][0],
+                'end_offset_px': samples[end][0],
+                'width_px': round(samples[end][0] - samples[start][0] + step_px, 2),
+            })
+        start = end + 1
+    black_runs = [run for run in runs if run['color'] == 'BLACK']
+    nearest = min(black_runs, key=lambda run: abs((run['start_offset_px'] + run['end_offset_px']) / 2.0)) if black_runs else None
+    return {
+        'nonwhite_runs': runs,
+        'black_run_count': len(black_runs),
+        'nearest_black_run_width_px': None if nearest is None else nearest['width_px'],
+        'nearest_black_run_center_offset_px': None if nearest is None else round((nearest['start_offset_px'] + nearest['end_offset_px']) / 2.0, 2),
+    }
+
 def nearest_black_distance(image, x, y, radius_px=20):
     px, py = math.floor(x + 0.5), math.floor(y + 0.5)
     best = None
@@ -165,6 +202,8 @@ def main():
                         right_black_distance = nearest_black_distance(
                             image, center["x"] - nx * half_px,
                             center["y"] - ny * half_px)
+                        line_profile = cross_section_profile(
+                            image, center["x"], center["y"], nx, ny)
                         summaries.append({
                             "section": section_name,
                             "trajectory_fraction": fraction,
@@ -172,7 +211,7 @@ def main():
                             "local_heading_image_deg": round(math.degrees(theta), 2),
                             "center_nearest_black_px": center_black_distance,
                             "left_sensor_nearest_black_px": left_black_distance,
-                            "right_sensor_nearest_black_px": right_black_distance,
+                            "right_sensor_nearest_black_px": right_black_distance,\n                            "cross_section_profile": line_profile,
                             "spacing_mm": spacing,
                             "footprint_px": footprint,
                             "visible_intervals_mm": intervals(visible),
