@@ -16,7 +16,8 @@
         "point_px": [
           488,
           70
-        ]
+        ],
+        "heading_image_deg": 90
       },
       {
         "name": "lower_entry",
@@ -150,7 +151,9 @@
         "point_px": [
           58,
           255
-        ]
+        ],
+        "goal_radius_px": 12,
+        "max_duration_s": 100
       }
     ],
     "right_route": [
@@ -160,7 +163,8 @@
         "point_px": [
           570,
           70
-        ]
+        ],
+        "heading_image_deg": 90
       },
       {
         "name": "lower_entry",
@@ -294,7 +298,9 @@
         "point_px": [
           1000,
           255
-        ]
+        ],
+        "goal_radius_px": 12,
+        "max_duration_s": 100
       }
     ]
   }
