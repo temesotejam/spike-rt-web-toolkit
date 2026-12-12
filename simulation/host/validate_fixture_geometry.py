@@ -52,7 +52,7 @@ def main():
         fx, fy = math.cos(heading), math.sin(heading)
         # B is the left sensor in the host adapter's body-frame convention.
         nx, ny = math.sin(heading), -math.cos(heading)
-        sensor_row = (sx + fx * forward, sy + fy * forward)
+        # host_spike.c offsets the robot reference point by +half-spacing\n        # along the B-side normal before the sensors are sampled.\n        sensor_row = (\n            sx + fx * forward + nx * half_spacing,\n            sy + fy * forward + ny * half_spacing,\n        )
         left_sensor = (
             sensor_row[0] + nx * half_spacing,
             sensor_row[1] + ny * half_spacing,
@@ -65,7 +65,7 @@ def main():
             "start_px": [sx, sy],
             "heading_image_deg": fixture["heading_image_deg"],
             "start_robot_center_nearest": inspect(image, (sx, sy)),
-            "start_sensor_row_px": [round(sensor_row[0], 2), round(sensor_row[1], 2)],
+            "start_sensor_row_px": [round(sensor_row[0], 2), round(sensor_row[1], 2)],\n            "sensor_geometry_note": "matches host_spike.c initial chassis offset and 35 mm sensor-forward placement",
             "left_sensor_nearest": inspect(image, left_sensor),
             "right_sensor_nearest": inspect(image, right_sensor),
             "checkpoint_px": [gx, gy],
