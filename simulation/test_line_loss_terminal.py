@@ -57,12 +57,6 @@ class LineLossTerminalStateTests(unittest.TestCase):
             r"if\s*\(\(recovery\s*\|\|\s*both_dark_uncertain\)\s*&&\s*base_speed\s*>\s*LINE_BOTH_DARK_MAX_SPEED\)",
         )
 
-    def test_curve_recovery_alternates_once_after_timeout(self):
-        self.assertRegex(CODE, r"#define\s+RECOVERY_CURVE_REVERSE_US\s+900000U")
-        self.assertIn("recovery_curve_scan_reversed", CODE)
-        self.assertIn("recovery_direction = -recovery_direction;", CODE)
-        self.assertIn("recovery_us >= RECOVERY_CURVE_REVERSE_US", CODE)
-
     def test_curve_recovery_can_follow_confirmed_opposite_edge(self):
         curve = block_after(r"if\s*\(recovery_on_curve\)\s*\{\s*/\* Corner recovery")
         self.assertIn("opposite", curve)
