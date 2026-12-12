@@ -74,3 +74,35 @@ Filter the 36 local sections to those where the corrected sensor-row cross-secti
 - off-course sections.
 
 Then perform a controlled full-course A/B with the current 24 mm baseline and only the sampling-footprint model changed. Keep the physical sensor geometry and firmware untouched.
+
+
+## Full-course footprint A/B experiment (Run #106)
+
+The host raster adapter was extended with a configurable odd square footprint. The same compiled firmware binary was run through all 12 fixtures under three host-only configurations:
+
+| Configuration | Checkpoints | LINE_LOST | Interpretation |
+|---|---:|---:|---|
+| 24 mm / 3x3 px | 8/12 | 2 | Baseline |
+| 20 mm / 3x3 px | 8/12 | 2 | Spacing change alone did not improve checkpoint count |
+| 24 mm / 5x5 px | 8/12 | 3 | Larger footprint increased LINE_LOST |
+
+The 5x5 footprint reduced BOTH_WHITE classifications at zero offset in the local raster cross-section analysis, but the full-course test did not improve. It introduced an additional LINE_LOST in the inner blue-junction/curve fixtures. The checkpoint count stayed at 8/12.
+
+This is an important counterexample: reducing a local BOTH_WHITE condition does not necessarily improve closed-loop tracking. A larger footprint smooths the sensor signal but also broadens the spatial area contributing to each reading, which can blend neighboring markings and reduce edge contrast. In the present model, this appears to make some junction/curve behavior worse.
+
+### Decision
+
+- Keep 24 mm / 3x3 px as the host baseline.
+- Do not adopt 20 mm spacing; it did not improve full-course results.
+- Do not adopt 5x5 footprint; it increased LINE_LOST from 2 to 3.
+- Keep all three configurations available for controlled experiments.
+- Do not transfer these pixel footprints directly to the physical SPIKE sensor or change firmware thresholds/gains.
+
+Run #106:
+- Commit: `c9d8cb0f620cbe587413e5e0a51ac22d4434007e`
+- Workflow: success
+- Artifact: `16603780538`
+
+## Next development priority
+
+The evidence now points away from changing sensor spacing/footprint as the next improvement. The remaining failures are concentrated in curve/junction behavior and recovery. The next step should inspect the actual failed trajectories and logs to determine whether the robot leaves the black line before the sensor state changes, or whether the recovery logic chooses a wrong direction. Keep sensor geometry fixed at the 24 mm / 3x3 baseline while isolating that control/recovery issue.
