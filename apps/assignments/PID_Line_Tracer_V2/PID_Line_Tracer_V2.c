@@ -2795,7 +2795,7 @@ void Main(intptr_t exinf)
                  * confirmed side evidence is stronger than the stale turn
                  * direction captured when recovery began. Reverse the arc
                  * only after the opposite edge has passed the confidence gate. */
-                if (opposite &&
+                if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE &&
                     side_confidence >= LINE_SIDE_SCAN_CONFIDENCE &&
                     line_side != 0 &&
                     recovery_direction != (float)line_side) {
