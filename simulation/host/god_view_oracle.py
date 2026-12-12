@@ -1,0 +1,347 @@
+"""God-view oracle: plan raster paths, then measure the real modeled sensor pair.
+
+This is an offline design oracle, not an executable robot controller. It plans
+on the known course raster and records what the existing virtual B/D sensor
+geometry would observe along each candidate path.
+"""
+import argparse
+import csv
+import heapq
+import json
+import math
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+from sensor_sweep import CALIBRATION, firmware_reflection, sample_rgb
+
+
+NEIGHBORS = (
+    (-1, -1, math.sqrt(2)), (0, -1, 1.0), (1, -1, math.sqrt(2)),
+    (-1, 0, 1.0),                         (1, 0, 1.0),
+    (-1, 1, math.sqrt(2)),  (0, 1, 1.0),  (1, 1, math.sqrt(2)),
+)
+CONFIGS = (
+    {"name": "centerline", "edge_weight": 1.5, "blue_penalty": 1.0},
+    {"name": "edge_tolerant", "edge_weight": 0.25, "blue_penalty": 1.0},
+    {"name": "blue_cautious", "edge_weight": 1.5, "blue_penalty": 5.0},
+)
+
+
+def nearest_traversable(mask, point, radius=30):
+    x, y = map(int, point)
+    if 0 <= x < mask.shape[1] and 0 <= y < mask.shape[0] and mask[y, x]:
+        return (x, y)
+    best = None
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            px, py = x + dx, y + dy
+            if 0 <= px < mask.shape[1] and 0 <= py < mask.shape[0] and mask[py, px]:
+                d2 = dx * dx + dy * dy
+                if best is None or d2 < best[0]:
+                    best = (d2, px, py)
+    if best is None:
+        raise ValueError(f"No track pixel within {radius}px of {point}")
+    return best[1], best[2]
+
+
+def astar(mask, distance, blue, start, goal, edge_weight, blue_penalty):
+    height, width = mask.shape
+    sx, sy = start
+    gx, gy = goal
+    start_index = sy * width + sx
+    goal_index = gy * width + gx
+    queue = [(math.hypot(gx - sx, gy - sy), 0.0, start_index)]
+    costs = {start_index: 0.0}
+    parent = {}
+    while queue:
+        _, current_cost, index = heapq.heappop(queue)
+        if current_cost != costs.get(index):
+            continue
+        if index == goal_index:
+            break
+        x, y = index % width, index // width
+        for dx, dy, step in NEIGHBORS:
+            nx, ny = x + dx, y + dy
+            if nx < 0 or nx >= width or ny < 0 or ny >= height or not mask[ny, nx]:
+                continue
+            clearance = max(0.5, float(distance[ny, nx]))
+            edge_cost = edge_weight / clearance
+            color_cost = blue_penalty if blue[ny, nx] else 0.0
+            next_cost = current_cost + step * (1.0 + edge_cost + color_cost)
+            next_index = ny * width + nx
+            if next_cost < costs.get(next_index, float("inf")):
+                costs[next_index] = next_cost
+                parent[next_index] = index
+                heuristic = math.hypot(gx - nx, gy - ny)
+                heapq.heappush(queue, (next_cost + heuristic, next_cost, next_index))
+    if goal_index not in costs:
+        raise ValueError(f"No raster route from {start} to {goal}")
+    route = []
+    cursor = goal_index
+    while cursor != start_index:
+        route.append((cursor % width, cursor // width))
+        cursor = parent[cursor]
+    route.append(start)
+    route.reverse()
+    return route, costs[goal_index]
+
+
+def smooth_route(route, radius=3):
+    points = np.asarray(route, dtype=float)
+    if len(points) < 7:
+        return points
+    # Smooth only interior points. The small window reduces pixel-grid
+    # stair-stepping while preserving endpoints and broad route topology.
+    smoothed = points.copy()
+    for i in range(radius, len(points) - radius):
+        smoothed[i] = np.mean(points[i - radius:i + radius + 1], axis=0)
+    return smoothed
+
+
+def resample_route(points, spacing_px=1.0):
+    delta = np.diff(points, axis=0)
+    lengths = np.hypot(delta[:, 0], delta[:, 1])
+    cumulative = np.concatenate(([0.0], np.cumsum(lengths)))
+    total = cumulative[-1]
+    if total <= 0:
+        raise ValueError("Zero-length oracle route")
+    samples = np.arange(0.0, total, spacing_px)
+    if len(samples) == 0 or samples[-1] < total:
+        samples = np.append(samples, total)
+    x = np.interp(samples, cumulative, points[:, 0])
+    y = np.interp(samples, cumulative, points[:, 1])
+    return np.column_stack((x, y)), total
+
+
+def sample_patch(image, x, y, footprint):
+    px, py = math.floor(x + 0.5), math.floor(y + 0.5)
+    radius = footprint // 2
+    channels = [0, 0, 0]
+    count = 0
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            sx, sy = px + dx, py + dy
+            rgb = image.getpixel((sx, sy)) if 0 <= sx < image.width and 0 <= sy < image.height else (255, 255, 255)
+            for channel in range(3):
+                channels[channel] += rgb[channel]
+            count += 1
+    return channels, count
+
+
+def sensor_value(image, x, y, calibration, footprint):
+    channels, count = sample_patch(image, x, y, footprint)
+    _, raw, normalized = firmware_reflection(channels, count, calibration)
+    return raw, normalized
+
+
+def classify(left, right):
+    if left >= 70 and right >= 70:
+        return "BOTH_WHITE"
+    if left <= 45 and right <= 45:
+        return "BOTH_DARK"
+    if left <= 45 and right >= 70:
+        return "LEFT_DARK_RIGHT_WHITE"
+    if right <= 45 and left >= 70:
+        return "LEFT_WHITE_RIGHT_DARK"
+    return "TRANSITION"
+
+
+def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
+    half_px = spacing_mm / (2.0 * mm_per_px)
+    forward_px = 35.0 / mm_per_px
+    rows = []
+    d_values = []
+    lateral_gradients = []
+    for i, (cx, cy) in enumerate(points):
+        before = points[max(0, i - 2)]
+        after = points[min(len(points) - 1, i + 2)]
+        dx, dy = after[0] - before[0], after[1] - before[1]
+        norm = math.hypot(dx, dy)
+        if norm < 1e-9:
+            continue
+        fx, fy = dx / norm, dy / norm
+        # Left side in image coordinates, consistent with the B-side normal.
+        nx, ny = fy, -fx
+        sensor_x, sensor_y = cx + fx * forward_px, cy + fy * forward_px
+        left_raw, left = sensor_value(
+            image, sensor_x + nx * half_px, sensor_y + ny * half_px,
+            CALIBRATION["left"], footprint)
+        right_raw, right = sensor_value(
+            image, sensor_x - nx * half_px, sensor_y - ny * half_px,
+            CALIBRATION["right"], footprint)
+        # Estimate local lateral observability by perturbing the robot/sensor
+        # row +/-2 px while keeping its heading fixed.
+        _, left_plus = sensor_value(
+            image, sensor_x + nx * (half_px + 2), sensor_y + ny * (half_px + 2),
+            CALIBRATION["left"], footprint)
+        _, right_plus = sensor_value(
+            image, sensor_x - nx * (half_px - 2), sensor_y - ny * (half_px - 2),
+            CALIBRATION["right"], footprint)
+        _, left_minus = sensor_value(
+            image, sensor_x + nx * (half_px - 2), sensor_y + ny * (half_px - 2),
+            CALIBRATION["left"], footprint)
+        _, right_minus = sensor_value(
+            image, sensor_x - nx * (half_px + 2), sensor_y - ny * (half_px + 2),
+            CALIBRATION["right"], footprint)
+        d_plus = left_plus - right_plus
+        d_minus = left_minus - right_minus
+        gradient = abs(d_plus - d_minus) / 4.0
+        lateral_gradients.append(gradient)
+        difference = left - right
+        d_values.append(difference)
+        rows.append({
+            "sample_index": i,
+            "sensor_row_x_px": round(sensor_x, 3),
+            "sensor_row_y_px": round(sensor_y, 3),
+            "heading_image_deg": round(math.degrees(math.atan2(fy, fx)), 3),
+            "left_raw": left_raw,
+            "right_raw": right_raw,
+            "left_norm": round(left, 3),
+            "right_norm": round(right, 3),
+            "difference": round(difference, 3),
+            "sum": round(left + right, 3),
+            "state": classify(left, right),
+            "lateral_observability_per_px": round(gradient, 4),
+        })
+    counts = {}
+    for label in ("BOTH_WHITE", "BOTH_DARK", "LEFT_DARK_RIGHT_WHITE",
+                  "LEFT_WHITE_RIGHT_DARK", "TRANSITION"):
+        counts[label] = sum(row["state"] == label for row in rows)
+    n = max(1, len(rows))
+    fractions = {key: value / n for key, value in counts.items()}
+    median_gradient = float(np.median(lateral_gradients)) if lateral_gradients else 0.0
+    p10_gradient = float(np.percentile(lateral_gradients, 10)) if lateral_gradients else 0.0
+    # Transparent diagnostic score: penalize unobservable white/dark states,
+    # reward lateral sensitivity, and mildly penalize transitions.
+    score = (
+        100.0 * (1.0 - fractions["BOTH_WHITE"])
+        - 35.0 * fractions["BOTH_DARK"]
+        - 12.0 * fractions["TRANSITION"]
+        + min(20.0, median_gradient)
+    )
+    return rows, {
+        "sample_count": len(rows),
+        "state_counts": counts,
+        "state_fractions": {k: round(v, 4) for k, v in fractions.items()},
+        "median_abs_dD_dy_per_px": round(median_gradient, 4),
+        "p10_abs_dD_dy_per_px": round(p10_gradient, 4),
+        "sensor_observability_score_diagnostic_only": round(score, 3),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("image")
+    parser.add_argument("fixtures_json")
+    parser.add_argument("output_dir")
+    parser.add_argument("--mm-per-px", type=float, default=4.0)
+    parser.add_argument("--sensor-spacing-mm", type=float, default=24.0)
+    parser.add_argument("--footprint-px", type=int, default=3)
+    args = parser.parse_args()
+    if args.mm_per_px <= 0 or args.sensor_spacing_mm <= 0:
+        parser.error("scales and spacing must be positive")
+    if args.footprint_px < 1 or args.footprint_px % 2 == 0:
+        parser.error("footprint must be a positive odd integer")
+
+    image = Image.open(args.image).convert("RGB")
+    rgb = np.asarray(image)
+    black = np.all(rgb == (0, 0, 0), axis=2)
+    blue = np.all(rgb == (21, 112, 184), axis=2)
+    traversable = black | blue
+    distance = cv2.distanceTransform(traversable.astype(np.uint8), cv2.DIST_L2, 5)
+    fixtures = json.loads(Path(args.fixtures_json).read_text())
+    output = Path(args.output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    all_results = {}
+    overview = Image.open(image.filename).convert("RGB") if getattr(image, "filename", None) else image.copy()
+    overview_draw = ImageDraw.Draw(overview)
+
+    for fixture_name, fixture in fixtures.items():
+        start = nearest_traversable(traversable, fixture["start_px"])
+        goal = nearest_traversable(traversable, fixture["checkpoint_px"])
+        candidates = []
+        for config in CONFIGS:
+            route, path_cost = astar(
+                traversable, distance, blue, start, goal,
+                config["edge_weight"], config["blue_penalty"])
+            smoothed = smooth_route(route)
+            samples, path_length = resample_route(smoothed, spacing_px=1.0)
+            sensor_rows, metrics = evaluate_candidate(
+                image, samples, args.footprint_px,
+                args.sensor_spacing_mm, args.mm_per_px)
+            candidate = {
+                "config": config,
+                "path_cost": round(path_cost, 3),
+                "path_length_px": round(path_length, 3),
+                "path_length_mm_provisional": round(path_length * args.mm_per_px, 2),
+                **metrics,
+            }
+            candidates.append((candidate, samples, sensor_rows))
+        candidates.sort(
+            key=lambda item: item[0]["sensor_observability_score_diagnostic_only"],
+            reverse=True)
+        best = candidates[0]
+        all_results[fixture_name] = {
+            "start_px": list(start),
+            "goal_px": list(goal),
+            "candidates": [item[0] for item in candidates],
+            "selected_by_sensor_score": best[0]["config"]["name"],
+            "selection_note": "diagnostic ranking only; not yet a deployable controller reference",
+        }
+
+        for rank, (candidate, samples, sensor_rows) in enumerate(candidates):
+            csv_path = output / f"{fixture_name}_{candidate['config']['name']}_oracle.csv"
+            with csv_path.open("w", newline="") as csv_file:
+                fields = ["sample_index", "robot_center_x_px", "robot_center_y_px"] + list(sensor_rows[0].keys())
+                writer = csv.DictWriter(csv_file, fieldnames=fields)
+                writer.writeheader()
+                for point, row in zip(samples, sensor_rows):
+                    writer.writerow({
+                        "robot_center_x_px": round(float(point[0]), 3),
+                        "robot_center_y_px": round(float(point[1]), 3),
+                        **row,
+                    })
+            color = ((0, 170, 0), (255, 140, 0), (160, 0, 200))[rank]
+            points = [(int(round(x)), int(round(y))) for x, y in samples]
+            if len(points) > 1:
+                overview_draw.line(points, fill=color, width=2)
+        draw = ImageDraw.Draw(overview)
+        sx, sy = start
+        gx, gy = goal
+        draw.ellipse((sx-4, sy-4, sx+4, sy+4), outline=(255, 0, 0), width=2)
+        draw.ellipse((gx-4, gy-4, gx+4, gy+4), outline=(0, 0, 0), width=2)
+
+    summary = {
+        "status": "god_view_raster_oracle_not_real_robot_control",
+        "course_image_size_px": list(image.size),
+        "mm_per_px_provisional": args.mm_per_px,
+        "sensor_spacing_mm_provisional": args.sensor_spacing_mm,
+        "sensor_footprint_px": args.footprint_px,
+        "sensor_forward_mm": 35.0,
+        "calibration": {
+            "left_black_white": list(CALIBRATION["left"]),
+            "right_black_white": list(CALIBRATION["right"]),
+        },
+        "route_cost_configurations": list(CONFIGS),
+        "score_definition": (
+            "100*(1-BOTH_WHITE_fraction)-35*BOTH_DARK_fraction"
+            "-12*TRANSITION_fraction+min(20,median_abs_dD_dy_per_px)"
+        ),
+        "fixtures": all_results,
+    }
+    (output / "god_view_oracle_summary.json").write_text(json.dumps(summary, indent=2) + chr(10))
+    overview.save(output / "god_view_oracle_overview.png")
+    print("GOD_VIEW_ORACLE", json.dumps({
+        name: {
+            "selected": result["selected_by_sensor_score"],
+            "candidates": result["candidates"],
+        }
+        for name, result in all_results.items()
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
