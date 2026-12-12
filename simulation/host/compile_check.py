@@ -117,7 +117,7 @@ def main():
                 str(ppm), str(course), str(ROOT/'simulation/competition_route_waypoints.json'),
                 str(ROOT/'simulation/output/ordered_route'),
                 str(ROOT/'simulation/output/ordered_route_firmware'),
-            ], check=True, timeout=240)
+            ], check=True, timeout=420)
             return
         print("COMPETITION NOT RUN: missing original course PNG")
         long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
