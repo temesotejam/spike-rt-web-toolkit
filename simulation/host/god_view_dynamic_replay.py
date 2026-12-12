@@ -214,9 +214,9 @@ def main():
             writer.writeheader()
             writer.writerows(records)
 
-        # Draw ideal sensor-row path and the lagged chassis trajectory.
+        # Draw ideal chassis path and the lagged chassis trajectory.
         ideal_sensor_path = [
-            (float(row["sensor_row_x_px"]), float(row["sensor_row_y_px"]))
+            (float(row["robot_center_x_px"]), float(row["robot_center_y_px"]))
             for row in ideal_rows
         ]
         ideal_points = [(int(round(x)), int(round(y))) for x, y in ideal_sensor_path]
