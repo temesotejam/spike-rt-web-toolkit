@@ -70,7 +70,7 @@ def main():
         env["HOST_SENSOR_FOOTPRINT_PX"] = "3"
         env["HOST_BOUNDARY_MODE"] = "RIGHT" if route_name == "right_route" else "LEFT"
         run = subprocess.run(
-            args, capture_output=True, text=True, timeout=300, env=env)
+            args, capture_output=True, text=True, timeout=360, env=env)
 
         traces = []
         for line in run.stdout.splitlines():
