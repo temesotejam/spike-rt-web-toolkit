@@ -1,0 +1,142 @@
+"""Run the real firmware host plant over each complete ordered 1->9 route.
+
+The course route is fixed by the approved waypoint order. The executable is
+compiled from the unchanged firmware source; this script only sets host test
+inputs and records chassis/sensor traces.
+"""
+import csv
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+
+SENSOR_FORWARD_MM = 35.0
+MM_PER_PX = 4.0
+
+
+def load_route(path):
+    with path.open(newline="") as source:
+        return list(csv.DictReader(source))
+
+
+def reference_chassis_path(sensor_rows):
+    points = []
+    for row in sensor_rows:
+        x, y = float(row["x_px"]), float(row["y_px"])
+        heading = math.radians(float(row["heading_image_deg"]))
+        points.append((
+            x - math.cos(heading) * SENSOR_FORWARD_MM / MM_PER_PX,
+            y - math.sin(heading) * SENSOR_FORWARD_MM / MM_PER_PX,
+        ))
+    return points
+
+
+def nearest_path_index(point, path):
+    x, y = point
+    return min(
+        range(len(path)),
+        key=lambda i: (path[i][0]-x)**2 + (path[i][1]-y)**2,
+    )
+
+
+def main():
+    exe, ppm, waypoint_path, route_dir, output_dir = map(Path, sys.argv[1:])
+    waypoints = json.loads(waypoint_path.read_text())
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary = {}
+    overview = Image.open(ppm.with_suffix(".png")).convert("RGB")
+    draw = ImageDraw.Draw(overview)
+
+    for route_name, items in waypoints["routes"].items():
+        start, goal = items[0], items[-1]
+        sx, sy = start["point_px"]
+        gx, gy = goal["point_px"]
+        heading = float(start.get("heading_image_deg", 90.0))
+        radius = float(goal.get("goal_radius_px", 12.0))
+        max_duration = float(goal.get("max_duration_s", 100.0))
+        args = [
+            str(exe.resolve()), "run", "plant", "long", str(ppm.resolve()),
+            str(sx), str(sy), str(heading),
+            str(gx), str(gy), str(radius), str(max_duration),
+        ]
+        env = os.environ.copy()
+        env["HOST_SENSOR_CENTER_SPACING_MM"] = "24"
+        env["HOST_SENSOR_FOOTPRINT_PX"] = "3"
+        env["HOST_BOUNDARY_MODE"] = "RIGHT" if route_name == "right_route" else "LEFT"
+        run = subprocess.run(
+            args, capture_output=True, text=True, timeout=150, env=env)
+
+        traces = []
+        for line in run.stdout.splitlines():
+            if line.startswith("TRACE,"):
+                values = list(map(float, line.split(",")[1:]))
+                if len(values) == 8:
+                    traces.append(values)
+        trace_path = output_dir / f"{route_name}_firmware_trace.csv"
+        with trace_path.open("w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow([
+                "time_us", "x_mm", "y_mm", "heading_rad",
+                "left_dps", "right_dps", "sensor_b_reflection",
+                "sensor_d_reflection",
+            ])
+            writer.writerows(traces)
+        (output_dir / f"{route_name}_firmware.log").write_text(run.stderr)
+
+        reference_rows = load_route(route_dir / f"{route_name}_ordered_route.csv")
+        reference = reference_chassis_path(reference_rows)
+        actual = [
+            (sx + row[1] / MM_PER_PX, sy - row[2] / MM_PER_PX)
+            for row in traces
+        ]
+        errors = []
+        progresses = []
+        for point in actual:
+            index = nearest_path_index(point, reference)
+            progresses.append(index / max(1, len(reference)-1))
+            errors.append(math.hypot(
+                point[0]-reference[index][0], point[1]-reference[index][1]))
+
+        checkpoint = "HOST CHECKPOINT 1" in run.stdout
+        boundary_mode = "RIGHT" if "boundary=RIGHT" in run.stderr else "LEFT"
+        duration = traces[-1][0] / 1e6 if traces else 0.0
+        summary[route_name] = {
+            "boundary_mode_reported": boundary_mode,
+            "checkpoint_reached": checkpoint,
+            "line_lost": "BOUNDARY recovery limit" in run.stderr,
+            "trace_samples": len(traces),
+            "duration_s": round(duration, 3),
+            "max_route_progress_fraction": round(max(progresses, default=0.0), 4),
+            "final_route_progress_fraction": round(progresses[-1], 4) if progresses else 0.0,
+            "mean_chassis_cross_track_error_px": round(sum(errors)/max(1,len(errors)), 3),
+            "p95_chassis_cross_track_error_px": round(sorted(errors)[int(.95*(len(errors)-1))], 3) if errors else None,
+            "max_chassis_cross_track_error_px": round(max(errors), 3) if errors else None,
+            "mean_sensor_b_reflection": round(sum(r[6] for r in traces)/max(1,len(traces)),3),
+            "mean_sensor_d_reflection": round(sum(r[7] for r in traces)/max(1,len(traces)),3),
+            "host_exit_code": run.returncode,
+            "interpretation": "full-route closed-loop firmware host simulation; raster and plant remain provisional",
+        }
+
+        if len(reference) > 1:
+            draw.line([(round(x),round(y)) for x,y in reference], fill=(255,140,0), width=2)
+        if len(actual) > 1:
+            draw.line([(round(x),round(y)) for x,y in actual],
+                      fill=(0,160,220) if route_name=="right_route" else (220,40,140), width=3)
+        draw.ellipse((gx-5,gy-5,gx+5,gy+5), outline=(0,0,0), width=2)
+
+    (output_dir / "ordered_route_firmware_summary.json").write_text(
+        json.dumps(summary, indent=2) + chr(10))
+    overview.save(output_dir / "ordered_route_firmware_overlay.png")
+    print("ORDERED ROUTE FIRMWARE RUN", json.dumps(summary, indent=2))
+    if any(item["host_exit_code"] != 0 or item["trace_samples"] == 0
+           for item in summary.values()):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
