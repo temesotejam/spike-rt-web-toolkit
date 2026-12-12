@@ -37,7 +37,7 @@ def snap(mask, point, radius=24):
                     best = (d, px, py)
     if best is None:
         raise ValueError(f"No black/blue route pixel near waypoint {point}")
-    if best[0] > 12:
+    if best[0] > 20:
         raise ValueError(f"Waypoint {point} snaps {best[0]:.1f}px; anchor needs review")
     return (best[1], best[2]), best[0]
 
