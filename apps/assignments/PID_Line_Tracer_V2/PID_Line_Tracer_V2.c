@@ -2671,7 +2671,7 @@ void Main(intptr_t exinf)
         }
 
         /* 状態が曖昧な遷移中や、幅の広いライン・交差部では減速する */
-        if (recovery &&
+        if ((recovery || both_dark_uncertain) &&
             base_speed > LINE_BOTH_DARK_MAX_SPEED) {
             base_speed = LINE_BOTH_DARK_MAX_SPEED;
         } else if (line_state == LINE_STATE_TRANSITION &&
