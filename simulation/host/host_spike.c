@@ -25,6 +25,7 @@ static int course_w,course_h;
 static double origin_x,origin_y;
 /* Provisional host geometry; optionally overridden for controlled A/B runs. */
 static double sensor_half_spacing_mm=12.0;
+static int sensor_footprint_px=3;
 static uint32_t stop_us=60000000;
 static double goal_x,goal_y,goal_radius;
 static uint32_t goal_press_start;
@@ -44,13 +45,16 @@ static void load_course(const char *path){
 static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
     int px=(int)lround(origin_x+sx/4),py=(int)lround(origin_y-sy/4);
     double sum[3]={0,0,0};
-    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+    int radius=sensor_footprint_px/2;
+    int sample_count=sensor_footprint_px*sensor_footprint_px;
+    for(int dy=-radius;dy<=radius;dy++)for(int dx=-radius;dx<=radius;dx++){
         int a=px+dx,b=py+dy;
         for(int c=0;c<3;c++)sum[c]+=(a>=0&&a<course_w&&b>=0&&b<course_h)?course_rgb[3*(b*course_w+a)+c]:255;
     }
     double black=port==1?26.4:21.1,white=port==1?82.4:72.1;
     uint16_t rgb[3];
-    for(int c=0;c<3;c++)rgb[c]=(uint16_t)lround((black+(white-black)*sum[c]/2295)*10.24);
+    double max_sum=255.0*sample_count;
+    for(int c=0;c<3;c++)rgb[c]=(uint16_t)lround((black+(white-black)*sum[c]/max_sum)*10.24);
     return (pup_color_rgb_t){rgb[0],rgb[1],rgb[2]};
 }
 static double line_distance(double sx,double sy){
@@ -129,6 +133,8 @@ void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
 int main(int argc,char **argv){(void)argv;
     const char *spacing_env=getenv("HOST_SENSOR_CENTER_SPACING_MM");
     if(spacing_env && *spacing_env){double spacing=strtod(spacing_env,NULL);if(!isfinite(spacing)||spacing<=0){fputs("Invalid HOST_SENSOR_CENTER_SPACING_MM\\n",stderr);return 2;}sensor_half_spacing_mm=spacing/2.0;}
+    const char *footprint_env=getenv("HOST_SENSOR_FOOTPRINT_PX");
+    if(footprint_env && *footprint_env){int footprint=(int)strtol(footprint_env,NULL,10);if(footprint<1||footprint>9||footprint%2==0){fputs("Invalid HOST_SENSOR_FOOTPRINT_PX\\n",stderr);return 2;}sensor_footprint_px=footprint;}
     run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;if(argc>4){load_course(argv[4]);origin_x=570;origin_y=35;x=sensor_half_spacing_mm;y=0;heading=-3.141592653589793/2;
     if(argc==12){origin_x=strtod(argv[5],NULL);origin_y=strtod(argv[6],NULL);heading=-strtod(argv[7],NULL)*3.141592653589793/180;x=-sensor_half_spacing_mm*sin(heading);y=sensor_half_spacing_mm*cos(heading);goal_x=(strtod(argv[8],NULL)-origin_x)*4;goal_y=(origin_y-strtod(argv[9],NULL))*4;goal_radius=strtod(argv[10],NULL)*4;stop_us=(uint32_t)(strtod(argv[11],NULL)*1000000);}
     else if(argc!=5){fputs("Invalid scenario arguments\n",stderr);return 2;}}Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
