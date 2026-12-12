@@ -2622,6 +2622,7 @@ void Main(intptr_t exinf)
                    line_state_name(line_state), line_side,
                    (long)side_confidence, recovery_on_curve ? 1 : 0,
                    (long)recovery_direction);
+        }
         const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);
         if (fabsf(error) < LINE_CENTER_DEADBAND) error = 0.0f;
         if (!pid_initialized) {
