@@ -47,6 +47,21 @@ def main():
             subprocess.run([sys.executable,str(HOST/"prepare_course.py"),str(course),str(ppm)],check=True)
             subprocess.run([sys.executable,str(HOST/"extract_fixtures.py"),str(course),str(fixtures)],check=True)
 
+            # Compile a diagnostic variant with only the normal PID error polarity reversed.
+            # Recovery logic, motor model, sensor geometry and PID gains are otherwise identical.
+            reverse_obj = inc / 'firmware_reverse_polarity.o'
+            subprocess.run([
+                'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DLINE_STEERING_POLARITY=-1.0f',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(reverse_obj),
+            ], check=True)
+            reverse_exe = inc / 'host_reverse_polarity'
+            subprocess.run([
+                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                str(reverse_obj), '-lm', '-o', str(reverse_exe),
+            ], check=True)
+
             # Controlled host-only comparisons: baseline, spacing, then footprint.
             # Firmware source and PID gains remain unchanged.
             geometry_results = {}
@@ -71,6 +86,26 @@ def main():
                     'details': metrics,
                 }
             comparison = ROOT / 'simulation/output/sensor_geometry_competition_comparison.json'
+            reverse_key = 'steering_polarity_-1_24mm_3px'
+            reverse_out = ROOT / ('simulation/output/competition_' + reverse_key)
+            reverse_env = os.environ.copy()
+            reverse_env['HOST_SENSOR_CENTER_SPACING_MM'] = '24'
+            reverse_env['HOST_SENSOR_FOOTPRINT_PX'] = '3'
+            subprocess.run(
+                [sys.executable, str(HOST/'run_fixtures.py'), str(reverse_exe),
+                 str(course), str(ppm), str(fixtures/'fixtures.json'), str(reverse_out)],
+                check=True, env=reverse_env)
+            reverse_metrics = json.loads((reverse_out / 'competition_metrics.json').read_text())
+            geometry_results[reverse_key] = {
+                'sensor_spacing_mm': 24,
+                'sensor_footprint_px': 3,
+                'steering_polarity': -1,
+                'checkpoint_passes': sum(1 for item in reverse_metrics.values() if item['checkpoint']),
+                'line_lost': sum(1 for item in reverse_metrics.values() if item['line_lost']),
+                'scenario_count': len(reverse_metrics),
+                'details': reverse_metrics,
+            }
+
             comparison.write_text(json.dumps(geometry_results, indent=2) + chr(10))
             print('SENSOR GEOMETRY COMPETITION A/B', json.dumps(
                 {key: {name: value for name, value in result.items() if name != 'details'}
