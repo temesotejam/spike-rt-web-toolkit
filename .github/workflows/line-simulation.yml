@@ -1,5 +1,3 @@
-      - run: python simulation/host/extract_fixtures.py simulation/course_lines_color.png simulation/output/fixtures
-      - run: python simulation/host/sensor_course_sections.py simulation/course_lines_color.png simulation/output/fixtures/fixtures.json simulation/output/competition_spacing_24mm simulation/output
 name: Line simulation
 on:
   push:
@@ -17,6 +15,9 @@ jobs:
       - run: python simulation/host/reconstruct_course.py simulation/course_regions.json simulation/course_lines_color.png
       - run: mkdir -p simulation/output && python simulation/host/sensor_sweep.py simulation/course_lines_color.png simulation/output/sensor_sweep.csv
       - run: python simulation/host/sensor_geometry_sweep.py simulation/course_lines_color.png simulation/output
+      - run: python simulation/host/compile_check.py
+      - run: python simulation/host/extract_fixtures.py simulation/course_lines_color.png simulation/output/fixtures
+      - run: python simulation/host/sensor_course_sections.py simulation/course_lines_color.png simulation/output/fixtures/fixtures.json simulation/output/competition_spacing_24mm simulation/output
       - run: python -m unittest simulation/test_line_loss_terminal.py
       - run: python simulation/baseline.py
       - run: python simulation/sensor_trial.py
@@ -26,4 +27,3 @@ jobs:
         with:
           name: line-simulation
           path: simulation/output/
-
