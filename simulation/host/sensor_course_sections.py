@@ -109,7 +109,7 @@ def main():
     parser.add_argument("fixtures_json")
     parser.add_argument("trajectory_dir")
     parser.add_argument("output_dir")
-    parser.add_argument("--mm-per-px", type=float, default=4.0)
+    parser.add_argument("--mm-per-px", type=float, default=4.0)\n    parser.add_argument("--sensor-forward-mm", type=float, default=35.0)
     parser.add_argument("--offset-min-mm", type=int, default=-48)
     parser.add_argument("--offset-max-mm", type=int, default=48)
     args = parser.parse_args()
@@ -203,11 +203,11 @@ def main():
                             image, center["x"] - nx * half_px,
                             center["y"] - ny * half_px)
                         line_profile = cross_section_profile(
-                            image, center["x"], center["y"], nx, ny)
+                            image, sensor_row_x, sensor_row_y, nx, ny)
                         summaries.append({
                             "section": section_name,
                             "trajectory_fraction": fraction,
-                            "center_px": [round(center["x"], 2), round(center["y"], 2)],
+                            "center_px": [round(center["x"], 2), round(center["y"], 2)],\n                            "sensor_row_px": [round(sensor_row_x, 2), round(sensor_row_y, 2)],\n                            "sensor_forward_mm": args.sensor_forward_mm,
                             "local_heading_image_deg": round(math.degrees(theta), 2),
                             "center_nearest_black_px": center_black_distance,
                             "left_sensor_nearest_black_px": left_black_distance,
@@ -230,7 +230,7 @@ def main():
         "image": args.image,
         "fixtures_json": args.fixtures_json,
         "trajectory_dir": args.trajectory_dir,
-        "mm_per_px": args.mm_per_px,
+        "mm_per_px": args.mm_per_px,\n        "sensor_forward_mm": args.sensor_forward_mm,
         "offset_range_mm": [args.offset_min_mm, args.offset_max_mm],
         "spacings_mm": list(spacings),
         "footprints_px": list(footprints),
