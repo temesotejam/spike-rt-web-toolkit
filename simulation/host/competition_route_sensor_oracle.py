@@ -65,14 +65,15 @@ def evaluate(image, track_mask, rows, offset_px):
         heading = math.radians(float(row["heading_image_deg"]))
         fx, fy = math.cos(heading), math.sin(heading)
         nx, ny = fy, -fx
-        # Shift the chassis center; sensor row remains 35 mm ahead of it.
-        robot_x = cx + nx * offset_px
-        robot_y = cy + ny * offset_px
+        # Ordered route points are the desired sensor-row path on the line.
+        # Move the sensor row laterally, then place the chassis 35 mm behind it.
+        sensor_x = cx + nx * offset_px
+        sensor_y = cy + ny * offset_px
+        robot_x = sensor_x - fx * SENSOR_FORWARD_MM / MM_PER_PX
+        robot_y = sensor_y - fy * SENSOR_FORWARD_MM / MM_PER_PX
         rx, ry = math.floor(robot_x + 0.5), math.floor(robot_y + 0.5)
         inside_track = (0 <= ry < track_mask.shape[0] and 0 <= rx < track_mask.shape[1] and bool(track_mask[ry, rx]))
         inside_track_count += int(inside_track)
-        sensor_x = robot_x + fx * SENSOR_FORWARD_MM / MM_PER_PX
-        sensor_y = robot_y + fy * SENSOR_FORWARD_MM / MM_PER_PX
         half = SPACING_MM / (2.0 * MM_PER_PX)
         left_raw, left = sample_sensor(
             image, sensor_x + nx * half, sensor_y + ny * half, CALIBRATION["left"])
@@ -161,7 +162,7 @@ def main():
     overview = image.copy()
     draw = ImageDraw.Draw(overview)
     result = {
-        "status": "fixed_competition_route_sensor_offset_sweep",
+        "status": "fixed_competition_sensor_row_route_offset_sweep",\n        "route_points_represent": "desired sensor-row centerline; chassis reference trails 35 mm behind",
         "route_order": "1->2->3->4->5->6->7->8->9",
         "fixed_sensor_geometry": {
             "spacing_mm": SPACING_MM,
