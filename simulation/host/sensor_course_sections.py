@@ -155,7 +155,10 @@ def main():
                 # Image-coordinate normal. Positive offset corresponds to
                 # the left B sensor side for the existing straight fixture.
                 nx, ny = math.sin(theta), -math.cos(theta)
-                section_name = f"{name}_p{int(fraction * 100):02d}"
+                fx, fy = math.cos(theta), math.sin(theta)
+                sensor_row_x = center['x'] + fx * args.sensor_forward_mm / args.mm_per_px
+                sensor_row_y = center['y'] + fy * args.sensor_forward_mm / args.mm_per_px
+                section_name = f'{name}_p{int(fraction * 100):02d}'
 
                 for spacing in spacings:
                     half_px = spacing / (2.0 * args.mm_per_px)
@@ -163,10 +166,10 @@ def main():
                         state_by_offset = {}
                         for offset in range(args.offset_min_mm, args.offset_max_mm + 1):
                             lateral_px = offset / args.mm_per_px
-                            left_x = center["x"] + nx * (lateral_px + half_px)
-                            left_y = center["y"] + ny * (lateral_px + half_px)
-                            right_x = center["x"] + nx * (lateral_px - half_px)
-                            right_y = center["y"] + ny * (lateral_px - half_px)
+                            left_x = sensor_row_x + nx * (lateral_px + half_px)
+                            left_y = sensor_row_y + ny * (lateral_px + half_px)
+                            right_x = sensor_row_x + nx * (lateral_px - half_px)
+                            right_y = sensor_row_y + ny * (lateral_px - half_px)
                             left_channels, left_count = sample_rgb(
                                 image, left_x, left_y, footprint)
                             right_channels, right_count = sample_rgb(
@@ -197,13 +200,13 @@ def main():
                                    if label != "BOTH_WHITE"]
                         center_black_distance = nearest_black_distance(
                             image, center["x"], center["y"])
+                        center_black_distance = nearest_black_distance(image, center['x'], center['y'])
                         left_black_distance = nearest_black_distance(
-                            image, center["x"] + nx * half_px,
-                            center["y"] + ny * half_px)
+                            image, sensor_row_x + nx * half_px, sensor_row_y + ny * half_px)
                         right_black_distance = nearest_black_distance(
-                            image, center["x"] - nx * half_px,
-                            center["y"] - ny * half_px)
+                            image, sensor_row_x - nx * half_px, sensor_row_y - ny * half_px)
                         line_profile = cross_section_profile(
+                            image, sensor_row_x, sensor_row_y, nx, ny)
                             image, sensor_row_x, sensor_row_y, nx, ny)
                         summaries.append({
                             "section": section_name,
