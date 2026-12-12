@@ -78,7 +78,7 @@ def main():
         (out / 'firmware_trajectory.csv').write_text('time_us,x_mm,y_mm,heading_rad,left_dps,right_dps\n' + '\n'.join(traces) + '\n')
         print(long.stderr)
         print('HOST LONG TRACE', len(traces), traces[-1])
-        import sys, json, math
+        import sys, math
         sys.path.insert(0, str(ROOT / 'simulation'))
         from baseline import nearest, P
         poses = [tuple(map(float, row.split(','))) for row in traces]
