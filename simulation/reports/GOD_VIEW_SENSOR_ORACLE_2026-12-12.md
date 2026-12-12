@@ -86,3 +86,50 @@ The following is the top-ranked geometric candidate per fixture. Offset is relat
 Convert the selected sensor-row paths into feasible chassis trajectories with bounded curvature, yaw rate, wheel speed, and acceleration. Then replay those trajectories through the same raster sensor model and add controlled noise/latency. Compare the ideal sensor traces with the actual firmware traces to derive a realistic target `D_ref` and its allowed range by course section.
 
 Only after that should the oracle-derived target be transferred into the PID controller. Keep the current firmware baseline unchanged during this next study.
+
+
+## Kinematic feasibility extension (Run #156)
+
+The oracle now also estimates whether each candidate path can be followed within the current firmware's wheel-speed limits. It uses the checked-in firmware constants:
+
+- wheel diameter: 88 mm
+- wheel track: 144 mm
+- nominal straight wheel command: 185 deg/s
+- maximum wheel command: 225 deg/s
+
+For each local path curvature, it computes the differential-drive inner/outer wheel speed factors and the maximum nominal-speed ratio that keeps both wheels at or below 225 deg/s. The CSV now includes local curvature, speed ratio cap, and estimated outer-wheel speed.
+
+The route smoother and tangent window were widened to reduce pixel-grid curvature spikes before this estimate. The resulting best-candidate estimates are:
+
+| Fixture | Minimum turn radius (approx.) | Minimum speed ratio |
+|---|---:|---:|
+| R_straight | 59 mm | 0.550 |
+| R_outer_corner | 46 mm | 0.476 |
+| R_large_curve | 67 mm | 0.586 |
+| R_small_curve | 142 mm | 0.808 |
+| R_outer_blue_junction | 109 mm | 0.733 |
+| R_inner_blue_junction | 20 mm | 0.269 |
+| L_straight | effectively straight | 1.000 |
+| L_outer_corner | 65 mm | 0.578 |
+| L_large_curve | 52 mm | 0.509 |
+| L_small_curve | 52 mm | 0.510 |
+| L_outer_blue_junction | 112 mm | 0.739 |
+| L_inner_blue_junction | 33 mm | 0.384 |
+
+These are approximate raster-path geometry estimates. They are not yet a dynamic simulation: acceleration, motor torque, wheel slip, controller delay, and path-tracking error are not included. The R_straight curvature estimate still contains raster/smoothing noise, so it should not be interpreted as a physical straight-line turn radius.
+
+Run #156:
+- Commit: `d28dac1822d0ac262ece62408743b162974f57c2`
+- Workflow: success
+- Artifact: `16608420596`
+
+## Updated next step
+
+Build a differential-drive ideal-motion replay on top of the selected oracle path:
+1. generate a speed profile from curvature and wheel limits;
+2. apply a bounded motor response model using the host plant's 110.773 ms motor time constant;
+3. integrate wheel motion and chassis pose;
+4. sample the B/D sensors at the resulting actual sensor positions;
+5. compare ideal geometric readings with dynamically lagged readings.
+
+This will reveal whether the sensor-friendly geometric offsets remain achievable once motor response and turning dynamics are included. Keep the firmware controller and PID gains unchanged during this study.
