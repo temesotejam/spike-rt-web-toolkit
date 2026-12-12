@@ -43,7 +43,7 @@ def main():
         "status": data.get("status"),
         "unique_sections": len(unique),
         "surface_class_counts": dict(surface_counts),
-        "both_white_at_zero_by_configuration_and_surface": {
+        "state_at_zero_by_configuration_and_surface": {\n            config: dict(state_grouped[config])\n            for config in sorted(total_by_configuration)\n        },\n        "both_white_at_zero_by_configuration_and_surface": {
             config: {
                 "both_white_sections": dict(grouped[config]),
                 "total_sections": 36,
