@@ -208,7 +208,9 @@ def main():
                         summaries.append({
                             "section": section_name,
                             "trajectory_fraction": fraction,
-                            "center_px": [round(center["x"], 2), round(center["y"], 2)],\n                            "sensor_row_px": [round(sensor_row_x, 2), round(sensor_row_y, 2)],\n                            "sensor_forward_mm": args.sensor_forward_mm,
+                            "center_px": [round(center["x"], 2), round(center["y"], 2)],
+                            "sensor_row_px": [round(sensor_row_x, 2), round(sensor_row_y, 2)],
+                            "sensor_forward_mm": args.sensor_forward_mm,
                             "local_heading_image_deg": round(math.degrees(theta), 2),
                             "center_nearest_black_px": center_black_distance,
                             "left_sensor_nearest_black_px": left_black_distance,
