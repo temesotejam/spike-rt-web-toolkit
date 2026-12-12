@@ -17,7 +17,7 @@ jobs:
       - run: python simulation/host/sensor_geometry_sweep.py simulation/course_lines_color.png simulation/output
       - run: python simulation/host/compile_check.py
       - run: python simulation/host/extract_fixtures.py simulation/course_lines_color.png simulation/output/fixtures
-      - run: python simulation/host/sensor_course_sections.py simulation/course_lines_color.png simulation/output/fixtures/fixtures.json simulation/output/competition_spacing_24mm simulation/output
+      - run: python simulation/host/sensor_course_sections.py simulation/course_lines_color.png simulation/output/fixtures/fixtures.json simulation/output/competition_24mm_3px simulation/output
       - run: python simulation/host/sensor_section_validity.py simulation/output/sensor_course_sections.json simulation/output/sensor_section_validity.json
       - run: python -m unittest simulation/test_line_loss_terminal.py
       - run: python simulation/baseline.py
