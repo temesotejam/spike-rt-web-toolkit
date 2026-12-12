@@ -2618,10 +2618,10 @@ void Main(intptr_t exinf)
             }
             pid_initialized = false;
             syslog(LOG_NOTICE,
-                   "BOUNDARY recovery LS=%s black_side=%d confidence=%ld soft=%d",
+                   "BOUNDARY recovery LS=%s side=%d conf=%ld curve=%d dir=%ld",
                    line_state_name(line_state), line_side,
-                   (long)side_confidence, recovery_soft ? 1 : 0);
-        }
+                   (long)side_confidence, recovery_on_curve ? 1 : 0,
+                   (long)recovery_direction);
         const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);
         if (fabsf(error) < LINE_CENTER_DEADBAND) error = 0.0f;
         if (!pid_initialized) {
