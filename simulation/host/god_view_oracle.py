@@ -165,7 +165,7 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
         fx, fy = dx / norm, dy / norm
         # Left side in image coordinates, consistent with the B-side normal.
         nx, ny = fy, -fx
-        sensor_x, sensor_y = cx + fx * forward_px, cy + fy * forward_px
+        # The planned raster route is the desired sensor-row path. The chassis\n        # reference point trails it by the physical-model sensor-forward offset.\n        sensor_x, sensor_y = cx, cy\n        robot_x, robot_y = cx - fx * forward_px, cy - fy * forward_px
         left_raw, left = sensor_value(
             image, sensor_x + nx * half_px, sensor_y + ny * half_px,
             CALIBRATION["left"], footprint)
@@ -194,7 +194,7 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
         d_values.append(difference)
         rows.append({
             "sample_index": i,
-            "sensor_row_x_px": round(sensor_x, 3),
+            "robot_center_x_px": round(robot_x, 3),\n            "robot_center_y_px": round(robot_y, 3),\n            "sensor_row_x_px": round(sensor_x, 3),
             "sensor_row_y_px": round(sensor_y, 3),
             "heading_image_deg": round(math.degrees(math.atan2(fy, fx)), 3),
             "left_raw": left_raw,
@@ -256,7 +256,7 @@ def main():
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
     all_results = {}
-    overview = Image.open(image.filename).convert("RGB") if getattr(image, "filename", None) else image.copy()
+    overview = image.copy()
     overview_draw = ImageDraw.Draw(overview)
 
     for fixture_name, fixture in fixtures.items():
@@ -295,7 +295,7 @@ def main():
         for rank, (candidate, samples, sensor_rows) in enumerate(candidates):
             csv_path = output / f"{fixture_name}_{candidate['config']['name']}_oracle.csv"
             with csv_path.open("w", newline="") as csv_file:
-                fields = ["sample_index", "robot_center_x_px", "robot_center_y_px"] + list(sensor_rows[0].keys())
+                fields = ["sample_index"] + list(sensor_rows[0].keys())
                 writer = csv.DictWriter(csv_file, fieldnames=fields)
                 writer.writeheader()
                 for point, row in zip(samples, sensor_rows):
