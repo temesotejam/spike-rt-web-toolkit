@@ -77,3 +77,26 @@ The next step is to add a junction-specific diagnostic that:
 4. separates route selection from sensor-loss recovery.
 
 Only after the intended branch and its robot-reference path are defined should we change firmware behavior. The current 9/12 baseline is retained.
+
+
+## 6. 1x1 point-sampling full-course A/B (Run #139)
+
+A 1x1 raster sample was tested against the 24 mm / 3x3 baseline. This is a host-model sensitivity test only; it does not represent the physical SPIKE color sensor's optical field of view.
+
+| Configuration | Checkpoints | LINE_LOST |
+|---|---:|---:|
+| 24 mm / 3x3 px | 9/12 | 1 |
+| 24 mm / 1x1 px | 8/12 | 1 |
+
+The 1x1 model did not improve the outer-junction problem and reduced the checkpoint count by one. It also increased the miss distance on R_inner_blue_junction (77.52 px versus 72.96 px with 3x3). Keep 24 mm / 3x3 as the host baseline.
+
+Run #139:
+- Commit: `bb66ad6d2177dc23f1d79df98b865ce45adece05`
+- Workflow: success
+- Artifact: `16605654485`
+
+## 7. Updated next step
+
+The tested evidence does not support changing sensor spacing or raster footprint. A longer one-way curve recovery scan also regressed two previously passing fixtures and has been reverted.
+
+The next useful change should target junction route selection. Specifically, determine why the controller follows the near-vertical black continuation at L_outer_blue_junction instead of the blue-connected curved continuation, and why the R_large_curve/R_inner_blue_junction trajectories follow a different connected edge than their checkpoints. Add branch/marking-aware diagnostics first; do not change PID gains or sensor geometry yet.
