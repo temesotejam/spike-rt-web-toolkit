@@ -13,7 +13,7 @@ CODE = SOURCE.read_text(encoding="utf-8")
 
 
 def block_after(pattern: str) -> str:
-    match = re.search(pattern, CODE)
+        match = re.search(r"const bool boundary_lost\s*=\s*(.*?);", CODE, re.S)
     if not match:
         raise AssertionError(f"Could not find C source pattern: {pattern}")
     start = CODE.find("{", match.start())
@@ -47,7 +47,7 @@ class LineLossTerminalStateTests(unittest.TestCase):
 
 
     def test_both_dark_alone_does_not_trigger_line_loss(self):
-        match = re.search(r"const bool boundary_lost\\s*=\\s*(.*?);", CODE, re.S)
+        match = re.search(r"const bool boundary_lost\s*=\s*(.*?);", CODE, re.S)
         self.assertIsNotNone(match)
         self.assertIn("LINE_STATE_BOTH_WHITE", match.group(1))
         self.assertNotIn("LINE_STATE_BOTH_DARK", match.group(1))
