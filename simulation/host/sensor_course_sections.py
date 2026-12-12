@@ -92,13 +92,13 @@ def intervals(values):
     return result
 
 
-def load_trajectory(path, start_px):
+def load_trajectory(path, start_px, mm_per_px):
     rows = []
     with path.open(newline="") as source:
         for row in csv.DictReader(source):
             rows.append({
-                "x": start_px[0] + float(row["x_mm"]) / 4.0,
-                "y": start_px[1] - float(row["y_mm"]) / 4.0,
+                "x": start_px[0] + float(row["x_mm"]) / mm_per_px,
+                "y": start_px[1] - float(row["y_mm"]) / mm_per_px,
             })
     return rows
 
@@ -137,7 +137,7 @@ def main():
         ])
         for name, fixture in fixtures.items():
             trajectory = load_trajectory(
-                trajectory_dir / (name + ".csv"), fixture["start_px"])
+                trajectory_dir / (name + ".csv"), fixture["start_px"], args.mm_per_px)
             if len(trajectory) < 5:
                 raise ValueError(f"trajectory too short for local tangent: {name}")
             # Three positions along the simulated path; local tangents are
