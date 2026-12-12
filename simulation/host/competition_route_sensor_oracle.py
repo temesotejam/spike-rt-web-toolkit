@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from sensor_sweep import CALIBRATION, firmware_reflection
 
 
-OFFSETS_PX = tuple(float(x) for x in range(-6, 7))
+OFFSETS_PX = (-2.0, -1.0, 0.0, 1.0, 2.0)
 FOOTPRINT_PX = 3
 SPACING_MM = 24.0
 MM_PER_PX = 4.0
@@ -59,6 +59,7 @@ def evaluate(image, track_mask, rows, offset_px):
     records = []
     robust_count = 0
     inside_track_count = 0
+    gradients = []
     for i, row in enumerate(rows):
         cx, cy = float(row["x_px"]), float(row["y_px"])
         heading = math.radians(float(row["heading_image_deg"]))
@@ -79,6 +80,7 @@ def evaluate(image, track_mask, rows, offset_px):
             image, sensor_x - nx * half, sensor_y - ny * half, CALIBRATION["right"])
 
         perturb_states = []
+        perturb_d = []
         for perturb in (-1.0, 1.0):
             _, lp = sample_sensor(
                 image, sensor_x + nx * (half + perturb),
@@ -87,11 +89,14 @@ def evaluate(image, track_mask, rows, offset_px):
                 image, sensor_x - nx * (half - perturb),
                 sensor_y - ny * (half - perturb), CALIBRATION["right"])
             perturb_states.append(classify(lp, rp))
+            perturb_d.append(lp-rp)
 
         state = classify(left, right)
         robust = state in ("LEFT_DARK_RIGHT_WHITE", "LEFT_WHITE_RIGHT_DARK") and all(
             p == state for p in perturb_states)
         robust_count += int(robust)
+        gradient = abs(perturb_d[1]-perturb_d[0])/2.0
+        gradients.append(gradient)
         records.append({
             "sample_index": i,
             "robot_x_px": round(robot_x, 3),
@@ -108,6 +113,9 @@ def evaluate(image, track_mask, rows, offset_px):
             "state_minus_1px": perturb_states[0],
             "state_plus_1px": perturb_states[1],
             "robust_edge_pm1px": int(robust),
+            "D_minus_1px": round(perturb_d[0],3),
+            "D_plus_1px": round(perturb_d[1],3),
+            "abs_dD_dy_per_px": round(gradient,4),
             "robot_center_inside_track": int(inside_track),
         })
 
@@ -118,12 +126,15 @@ def evaluate(image, track_mask, rows, offset_px):
     fractions = {k: v/n for k,v in counts.items()}
     robust_fraction = robust_count/n
     inside_fraction = inside_track_count/n
+    median_gradient = float(np.median(gradients)) if gradients else 0.0
+    p10_gradient = float(np.percentile(gradients,10)) if gradients else 0.0
     score = (
-        100.0*robust_fraction
+        70.0*robust_fraction
+        + 0.50*median_gradient
+        + 0.70*p10_gradient
         - 45.0*fractions["BOTH_WHITE"]
-        - 25.0*fractions["BOTH_DARK"]
-        - 15.0*fractions["TRANSITION"]
-        - 80.0*(1.0-inside_fraction)
+        - 20.0*fractions["BOTH_DARK"]
+        - 20.0*fractions["TRANSITION"]
     )
     return records, {
         "offset_px": offset_px,
@@ -132,7 +143,9 @@ def evaluate(image, track_mask, rows, offset_px):
         "state_counts": counts,
         "state_fractions": {k: round(v,4) for k,v in fractions.items()},
         "robust_edge_fraction_pm1px": round(robust_fraction,4),
-        "robot_center_inside_track_fraction": round(inside_fraction,4),
+        "robot_center_inside_track_fraction_diagnostic_only": round(inside_fraction,4),
+        "median_abs_dD_dy_per_px": round(median_gradient,4),
+        "p10_abs_dD_dy_per_px": round(p10_gradient,4),
         "score_diagnostic_only": round(score,3),
     }
 
@@ -197,9 +210,9 @@ def main():
             draw.text((x-3,y-6), str(item["number"]), fill=(0,0,0))
 
     result["score_definition"] = (
-        "100*robust_edge_fraction_pm1px -45*BOTH_WHITE_fraction "
-        "-25*BOTH_DARK_fraction -15*TRANSITION_fraction "
-        "-80*robot_center_outside_track_fraction"
+        "70*robust_edge_fraction_pm1px +0.50*median_abs_dD_dy "
+        "+0.70*p10_abs_dD_dy -45*BOTH_WHITE_fraction "
+        "-20*BOTH_DARK_fraction -20*TRANSITION_fraction"
     )
     (output / "competition_route_sensor_oracle.json").write_text(
         json.dumps(result, indent=2) + chr(10))
