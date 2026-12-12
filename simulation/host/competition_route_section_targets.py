@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 
 
 OFFSETS = (-2.0, -1.0, 0.0, 1.0, 2.0)
-SMOOTHNESS_PENALTY_PER_PX = 10.0
+SMOOTHNESS_PENALTY_PER_PX = 4.0
 
 
 def read_csv(path):
