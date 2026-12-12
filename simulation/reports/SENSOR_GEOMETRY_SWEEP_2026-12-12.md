@@ -69,3 +69,26 @@ Do not change the firmware PID gains based on this geometry-only study.
 - The sample row is one straight-section raster slice, not the full course.
 - Calibration values are the existing firmware defaults, not newly measured per-run values.
 - Results are simulated only; no claim of real SPIKE sensor validation is made.
+
+
+## Full competition-fixture A/B result (Run #77)
+
+A host-only override was added so the existing 24 mm center-spacing baseline and a 20 mm candidate could run through the same firmware binary and all 12 competition fixtures. No firmware code or PID gain was changed.
+
+- Run #77: success
+- Commit: `0d1a20a14d1e979e56aa5d7a20f508d20d60ec8f`
+- Artifact: `16602012794`
+
+| Metric | 24 mm baseline | 20 mm candidate |
+|---|---:|---:|
+| Checkpoints passed | 8/12 | 8/12 |
+| LINE_LOST | 2/12 | 2/12 |
+| Scenarios executed | 12/12 | 12/12 |
+
+The individual checkpoint outcomes were identical. Several trajectories changed slightly (for example, the right outer-corner trace shortened from 72 to 67 samples, while the left inner-blue-junction trace increased from 169 to 181 samples), but no fixture changed from pass to fail or fail to pass.
+
+### Decision
+
+Do not adopt 20 mm as the new host default based on this test. It improved the one-dimensional straight-slice classification continuity, but did not improve the 12-fixture competition score. Keep 24 mm as the baseline for now and retain the 20 mm override as an experimental comparison.
+
+The next useful step is not another spacing guess. It is to examine the actual 2D course raster around the straight, curve, and junction fixtures, determine local line widths and sensor footprints in image coordinates, and then repeat the geometry sweep at those locations. Physical sensor center spacing/FOV still needs direct measurement or a known manufacturer specification before any hardware geometry can be claimed.
