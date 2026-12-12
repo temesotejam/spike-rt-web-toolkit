@@ -50,7 +50,8 @@ def main():
         forward = 35.0 / 4.0
         half_spacing = 12.0 / 4.0
         fx, fy = math.cos(heading), math.sin(heading)
-        # B is the left sensor in the host adapter's body-frame convention.\n        nx, ny = math.sin(heading), -math.cos(heading)
+        # B is the left sensor in the host adapter's body-frame convention.
+        nx, ny = math.sin(heading), -math.cos(heading)
         sensor_row = (sx + fx * forward, sy + fy * forward)
         left_sensor = (
             sensor_row[0] + nx * half_spacing,
