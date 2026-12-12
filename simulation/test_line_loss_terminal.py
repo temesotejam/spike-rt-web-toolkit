@@ -51,6 +51,12 @@ class LineLossTerminalStateTests(unittest.TestCase):
         self.assertIn("LINE_STATE_BOTH_WHITE", match.group(1))
         self.assertNotIn("LINE_STATE_BOTH_DARK", match.group(1))
 
+    def test_both_dark_uses_reduced_speed_without_recovery(self):
+        self.assertRegex(
+            CODE,
+            r"if\s*\(\(recovery\s*\|\|\s*both_dark_uncertain\)\s*&&\s*base_speed\s*>\s*LINE_BOTH_DARK_MAX_SPEED\)",
+        )
+
     def test_both_dark_holds_last_reliable_error(self):
         self.assertRegex(
             CODE,
