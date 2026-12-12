@@ -50,3 +50,24 @@ The following table counts the 36 local trajectory sections at offset 0 mm.
 - A physical sensor center/FOV measurement is still required before claiming hardware geometry.
 
 Next, use the detailed CSV to identify sections where offset 0 is BOTH_WHITE or BOTH_DARK, inspect their local raster patches and trajectory overlays, and separate actual path deviation from sensor geometry artifacts. Only after that should the 20 mm and 24 mm full-course A/B comparison be repeated with a model whose geometry is independently parameterized.
+
+
+## Nearest-black-pixel diagnosis (Run #88)
+
+A second diagnostic measured the nearest exact-black raster pixel from the robot reference point and each sensor center (20 px search radius). This helps distinguish sensor-spacing effects from an already off-course simulated trajectory.
+
+For the sections classified BOTH_WHITE at offset 0 with 3x3 sampling:
+
+| Section | Spacing | Robot-center distance to black | Left sensor-center distance | Right sensor-center distance | Interpretation |
+|---|---:|---:|---:|---:|---|
+| R_outer_blue_junction_p75 | 20 mm | 13.34 px | 14.14 px | 10.77 px | The simulated robot is already well away from the black line. This is primarily a trajectory/recovery problem, not evidence that the sensor spacing is wrong. |
+| R_outer_blue_junction_p75 | 24 mm | 13.34 px | 14.04 px | 10.77 px | Same off-course geometry. |
+| L_large_curve_p75 | 24 mm | 0.00 px | 1.41 px | 1.41 px | Robot reference point is on black, but neither sensor center is centered on the stripe; sensor footprint/line width and local pose matter. |
+| L_inner_blue_junction_p50 | 24 mm | 0.00 px | 1.41 px | 1.00 px | Same: robot reference point is on black, but both sensor centers are slightly displaced from it. |
+
+This separates two failure mechanisms:
+
+1. **Trajectory error:** R_outer_blue_junction_p75 is approximately 13 px from the black raster. Changing sensor spacing from 24 to 20 mm cannot repair a robot trajectory that has already departed from the line. Investigate the outer-junction recovery/turn path and fixture geometry separately.
+2. **Sampling/line-width interaction:** L_large_curve_p75 and L_inner_blue_junction_p50 have their robot reference point on black, but both sensor centers are about 1–1.4 px from a black pixel. The current 3x3 raster footprint and normalized thresholds can therefore report BOTH_WHITE even when the robot reference point lies on the stripe. This needs a local patch/width analysis before selecting a footprint or changing thresholds.
+
+Run #88 (commit `ffdd693f060f061a1252af06670873d17c4871ba`) completed successfully and its artifact was downloaded and inspected.
