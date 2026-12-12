@@ -2555,9 +2555,13 @@ void Main(intptr_t exinf)
         } else {
             transition_uncertain_ticks = 0U;
         }
+        /* BOTH_WHITE is the explicit line-absent signature. BOTH_DARK is
+         * ambiguous (the stripe may cover both sensors), so it must not by
+         * itself trigger recovery. Keep the last reliable steering error
+         * and the existing reduced-speed cap while both sensors are dark. */
+        const bool both_dark_uncertain = line_state == LINE_STATE_BOTH_DARK;
         const bool boundary_lost =
             line_state == LINE_STATE_BOTH_WHITE ||
-            line_state == LINE_STATE_BOTH_DARK ||
             transition_uncertain_ticks >= LINE_TRANSITION_HOLD_TICKS;
         if (!boundary_lost) {
             loss_confirm_ticks = 0U;
@@ -2574,7 +2578,7 @@ void Main(intptr_t exinf)
             last_reliable_error = error;
         } else if (matched) {
             last_reliable_error = error;
-        } else if (boundary_lost || transition_uncertain) {
+        } else if (boundary_lost || transition_uncertain || both_dark_uncertain) {
             error = last_reliable_error;
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
