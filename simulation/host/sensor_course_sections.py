@@ -174,7 +174,7 @@ def main():
         "status": "provisional_raster_sections_along_24mm_host_trajectories_not_hardware_measurement",
         "results": summaries,
     }
-    summary_path.write_text(json.dumps(metadata, indent=2) + "\\n")
+    summary_path.write_text(json.dumps(metadata, indent=2) + chr(10))
     print(f"COURSE_SECTION_SUMMARY {summary_path}")
     print(f"COURSE_SECTION_DETAIL {detail_path}")
     for item in summaries:
