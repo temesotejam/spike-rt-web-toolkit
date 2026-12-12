@@ -133,3 +133,48 @@ Build a differential-drive ideal-motion replay on top of the selected oracle pat
 5. compare ideal geometric readings with dynamically lagged readings.
 
 This will reveal whether the sensor-friendly geometric offsets remain achievable once motor response and turning dynamics are included. Keep the firmware controller and PID gains unchanged during this study.
+
+
+## Motor-lagged differential-drive replay (Run #163)
+
+A feed-forward replay was added on top of each selected oracle path. It uses:
+- the current host motor first-order time constant: 110.773 ms;
+- wheel diameter 88 mm and track 144 mm;
+- nominal straight wheel speeds of 185, 150, 120, and 100 deg/s;
+- the same curvature-based wheel-speed cap (225 deg/s);
+- virtual B/D sensor sampling at the dynamically integrated chassis pose.
+
+This replay does not run the PID firmware. It converts the oracle path curvature into ideal wheel targets, applies motor lag, integrates the differential-drive motion, and then samples the sensors at the resulting actual pose.
+
+### Aggregate speed comparison
+
+| Nominal wheel speed | Mean chassis tracking error | Mean BOTH_WHITE fraction | Mean TRANSITION fraction |
+|---:|---:|---:|---:|
+| 185 deg/s | 5.56 px | 0.414 | 0.075 |
+| 150 deg/s | 5.43 px | 0.421 | 0.070 |
+| 120 deg/s | 5.38 px | 0.421 | 0.074 |
+| 100 deg/s | 5.37 px | 0.430 | 0.073 |
+
+Reducing nominal speed slightly reduces mean geometric tracking error, but it does not reduce the BOTH_WHITE fraction. On the large/small curve and outer-corner fixtures, BOTH_WHITE remains approximately 0.58–0.72 of samples. Straight fixtures remain almost fully observable.
+
+### Interpretation
+
+1. A path that looks sensor-friendly under static geometric sampling is not automatically sensor-friendly after motor lag and chassis motion are included.
+2. Simply reducing speed from 185 to 100 deg/s is not enough to recover the desired one-dark/one-white pattern in curves. The remaining issue is likely a combination of path offset, curvature feed-forward, and how the robot reference point follows the sensor-row path.
+3. Junctions are still difficult, but the larger BOTH_WHITE fractions in the ordinary curves/corners show that this is not exclusively a junction-color problem.
+4. Do not copy the static oracle's selected lateral offsets into the firmware yet. They need to be re-ranked using the dynamic sensor traces.
+
+Run #163:
+- Commit: `6059ace3ce61abcc6ac18f7ebaa479c5a698d8e5`
+- Workflow: success
+- Artifact: `16608142096`
+
+## Next step
+
+Perform a joint dynamic search over all 15 geometric candidates per fixture (three route-cost variants × five lateral offsets) and the four tested nominal speeds. Rank candidates by:
+- dynamically observed BOTH_WHITE/BOTH_DARK/TRANSITION fractions,
+- one-dark/one-white stability under small lateral perturbations,
+- chassis tracking error,
+- required wheel-speed margin.
+
+This will select a sensor-friendly trajectory that is also reachable under the motor response model, rather than selecting the path using static sensor values alone. Keep the real firmware controller unchanged until this search identifies stable targets.
