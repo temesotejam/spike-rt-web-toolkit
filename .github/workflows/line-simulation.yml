@@ -13,6 +13,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install matplotlib pillow opencv-python-headless
       - run: python simulation/host/reconstruct_course.py simulation/course_regions.json simulation/course_lines_color.png
+      - run: mkdir -p simulation/output && python simulation/host/sensor_sweep.py simulation/course_lines_color.png simulation/output/sensor_sweep.csv
       - run: python simulation/host/compile_check.py
       - run: python -m unittest simulation/test_line_loss_terminal.py
       - run: python simulation/baseline.py
