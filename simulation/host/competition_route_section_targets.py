@@ -182,7 +182,7 @@ def main():
     fig.tight_layout()
     fig.savefig(output_dir / "competition_route_S_ref_schedule.png", dpi=150)
     plt.close(fig)
-    print("SECTIONWISE D_REF", json.dumps(final, indent=2))
+    print("SECTIONWISE FIRMWARE EDGE TARGET", json.dumps(final, indent=2))
 
 
 if __name__ == "__main__":
