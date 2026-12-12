@@ -106,3 +106,35 @@ Run #106:
 ## Next development priority
 
 The evidence now points away from changing sensor spacing/footprint as the next improvement. The remaining failures are concentrated in curve/junction behavior and recovery. The next step should inspect the actual failed trajectories and logs to determine whether the robot leaves the black line before the sensor state changes, or whether the recovery logic chooses a wrong direction. Keep sensor geometry fixed at the 24 mm / 3x3 baseline while isolating that control/recovery issue.
+
+
+## BOTH_DARK handling correction (Run #115)
+
+The user requirement is that BOTH_WHITE means the line is absent, while BOTH_DARK alone must not be used to declare line loss. The firmware previously included BOTH_DARK in `boundary_lost`, which could start the full recovery state.
+
+The simulation-branch firmware now treats BOTH_DARK as an ambiguous wide-stripe/coverage state:
+
+- It is excluded from the `boundary_lost` predicate.
+- It does not increment the line-loss confirmation counter.
+- It retains the last reliable signed steering error.
+- It uses the existing reduced-speed cap (`LINE_BOTH_DARK_MAX_SPEED`) even when not in recovery.
+- BOTH_WHITE and persistent low-contrast TRANSITION still use the existing line-loss confirmation/recovery logic.
+
+Two source-level regression tests were added for the above behavior. The CI test suite passes.
+
+### Full-course regression
+
+| Configuration | Checkpoints | LINE_LOST |
+|---|---:|---:|
+| 24 mm / 3x3 px | 8/12 | 2 |
+| 20 mm / 3x3 px | 7/12 | 3 |
+| 24 mm / 5x5 px | 7/12 | 3 |
+
+The 24 mm / 3x3 baseline returned to its previous 8/12 checkpoint result after adding the reduced-speed cap for BOTH_DARK. The 20 mm and 5x5 variants remain worse in this test. Keep 24 mm / 3x3 as the host baseline.
+
+Run #115:
+- Commit: `6af092e954eb630e0c1f9198dcf04eb57a3dc6c1`
+- Workflow: success
+- Artifact: `16604480300`
+
+This is still host simulation only. It does not establish real SPIKE sensor behavior. The firmware change is on `simulation`; `main` remains untouched.
