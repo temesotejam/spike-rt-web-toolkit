@@ -46,6 +46,18 @@ class LineLossTerminalStateTests(unittest.TestCase):
         self.assertRegex(CODE, r"#define\s+RECOVERY_MAX_US\s+3000000U")
 
 
+    def test_both_dark_alone_does_not_trigger_line_loss(self):
+        boundary = block_after(r"const bool boundary_lost\\s*=")
+        self.assertIn("LINE_STATE_BOTH_WHITE", boundary)
+        self.assertNotIn("LINE_STATE_BOTH_DARK", boundary)
+
+    def test_both_dark_holds_last_reliable_error(self):
+        self.assertRegex(
+            CODE,
+            r"else if\\s*\\(boundary_lost\\s*\\|\\|\\s*transition_uncertain\\s*\\|\\|\\s*both_dark_uncertain\\)",
+        )
+
+
 class SyslogFormatTests(unittest.TestCase):
     def test_literal_syslog_formats_match_toppers_supported_subset(self):
         calls = re.findall(r'\bsyslog\s*\(\s*[^,]+,\s*((?:"(?:\\.|[^"\\])*"\s*)+)', CODE)
