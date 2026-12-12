@@ -1,0 +1,301 @@
+{
+  "version": 1,
+  "coordinate_system": {
+    "image_size_px": [
+      1058,
+      719
+    ],
+    "origin": "top_left",
+    "note": "Anchor coordinates transcribed from the user-approved route overlay. Raster snapping is limited to nearby black/blue track pixels."
+  },
+  "routes": {
+    "left_route": [
+      {
+        "number": 1,
+        "name": "start",
+        "point_px": [
+          488,
+          70
+        ]
+      },
+      {
+        "name": "lower_entry",
+        "point_px": [
+          488,
+          300
+        ]
+      },
+      {
+        "name": "lower_straight",
+        "point_px": [
+          488,
+          580
+        ]
+      },
+      {
+        "name": "bottom_turn",
+        "point_px": [
+          460,
+          645
+        ]
+      },
+      {
+        "number": 2,
+        "name": "bottom",
+        "point_px": [
+          355,
+          660
+        ]
+      },
+      {
+        "name": "bottom_left_arc",
+        "point_px": [
+          150,
+          660
+        ]
+      },
+      {
+        "number": 3,
+        "name": "left_lower",
+        "point_px": [
+          58,
+          580
+        ]
+      },
+      {
+        "name": "large_outer_arc",
+        "point_px": [
+          100,
+          460
+        ]
+      },
+      {
+        "number": 4,
+        "name": "large_circle_top",
+        "point_px": [
+          228,
+          405
+        ]
+      },
+      {
+        "name": "large_small_connector",
+        "point_px": [
+          310,
+          430
+        ]
+      },
+      {
+        "number": 5,
+        "name": "small_circle_bottom",
+        "point_px": [
+          370,
+          520
+        ]
+      },
+      {
+        "name": "small_circle_right",
+        "point_px": [
+          430,
+          460
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_circle_top",
+        "point_px": [
+          370,
+          405
+        ]
+      },
+      {
+        "name": "inner_return_arc",
+        "point_px": [
+          300,
+          455
+        ]
+      },
+      {
+        "name": "inner_return_lower",
+        "point_px": [
+          265,
+          550
+        ]
+      },
+      {
+        "number": 7,
+        "name": "lower_inner_curve",
+        "point_px": [
+          245,
+          625
+        ]
+      },
+      {
+        "name": "left_exit_curve",
+        "point_px": [
+          120,
+          640
+        ]
+      },
+      {
+        "number": 8,
+        "name": "left_outer_exit",
+        "point_px": [
+          58,
+          490
+        ]
+      },
+      {
+        "number": 9,
+        "name": "goal",
+        "point_px": [
+          58,
+          255
+        ]
+      }
+    ],
+    "right_route": [
+      {
+        "number": 1,
+        "name": "start",
+        "point_px": [
+          570,
+          70
+        ]
+      },
+      {
+        "name": "lower_entry",
+        "point_px": [
+          570,
+          300
+        ]
+      },
+      {
+        "name": "lower_straight",
+        "point_px": [
+          570,
+          580
+        ]
+      },
+      {
+        "name": "bottom_turn",
+        "point_px": [
+          598,
+          645
+        ]
+      },
+      {
+        "number": 2,
+        "name": "bottom",
+        "point_px": [
+          703,
+          660
+        ]
+      },
+      {
+        "name": "bottom_right_arc",
+        "point_px": [
+          908,
+          660
+        ]
+      },
+      {
+        "number": 3,
+        "name": "right_lower",
+        "point_px": [
+          1000,
+          580
+        ]
+      },
+      {
+        "name": "large_outer_arc",
+        "point_px": [
+          958,
+          460
+        ]
+      },
+      {
+        "number": 4,
+        "name": "large_circle_top",
+        "point_px": [
+          829,
+          405
+        ]
+      },
+      {
+        "name": "large_small_connector",
+        "point_px": [
+          748,
+          430
+        ]
+      },
+      {
+        "number": 5,
+        "name": "small_circle_bottom",
+        "point_px": [
+          686,
+          520
+        ]
+      },
+      {
+        "name": "small_circle_left",
+        "point_px": [
+          628,
+          460
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_circle_top",
+        "point_px": [
+          686,
+          405
+        ]
+      },
+      {
+        "name": "inner_return_arc",
+        "point_px": [
+          756,
+          455
+        ]
+      },
+      {
+        "name": "inner_return_lower",
+        "point_px": [
+          792,
+          550
+        ]
+      },
+      {
+        "number": 7,
+        "name": "lower_inner_curve",
+        "point_px": [
+          813,
+          625
+        ]
+      },
+      {
+        "name": "right_exit_curve",
+        "point_px": [
+          938,
+          640
+        ]
+      },
+      {
+        "number": 8,
+        "name": "right_outer_exit",
+        "point_px": [
+          1000,
+          490
+        ]
+      },
+      {
+        "number": 9,
+        "name": "goal",
+        "point_px": [
+          1000,
+          255
+        ]
+      }
+    ]
+  }
+}
