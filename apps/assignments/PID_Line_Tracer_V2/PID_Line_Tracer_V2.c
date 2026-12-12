@@ -163,6 +163,7 @@
 #define UNCERTAIN_BASE_SPEED     75
 #define RECOVERY_PIVOT_END_US    1150000U
 #define RECOVERY_BACK_END_US     1650000U
+#define RECOVERY_CURVE_REVERSE_US 900000U
 #define RECOVERY_PIVOT_DPS       40
 #define RECOVERY_BACK_DPS        40
 #define RECOVERY_BACK_MAX_MM     30.0f
@@ -2136,6 +2137,7 @@ void Main(intptr_t exinf)
     float recovery_direction = 0.0f;
     bool recovery_soft = false;
     bool recovery_on_curve = false;
+    bool recovery_curve_scan_reversed = false;
     uint32_t recovery_hard_start = 0U;
     /* Physical location of the black line relative to sensor pair:
      * -1 left(B), +1 right(D), 0 unknown. */
@@ -2264,7 +2266,9 @@ void Main(intptr_t exinf)
                 transition_uncertain_ticks = 0U;
                 recovery_resume_hrt = 0U;
                 recovery_soft = false;
+                recovery_curve_scan_reversed = false;
                 recovery_back_started = false;
+                recovery_curve_scan_reversed = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
 
@@ -2310,6 +2314,7 @@ void Main(intptr_t exinf)
                 boundary_ticks = 0;
                 recovery_resume_hrt = 0U;
                 recovery_soft = false;
+                recovery_curve_scan_reversed = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
                 reflection_filter_initialized = false;
@@ -2534,8 +2539,10 @@ void Main(intptr_t exinf)
             if (boundary_ticks >= RECOVERY_CONFIRM_TICKS && recovery) {
                 recovery = false;
                 recovery_soft = false;
+                recovery_curve_scan_reversed = false;
                 recovery_resume_hrt = now_hrt;
                 recovery_back_started = false;
+                recovery_curve_scan_reversed = false;
                 previous_steering = 0.0f;
                 pid_initialized = false;
                 integral = 0.0f;
@@ -2591,6 +2598,7 @@ void Main(intptr_t exinf)
             recovery_on_curve = fabsf(odometry.encoder_yaw_rate_deg_s) > ODOM_YAW_RATE_THRESHOLD ||
                 fabsf(odometry.curvature_per_m) > 0.8f;
             recovery_start = now_hrt;
+            recovery_curve_scan_reversed = false;
             recovery_distance = odometry.distance_mm;
             recovery_back_started = false;
             recovery_back_start_mm = odometry.distance_mm;
@@ -2619,6 +2627,7 @@ void Main(intptr_t exinf)
                 /* Curved-line loss uses a rolling, direction-preserving arc;
                  * avoid brake/pivot/reverse which repeatedly loses the edge. */
                 recovery_soft = false;
+                recovery_curve_scan_reversed = false;
                 recovery_hard_start = now_hrt;
             }
             pid_initialized = false;
@@ -2795,13 +2804,22 @@ void Main(intptr_t exinf)
                  * confirmed side evidence is stronger than the stale turn
                  * direction captured when recovery began. Reverse the arc
                  * direction captured when recovery began, once the side estimate is trusted. */
-                if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE &&
+                if (!recovery_curve_scan_reversed &&
+                    side_confidence >= LINE_SIDE_SCAN_CONFIDENCE &&
                     line_side != 0 &&
                     recovery_direction != (float)line_side) {
                     recovery_direction = (float)line_side;
                     syslog(LOG_NOTICE,
                            "BOUNDARY curve scan reversed dir=%ld conf=%ld",
                            (long)recovery_direction, (long)side_confidence);
+                }
+                if (!recovery_curve_scan_reversed &&
+                    recovery_us >= RECOVERY_CURVE_REVERSE_US) {
+                    recovery_direction = -recovery_direction;
+                    recovery_curve_scan_reversed = true;
+                    syslog(LOG_NOTICE,
+                           "BOUNDARY curve scan alternate dir=%ld",
+                           (long)recovery_direction);
                 }
                 recovery_stage = 1U;
                 const int32_t turn = RECOVERY_SOFT_SPEED;
@@ -2826,8 +2844,10 @@ void Main(intptr_t exinf)
                   recovery_direction != (float)line_side &&
                   side_confidence >= LINE_SIDE_SOFT_CONFIDENCE))) {
                 recovery_soft = false;
+                recovery_curve_scan_reversed = false;
                 recovery_hard_start = now_hrt;
                 recovery_back_started = false;
+                recovery_curve_scan_reversed = false;
                 if (side_confidence >= LINE_SIDE_SCAN_CONFIDENCE)
                     recovery_direction = (float)line_side;
                 syslog(LOG_NOTICE,
