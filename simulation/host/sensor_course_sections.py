@@ -27,6 +27,19 @@ def state(left, right):
     return "TRANSITION"
 
 
+def nearest_black_distance(image, x, y, radius_px=20):
+    px, py = math.floor(x + 0.5), math.floor(y + 0.5)
+    best = None
+    for dy in range(-radius_px, radius_px + 1):
+        for dx in range(-radius_px, radius_px + 1):
+            sx, sy = px + dx, py + dy
+            if 0 <= sx < image.width and 0 <= sy < image.height:
+                if image.getpixel((sx, sy)) == (0, 0, 0):
+                    distance = math.hypot(dx, dy)
+                    if best is None or distance < best:
+                        best = distance
+    return None if best is None else round(best, 2)
+
 def intervals(values):
     values = sorted(values)
     if not values:
@@ -144,11 +157,22 @@ def main():
                         }
                         visible = [offset for offset, label in state_by_offset.items()
                                    if label != "BOTH_WHITE"]
+                        center_black_distance = nearest_black_distance(
+                            image, center["x"], center["y"])
+                        left_black_distance = nearest_black_distance(
+                            image, center["x"] + nx * half_px,
+                            center["y"] + ny * half_px)
+                        right_black_distance = nearest_black_distance(
+                            image, center["x"] - nx * half_px,
+                            center["y"] - ny * half_px)
                         summaries.append({
                             "section": section_name,
                             "trajectory_fraction": fraction,
                             "center_px": [round(center["x"], 2), round(center["y"], 2)],
                             "local_heading_image_deg": round(math.degrees(theta), 2),
+                            "center_nearest_black_px": center_black_distance,
+                            "left_sensor_nearest_black_px": left_black_distance,
+                            "right_sensor_nearest_black_px": right_black_distance,
                             "spacing_mm": spacing,
                             "footprint_px": footprint,
                             "visible_intervals_mm": intervals(visible),
