@@ -2791,6 +2791,19 @@ void Main(intptr_t exinf)
             if (recovery_on_curve) {
                 /* Corner recovery: continue forward slowly with a firm arc in
                  * the same direction, rather than stopping and reversing. */
+                /* If the stripe has crossed to the opposite sensor, the
+                 * confirmed side evidence is stronger than the stale turn
+                 * direction captured when recovery began. Reverse the arc
+                 * only after the opposite edge has passed the confidence gate. */
+                if (opposite &&
+                    side_confidence >= LINE_SIDE_SCAN_CONFIDENCE &&
+                    line_side != 0 &&
+                    recovery_direction != (float)line_side) {
+                    recovery_direction = (float)line_side;
+                    syslog(LOG_NOTICE,
+                           "BOUNDARY curve scan reversed dir=%ld conf=%ld",
+                           (long)recovery_direction, (long)side_confidence);
+                }
                 recovery_stage = 1U;
                 const int32_t turn = RECOVERY_SOFT_SPEED;
                 const int32_t correction = recovery_direction > 0.0f ? turn : -turn;
