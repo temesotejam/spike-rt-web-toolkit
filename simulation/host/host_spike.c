@@ -130,7 +130,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
 }
 bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;if(goal_radius>0 && t>400000 && !goal_seen && hypot(x-goal_x,y-goal_y)<=goal_radius){goal_seen=true;goal_press_start=t;}
     return (t>=200000 && t<400000)||(goal_seen && t>=goal_press_start && t-goal_press_start<200000)||(long_mode?(t>=stop_us && t-stop_us<200000):(t>=1200000 && t<1400000));}
-pbio_error_t hub_button_is_pressed(hub_button_t *b){if(!run_mode || returned || control_active){*b=0;return PBIO_SUCCESS;}if(host_select_right && clock_us>=3100000 && clock_us<3200000)*b=HUB_BUTTON_RIGHT;else if(host_select_right && clock_us>=3300000 && clock_us<3500000)*b=HUB_BUTTON_CENTER;else if(!host_select_right && clock_us>=3100000 && clock_us<3300000)*b=HUB_BUTTON_CENTER;else *b=0;return PBIO_SUCCESS;}
+pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=0;if(!run_mode || returned || control_active)return PBIO_SUCCESS;if(host_select_right){if((clock_us>=3100000 && clock_us<3200000)||(clock_us>=3300000 && clock_us<3400000))*b=HUB_BUTTON_LEFT;else if(clock_us>=3500000 && clock_us<3700000)*b=HUB_BUTTON_CENTER;}else if(clock_us>=3100000 && clock_us<3300000)*b=HUB_BUTTON_CENTER;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return 8000;}
 void hub_display_char(char c){if(c=='L')menu_seen=true;if(c=='M')returned=true;}
 void hub_display_number(int8_t n){(void)n;}
