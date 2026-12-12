@@ -114,7 +114,7 @@ def main():
             # Full ordered 1->9 route using the same compiled firmware and host plant.
             subprocess.run([
                 sys.executable, str(HOST/'run_ordered_competition.py'), str(exe),
-                str(ppm), str(ROOT/'simulation/competition_route_waypoints.json'),
+                str(ppm), str(course), str(ROOT/'simulation/competition_route_waypoints.json'),
                 str(ROOT/'simulation/output/ordered_route'),
                 str(ROOT/'simulation/output/ordered_route_firmware'),
             ], check=True, timeout=240)
