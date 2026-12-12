@@ -15,11 +15,11 @@ jobs:
       - run: python simulation/host/reconstruct_course.py simulation/course_regions.json simulation/course_lines_color.png
       - run: mkdir -p simulation/output && python simulation/host/sensor_sweep.py simulation/course_lines_color.png simulation/output/sensor_sweep.csv
       - run: python simulation/host/sensor_geometry_sweep.py simulation/course_lines_color.png simulation/output
-      - run: python simulation/host/compile_check.py
       - run: python simulation/host/extract_fixtures.py simulation/course_lines_color.png simulation/output/fixtures
       - run: python simulation/host/build_ordered_competition_route.py simulation/course_lines_color.png simulation/competition_route_waypoints.json simulation/output/ordered_route
       - run: python simulation/host/competition_route_sensor_oracle.py simulation/course_lines_color.png simulation/output/ordered_route simulation/competition_route_waypoints.json simulation/output/route_sensor_oracle
       - run: python simulation/host/competition_route_section_targets.py simulation/course_lines_color.png simulation/output/ordered_route simulation/output/route_sensor_oracle simulation/competition_route_waypoints.json simulation/output/route_section_targets
+      - run: python simulation/host/compile_check.py
       - run: python simulation/host/god_view_oracle.py simulation/course_lines_color.png simulation/output/fixtures/fixtures.json simulation/output
       - run: python simulation/host/god_view_dynamic_replay.py simulation/course_lines_color.png simulation/output/god_view_oracle_summary.json simulation/output
       - run: python simulation/host/god_view_dynamic_replay.py simulation/course_lines_color.png simulation/output/god_view_oracle_summary.json simulation/output/dynamic_replay_150 --nominal-wheel-dps 150
@@ -37,3 +37,4 @@ jobs:
         with:
           name: line-simulation
           path: simulation/output/
+
