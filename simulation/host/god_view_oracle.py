@@ -226,7 +226,6 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
             'threshold_margin': round(threshold_margin, 3),
             'lateral_observability_per_px': round(gradient, 4),
         })
-        })
     counts = {}
     for label in ("BOTH_WHITE", "BOTH_DARK", "LEFT_DARK_RIGHT_WHITE",
                   "LEFT_WHITE_RIGHT_DARK", "TRANSITION"):
