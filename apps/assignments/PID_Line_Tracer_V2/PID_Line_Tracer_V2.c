@@ -170,6 +170,11 @@
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
 #define LINE_WHITE_THRESHOLD     70.0f
+
+/* Host A/B experiments may override the sign; production default remains +1. */
+#ifndef LINE_STEERING_POLARITY
+#define LINE_STEERING_POLARITY 1.0f
+#endif
 /* Suppress brief reflections/shadows without changing black/white calibration. */
 #define REFLECTION_FILTER_TAU_S  0.015f
 #define LINE_LOSS_CONFIRM_TICKS  15U
@@ -2458,7 +2463,7 @@ void Main(intptr_t exinf)
 
         const line_state_t line_state = classify_line_state(normalized_left, normalized_right);
         set_line_status_light(line_state, right_boundary);
-        const float sign = right_boundary ? -1.0f : 1.0f;
+        const float sign = (right_boundary ? -1.0f : 1.0f) * LINE_STEERING_POLARITY;
         /* Edge-following target: for LEFT mode B must remain white and D
          * dark, placing the physical line edge between the two sensors.
          * Keep this explicit rather than treating the black stripe center as
