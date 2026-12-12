@@ -374,8 +374,9 @@ def main():
         "route_cost_configurations": list(CONFIGS),
         "lateral_offsets_px_tested": [-4.0, -2.0, 0.0, 2.0, 4.0],
         "score_definition": (
-            "100*(1-BOTH_WHITE_fraction)-35*BOTH_DARK_fraction"
-            "-12*TRANSITION_fraction+min(20,median_abs_dD_dy_per_px)"
+            "80*robust_edge_fraction_pm1px + 0.35*median_gradient + "
+            "0.60*p10_gradient + 0.40*median_threshold_margin "
+            "-30*BOTH_WHITE_fraction -25*BOTH_DARK_fraction -20*TRANSITION_fraction"
         ),
         "fixtures": all_results,
     }
