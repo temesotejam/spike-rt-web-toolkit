@@ -196,7 +196,8 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
     forward_px = 35.0 / mm_per_px
     rows = []
     d_values = []
-    lateral_gradients = []\n    headings = []
+    lateral_gradients = []
+    headings = []
     for i, (cx, cy) in enumerate(points):
         before = points[max(0, i - 2)]
         after = points[min(len(points) - 1, i + 2)]
@@ -204,7 +205,8 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
         norm = math.hypot(dx, dy)
         if norm < 1e-9:
             continue
-        fx, fy = dx / norm, dy / norm\n        headings.append(math.atan2(fy, fx))
+        fx, fy = dx / norm, dy / norm
+        headings.append(math.atan2(fy, fx))
         # Left side in image coordinates, consistent with the B-side normal.
         nx, ny = fy, -fx
         # The planned raster route is the desired sensor-row path.
@@ -290,14 +292,16 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
     robust_fraction = sum(row["robust_edge_under_pm1px"] for row in rows) / n
     edge_margins = [row["threshold_margin"] for row in rows if row["state"] in (
         "LEFT_DARK_RIGHT_WHITE", "LEFT_WHITE_RIGHT_DARK")]
-    median_margin = float(np.median(edge_margins)) if edge_margins else 0.0\n    min_speed_ratio = kinematics["minimum_speed_ratio_to_respect_wheel_limit"]
+    median_margin = float(np.median(edge_margins)) if edge_margins else 0.0
+    min_speed_ratio = kinematics["minimum_speed_ratio_to_respect_wheel_limit"]
     # Diagnostic ranking emphasizes stable one-dark/one-white readings,
     # useful lateral sensitivity, and distance from the classification thresholds.
     score = (
         80.0 * robust_fraction
         + 0.35 * median_gradient
         + 0.60 * p10_gradient
-        + 0.40 * median_margin\n        + 10.0 * min_speed_ratio
+        + 0.40 * median_margin
+        + 10.0 * min_speed_ratio
         - 30.0 * fractions["BOTH_WHITE"]
         - 25.0 * fractions["BOTH_DARK"]
         - 20.0 * fractions["TRANSITION"]
@@ -309,7 +313,11 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
         "median_abs_dD_dy_per_px": round(median_gradient, 4),
         "p10_abs_dD_dy_per_px": round(p10_gradient, 4),
         "robust_edge_fraction_under_pm1px": round(robust_fraction, 4),
-        "median_edge_threshold_margin": round(median_margin, 3),\n        "max_curvature_rad_per_m": round(kinematics["max_curvature_rad_per_m"], 4),\n        "minimum_turn_radius_mm": None if kinematics["minimum_turn_radius_mm"] is None else round(kinematics["minimum_turn_radius_mm"], 2),\n        "minimum_speed_ratio_to_respect_wheel_limit": round(min_speed_ratio, 4),\n        "maximum_estimated_wheel_dps": round(kinematics["maximum_estimated_wheel_dps"], 3),
+        "median_edge_threshold_margin": round(median_margin, 3),
+        "max_curvature_rad_per_m": round(kinematics["max_curvature_rad_per_m"], 4),
+        "minimum_turn_radius_mm": None if kinematics["minimum_turn_radius_mm"] is None else round(kinematics["minimum_turn_radius_mm"], 2),
+        "minimum_speed_ratio_to_respect_wheel_limit": round(min_speed_ratio, 4),
+        "maximum_estimated_wheel_dps": round(kinematics["maximum_estimated_wheel_dps"], 3),
         "sensor_observability_score_diagnostic_only": round(score, 3),
     }
 
@@ -420,7 +428,8 @@ def main():
         "mm_per_px_provisional": args.mm_per_px,
         "sensor_spacing_mm_provisional": args.sensor_spacing_mm,
         "sensor_footprint_px": args.footprint_px,
-        "sensor_forward_mm": 35.0,\n        "kinematic_limits": {"wheel_track_mm": 144.0, "wheel_diameter_mm": 88.0, "nominal_straight_wheel_dps": 185.0, "max_wheel_dps": 225.0},
+        "sensor_forward_mm": 35.0,
+        "kinematic_limits": {"wheel_track_mm": 144.0, "wheel_diameter_mm": 88.0, "nominal_straight_wheel_dps": 185.0, "max_wheel_dps": 225.0},
         "calibration": {
             "left_black_white": list(CALIBRATION["left"]),
             "right_black_white": list(CALIBRATION["right"]),
@@ -430,7 +439,8 @@ def main():
         "score_definition": (
             "80*robust_edge_fraction_pm1px + 0.35*median_gradient + "
             "0.60*p10_gradient + 0.40*median_threshold_margin + "
-            "10*minimum_wheel_speed_ratio -30*BOTH_WHITE_fraction " +\n            "-25*BOTH_DARK_fraction -20*TRANSITION_fraction"
+            "10*minimum_wheel_speed_ratio -30*BOTH_WHITE_fraction " +
+            "-25*BOTH_DARK_fraction -20*TRANSITION_fraction"
         ),
         "fixtures": all_results,
     }
