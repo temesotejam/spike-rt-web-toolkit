@@ -110,6 +110,14 @@ def main():
             print('SENSOR GEOMETRY COMPETITION A/B', json.dumps(
                 {key: {name: value for name, value in result.items() if name != 'details'}
                  for key, result in geometry_results.items()}, indent=2))
+
+            # Full ordered 1->9 route using the same compiled firmware and host plant.
+            subprocess.run([
+                sys.executable, str(HOST/'run_ordered_competition.py'), str(exe),
+                str(ppm), str(ROOT/'simulation/competition_route_waypoints.json'),
+                str(ROOT/'simulation/output/ordered_route'),
+                str(ROOT/'simulation/output/ordered_route_firmware'),
+            ], check=True, timeout=240)
             return
         print("COMPETITION NOT RUN: missing original course PNG")
         long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
