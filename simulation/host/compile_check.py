@@ -1,5 +1,7 @@
 """Compile the unmodified firmware against host-only API declarations."""
 from pathlib import Path
+import os
+import json
 import subprocess
 import tempfile
 
@@ -39,14 +41,34 @@ def main():
         assert 'stopped by force sensor C' in plant.stderr
         course = ROOT / "simulation/course_lines_color.png"
         if course.exists():
-            out = ROOT / "simulation/output/competition"
-            out.mkdir(parents=True, exist_ok=True)
             ppm = inc / "course.ppm"
             fixtures = inc / "fixtures"
             import sys
             subprocess.run([sys.executable,str(HOST/"prepare_course.py"),str(course),str(ppm)],check=True)
             subprocess.run([sys.executable,str(HOST/"extract_fixtures.py"),str(course),str(fixtures)],check=True)
-            subprocess.run([sys.executable,str(HOST/"run_fixtures.py"),str(exe),str(course),str(ppm),str(fixtures/"fixtures.json"),str(out)],check=True)
+
+            # A/B test current 24 mm baseline against the 20 mm candidate.
+            geometry_results = {}
+            for spacing_mm in (24, 20):
+                out = ROOT / ("simulation/output/competition_spacing_" + str(spacing_mm) + "mm")
+                scenario_env = os.environ.copy()
+                scenario_env["HOST_SENSOR_CENTER_SPACING_MM"] = str(spacing_mm)
+                subprocess.run(
+                    [sys.executable, str(HOST/"run_fixtures.py"), str(exe),
+                     str(course), str(ppm), str(fixtures/"fixtures.json"), str(out)],
+                    check=True, env=scenario_env)
+                metrics = json.loads((out / "competition_metrics.json").read_text())
+                geometry_results[str(spacing_mm)] = {
+                    "checkpoint_passes": sum(1 for item in metrics.values() if item["checkpoint"]),
+                    "line_lost": sum(1 for item in metrics.values() if item["line_lost"]),
+                    "scenario_count": len(metrics),
+                    "details": metrics,
+                }
+            comparison = ROOT / "simulation/output/sensor_geometry_competition_comparison.json"
+            comparison.write_text(json.dumps(geometry_results, indent=2) + chr(10))
+            print("SENSOR GEOMETRY COMPETITION A/B", json.dumps(
+                {key: {name: value for name, value in result.items() if name != "details"}
+                 for key, result in geometry_results.items()}, indent=2))
             return
         print("COMPETITION NOT RUN: missing original course PNG")
         long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
