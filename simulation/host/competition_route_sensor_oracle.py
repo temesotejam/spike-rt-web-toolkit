@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from sensor_sweep import CALIBRATION, firmware_reflection
 
 
-OFFSETS_PX = (-4.0, -2.0, 0.0, 2.0, 4.0)
+OFFSETS_PX = tuple(float(x) for x in range(-6, 7))
 FOOTPRINT_PX = 3
 SPACING_MM = 24.0
 MM_PER_PX = 4.0
@@ -55,9 +55,10 @@ def classify(left, right):
     return "TRANSITION"
 
 
-def evaluate(image, rows, offset_px):
+def evaluate(image, track_mask, rows, offset_px):
     records = []
     robust_count = 0
+    inside_track_count = 0
     for i, row in enumerate(rows):
         cx, cy = float(row["x_px"]), float(row["y_px"])
         heading = math.radians(float(row["heading_image_deg"]))
@@ -66,6 +67,9 @@ def evaluate(image, rows, offset_px):
         # Shift the chassis center; sensor row remains 35 mm ahead of it.
         robot_x = cx + nx * offset_px
         robot_y = cy + ny * offset_px
+        rx, ry = math.floor(robot_x + 0.5), math.floor(robot_y + 0.5)
+        inside_track = (0 <= ry < track_mask.shape[0] and 0 <= rx < track_mask.shape[1] and bool(track_mask[ry, rx]))
+        inside_track_count += int(inside_track)
         sensor_x = robot_x + fx * SENSOR_FORWARD_MM / MM_PER_PX
         sensor_y = robot_y + fy * SENSOR_FORWARD_MM / MM_PER_PX
         half = SPACING_MM / (2.0 * MM_PER_PX)
@@ -104,6 +108,7 @@ def evaluate(image, rows, offset_px):
             "state_minus_1px": perturb_states[0],
             "state_plus_1px": perturb_states[1],
             "robust_edge_pm1px": int(robust),
+            "robot_center_inside_track": int(inside_track),
         })
 
     n = max(1, len(records))
@@ -112,11 +117,13 @@ def evaluate(image, rows, offset_px):
         "LEFT_WHITE_RIGHT_DARK", "TRANSITION")}
     fractions = {k: v/n for k,v in counts.items()}
     robust_fraction = robust_count/n
+    inside_fraction = inside_track_count/n
     score = (
         100.0*robust_fraction
         - 45.0*fractions["BOTH_WHITE"]
         - 25.0*fractions["BOTH_DARK"]
         - 15.0*fractions["TRANSITION"]
+        - 80.0*(1.0-inside_fraction)
     )
     return records, {
         "offset_px": offset_px,
@@ -125,6 +132,7 @@ def evaluate(image, rows, offset_px):
         "state_counts": counts,
         "state_fractions": {k: round(v,4) for k,v in fractions.items()},
         "robust_edge_fraction_pm1px": round(robust_fraction,4),
+        "robot_center_inside_track_fraction": round(inside_fraction,4),
         "score_diagnostic_only": round(score,3),
     }
 
@@ -135,6 +143,8 @@ def main():
     waypoints = json.loads(Path(sys.argv[3]).read_text())
     output = Path(sys.argv[4])
     output.mkdir(parents=True, exist_ok=True)
+    rgb = np.asarray(image)
+    track_mask = np.all(rgb == (0,0,0), axis=2) | np.all(rgb == (21,112,184), axis=2)
     overview = image.copy()
     draw = ImageDraw.Draw(overview)
     result = {
@@ -160,7 +170,7 @@ def main():
         route_rows = read_route(route_dir / f"{route_name}_ordered_route.csv")
         candidates = []
         for offset in OFFSETS_PX:
-            records, metrics = evaluate(image, route_rows, offset)
+            records, metrics = evaluate(image, track_mask, route_rows, offset)
             filename = f"{route_name}_offset_{offset:+.1f}px_sensor_trace.csv"
             with (output / filename).open("w", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=list(records[0].keys()))
@@ -188,7 +198,8 @@ def main():
 
     result["score_definition"] = (
         "100*robust_edge_fraction_pm1px -45*BOTH_WHITE_fraction "
-        "-25*BOTH_DARK_fraction -15*TRANSITION_fraction"
+        "-25*BOTH_DARK_fraction -15*TRANSITION_fraction "
+        "-80*robot_center_outside_track_fraction"
     )
     (output / "competition_route_sensor_oracle.json").write_text(
         json.dumps(result, indent=2) + chr(10))
