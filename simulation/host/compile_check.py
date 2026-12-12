@@ -65,7 +65,7 @@ def main():
             # Controlled host-only comparisons: baseline, spacing, then footprint.
             # Firmware source and PID gains remain unchanged.
             geometry_results = {}
-            scenarios = ((24, 3), (20, 3), (24, 5))
+            scenarios = ((24, 3), (20, 3), (24, 5), (24, 1))
             for spacing_mm, footprint_px in scenarios:
                 key = str(spacing_mm) + 'mm_' + str(footprint_px) + 'px'
                 out = ROOT / ('simulation/output/competition_' + key)
