@@ -58,7 +58,9 @@ def segment_metrics(rows, lo, hi):
         "sample_count": len(subset),
         "state_counts": counts,
         "robust_edge_fraction_pm1px": robust,
-        "robot_center_inside_track_fraction_diagnostic_only": inside,\n        "median_abs_dD_dy_per_px": median_gradient,\n        "p10_abs_dD_dy_per_px": p10_gradient,
+        "robot_center_inside_track_fraction_diagnostic_only": inside,
+        "median_abs_dD_dy_per_px": median_gradient,
+        "p10_abs_dD_dy_per_px": p10_gradient,
         "D_median": sorted(d_values)[len(d_values)//2],
         "D_p10": sorted(d_values)[int(0.1*(len(d_values)-1))],
         "D_p90": sorted(d_values)[int(0.9*(len(d_values)-1))],
@@ -143,7 +145,9 @@ def main():
                 "S_median": metrics["S_median"],
                 "score": round(metrics["score"],3),
                 "robust_edge_fraction_pm1px": round(metrics["robust_edge_fraction_pm1px"],4),
-                "robot_center_inside_track_fraction_diagnostic_only": round(metrics["robot_center_inside_track_fraction_diagnostic_only"],4),\n                "median_abs_dD_dy_per_px": round(metrics["median_abs_dD_dy_per_px"],4),\n                "p10_abs_dD_dy_per_px": round(metrics["p10_abs_dD_dy_per_px"],4),
+                "robot_center_inside_track_fraction_diagnostic_only": round(metrics["robot_center_inside_track_fraction_diagnostic_only"],4),
+                "median_abs_dD_dy_per_px": round(metrics["median_abs_dD_dy_per_px"],4),
+                "p10_abs_dD_dy_per_px": round(metrics["p10_abs_dD_dy_per_px"],4),
                 "state_counts": metrics["state_counts"],
             })
             chosen_rows = candidate_rows[(i, offset)]
