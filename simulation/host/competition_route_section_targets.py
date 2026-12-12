@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from PIL import Image, ImageDraw
 
 
-OFFSETS = tuple(float(x) for x in range(-6, 7))
+OFFSETS = (-2.0, -1.0, 0.0, 1.0, 2.0)
 SMOOTHNESS_PENALTY_PER_PX = 4.0
 
 
@@ -43,9 +43,13 @@ def segment_metrics(rows, lo, hi):
     fractions = {key: value/n for key,value in counts.items()}
     robust = sum(int(row["robust_edge_pm1px"]) for row in subset)/n
     inside = sum(int(row["robot_center_inside_track"]) for row in subset)/n
+    gradients = [float(row["abs_dD_dy_per_px"]) for row in subset]
+    median_gradient = sorted(gradients)[len(gradients)//2]
+    p10_gradient = sorted(gradients)[int(0.1*(len(gradients)-1))]
     score = (
-        100*robust - 45*fractions["BOTH_WHITE"] - 25*fractions["BOTH_DARK"]
-        - 15*fractions["TRANSITION"] - 80*(1-inside)
+        70*robust + 0.50*median_gradient + 0.70*p10_gradient
+        - 45*fractions["BOTH_WHITE"] - 20*fractions["BOTH_DARK"]
+        - 20*fractions["TRANSITION"]
     )
     d_values = [float(row["D"]) for row in subset]
     s_values = [float(row["S"]) for row in subset]
@@ -54,7 +58,7 @@ def segment_metrics(rows, lo, hi):
         "sample_count": len(subset),
         "state_counts": counts,
         "robust_edge_fraction_pm1px": robust,
-        "robot_center_inside_track_fraction": inside,
+        "robot_center_inside_track_fraction_diagnostic_only": inside,\n        "median_abs_dD_dy_per_px": median_gradient,\n        "p10_abs_dD_dy_per_px": p10_gradient,
         "D_median": sorted(d_values)[len(d_values)//2],
         "D_p10": sorted(d_values)[int(0.1*(len(d_values)-1))],
         "D_p90": sorted(d_values)[int(0.9*(len(d_values)-1))],
@@ -139,7 +143,7 @@ def main():
                 "S_median": metrics["S_median"],
                 "score": round(metrics["score"],3),
                 "robust_edge_fraction_pm1px": round(metrics["robust_edge_fraction_pm1px"],4),
-                "robot_center_inside_track_fraction": round(metrics["robot_center_inside_track_fraction"],4),
+                "robot_center_inside_track_fraction_diagnostic_only": round(metrics["robot_center_inside_track_fraction_diagnostic_only"],4),\n                "median_abs_dD_dy_per_px": round(metrics["median_abs_dD_dy_per_px"],4),\n                "p10_abs_dD_dy_per_px": round(metrics["p10_abs_dD_dy_per_px"],4),
                 "state_counts": metrics["state_counts"],
             })
             chosen_rows = candidate_rows[(i, offset)]
