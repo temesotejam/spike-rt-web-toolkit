@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 
 
 OFFSETS = (-2.0, -1.0, 0.0, 1.0, 2.0)
-SMOOTHNESS_PENALTY_PER_PX = 4.0
+SMOOTHNESS_PENALTY_PER_PX = 10.0
 
 
 def read_csv(path):
@@ -61,10 +61,10 @@ def segment_metrics(rows, lo, hi):
         "robot_center_inside_track_fraction_diagnostic_only": inside,
         "median_abs_dD_dy_per_px": median_gradient,
         "p10_abs_dD_dy_per_px": p10_gradient,
-        "D_median": sorted(d_values)[len(d_values)//2],
-        "D_p10": sorted(d_values)[int(0.1*(len(d_values)-1))],
-        "D_p90": sorted(d_values)[int(0.9*(len(d_values)-1))],
-        "S_median": sorted(s_values)[len(s_values)//2],
+        "D_observation_median": sorted(d_values)[len(d_values)//2],
+        "D_observation_p10": sorted(d_values)[int(0.1*(len(d_values)-1))],
+        "D_observation_p90": sorted(d_values)[int(0.9*(len(d_values)-1))],
+        "S_ref_median": sorted(s_values)[len(s_values)//2],
     }
 
 
@@ -131,7 +131,8 @@ def main():
 
         for i, offset in enumerate(selected):
             metrics = table[i][offset]
-            d_ref = metrics["D_median"]
+            d_observation = metrics["D_observation_median"]
+            s_ref = metrics["S_ref_median"]
             legs.append({
                 "from_marker": numbered[i]["number"],
                 "to_marker": numbered[i+1]["number"],
@@ -139,10 +140,13 @@ def main():
                 "end_sample_index": marker_indices[i+1],
                 "selected_lateral_offset_px": offset,
                 "selected_lateral_offset_mm_provisional": offset*4.0,
-                "D_ref_median": d_ref,
-                "D_ref_p10": metrics["D_p10"],
-                "D_ref_p90": metrics["D_p90"],
-                "S_median": metrics["S_median"],
+                "D_observation_median": d_observation,
+                "S_ref_target": 100.0,
+                "S_ref_median_observed": s_ref,
+                "firmware_edge_error_median": round((s_ref-100.0)/2.0,3),
+                "D_observation_p10": metrics["D_observation_p10"],
+                "D_observation_p90": metrics["D_observation_p90"],
+                "S_ref_median_observed": metrics["S_ref_median"],
                 "score": round(metrics["score"],3),
                 "robust_edge_fraction_pm1px": round(metrics["robust_edge_fraction_pm1px"],4),
                 "robot_center_inside_track_fraction_diagnostic_only": round(metrics["robot_center_inside_track_fraction_diagnostic_only"],4),
@@ -166,17 +170,17 @@ def main():
     for ax, route_name in zip(axes, ("left_route", "right_route")):
         legs = final["routes"][route_name]["legs"]
         x = [f'{leg["from_marker"]}->{leg["to_marker"]}' for leg in legs]
-        y = [leg["D_ref_median"] for leg in legs]
+        y = [leg["firmware_edge_error_median"] for leg in legs]
         offsets = [leg["selected_lateral_offset_px"] for leg in legs]
         ax.plot(x, y, marker="o")
         for i, offset in enumerate(offsets):
             ax.annotate(f"{offset:+.0f}px", (i, y[i]), textcoords="offset points", xytext=(0,8), ha="center")
-        ax.set_ylabel("D_ref = L-R")
+        ax.set_ylabel("Firmware edge error = (S-100)/2")
         ax.set_title(route_name)
         ax.grid(True)
     axes[-1].set_xlabel("Ordered competition leg")
     fig.tight_layout()
-    fig.savefig(output_dir / "competition_route_D_ref_schedule.png", dpi=150)
+    fig.savefig(output_dir / "competition_route_S_ref_schedule.png", dpi=150)
     plt.close(fig)
     print("SECTIONWISE D_REF", json.dumps(final, indent=2))
 
