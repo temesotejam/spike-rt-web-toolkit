@@ -1,0 +1,88 @@
+# God-view path and line-sensor observability oracle — 2026-12-12
+
+## Status
+
+- Repository: `temesotejam/spike-rt-web-toolkit`
+- Branch: `simulation`
+- Workflow: Run #151
+- Commit: `f90c63b49856c82067411636b4daf8ad74f3bc74`
+- Artifact: `16607539253`
+- Result: success
+- Main: untouched
+
+This is the first offline "god-view" oracle milestone. It is a geometric path-planning and sensor-observation study, not a robot-dynamics simulation and not a deployable controller.
+
+## Method
+
+The oracle reads the reconstructed full-course raster and the 12 existing fixture start/goal pairs. It plans a path over connected black and blue pixels using A* with three path-cost variants:
+
+1. `centerline`: stronger preference for the interior of the marking.
+2. `edge_tolerant`: weaker edge-clearance preference.
+3. `blue_cautious`: stronger cost for travelling through blue pixels.
+
+For each planned path, it generates five parallel sensor-row candidates at lateral offsets -4, -2, 0, +2, +4 px. At the provisional 4 mm/px scale, these are -16, -8, 0, +8, +16 mm. That produces 15 candidates per fixture and 180 candidate paths total.
+
+The path represents the desired sensor row, not the chassis reference point. The chassis reference point is placed 35 mm behind the sensor row along the local tangent, matching the host model's forward sensor mounting. The virtual B/D sensors are then placed at +/-12 mm from the sensor-row center, using the existing 3x3 raster sample and per-port calibration values.
+
+For every path sample, the oracle records:
+- chassis reference position and sensor-row position,
+- heading,
+- left/right raw and normalized reflectance,
+- difference `D=L-R` and sum `S=L+R`,
+- discrete state (both white, both dark, left-dark/right-white, left-white/right-dark, transition),
+- sensor state after +/-1 px lateral perturbation,
+- local `|dD/dy|` and distance from classification thresholds.
+
+The +/-1 px perturbation equals +/-4 mm under the current provisional raster scale. It is used as a local robustness probe, not as a claim about real-world sensor noise.
+
+## Ranking metric
+
+Candidates are ranked by a diagnostic score:
+
+`80*robust_edge_fraction + 0.35*median_gradient + 0.60*p10_gradient + 0.40*median_threshold_margin - 30*BOTH_WHITE_fraction - 25*BOTH_DARK_fraction - 20*TRANSITION_fraction`
+
+A robust edge sample means the base state is one-dark/one-white and remains the same state under both +/-1 px lateral perturbations. The metric deliberately rewards sensor readings that are easy to classify and remain classifiable after a small position error.
+
+This score is only a ranking aid. It is not a mathematically validated optimality criterion and its weights must be calibrated against physical sensor noise and real robot motion.
+
+## Selected sensor-friendly offsets
+
+The following is the top-ranked geometric candidate per fixture. Offset is relative to the raster path centerline, positive toward the B-side normal.
+
+| Fixture | Route cost | Selected offset | Robust edge fraction | Transition samples | BOTH_WHITE | Median `|dD/dy|` per px |
+|---|---|---:|---:|---:|---:|---:|
+| R_straight | centerline | -16 mm | 1.000 | 0 | 0 | 16.61 |
+| R_outer_corner | centerline | -16 mm | 0.918 | 1 | 0 | 16.61 |
+| R_large_curve | centerline | -8 mm | 0.824 | 2 | 0 | 16.61 |
+| R_small_curve | centerline | -16 mm | 0.903 | 0 | 0 | 16.61 |
+| R_outer_blue_junction | centerline | +16 mm | 0.773 | 2 | 1 | 16.57 |
+| R_inner_blue_junction | blue_cautious | +8 mm | 0.484 | 27 | 1 | 12.75 |
+| L_straight | centerline | -16 mm | 1.000 | 0 | 0 | 16.61 |
+| L_outer_corner | centerline | +16 mm | 0.945 | 1 | 0 | 16.57 |
+| L_large_curve | centerline | +8 mm | 0.818 | 1 | 0 | 16.57 |
+| L_small_curve | centerline | -8 mm | 0.903 | 0 | 0 | 16.61 |
+| L_outer_blue_junction | edge_tolerant | -8 mm | 0.764 | 4 | 0 | 16.61 |
+| L_inner_blue_junction | blue_cautious | -8 mm | 0.394 | 29 | 1 | 13.39 |
+
+## Main findings
+
+1. A one-dark/one-white sensor pattern is geometrically achievable over most straight, corner, and curve fixtures. The best candidates often use a non-zero lateral offset rather than placing the sensor-pair midpoint directly over the marking centerline.
+2. The selected offsets differ between left/right mirrored fixtures. The controller should therefore express the target in a body-relative signed convention (B-side/D-side), not hard-code one global image direction.
+3. Inner-blue-junction sections remain the least observable. Their best candidates still have many TRANSITION samples and only about 39–48% robust edge samples under +/-1 px perturbation. This suggests that junction topology/color mixing, rather than a single global offset, will need special treatment.
+4. The oracle uses known course geometry to select the route. The real controller will not have this map or oracle path at runtime; it must infer the target behavior from the sensor history and other permitted onboard measurements.
+5. The 8–16 mm selected offsets are provisional image-to-mm conversions. They must not be transferred directly to hardware before the course scale, sensor spacing, and optical footprint are measured.
+
+## Important limitations
+
+- A* plans over a 2D raster, not a dynamic differential-drive model.
+- The planned path has not yet been checked for wheel-speed, yaw-rate, acceleration, or curvature feasibility.
+- Start/goal pairs remain fixture test conditions; the oracle is not yet a complete competition lap planner.
+- Blue pixels are allowed in the planning graph with configurable cost. The oracle does not yet encode the competition's full semantic route rules.
+- Sensor calibration values are the current host defaults. Real sensor noise, ambient light, sensor height, floor reflectance, and timing/latency are not modeled.
+- The path ranking is based on static raster sampling. It does not prove that a real robot can maintain the selected offset.
+
+## Next step
+
+Convert the selected sensor-row paths into feasible chassis trajectories with bounded curvature, yaw rate, wheel speed, and acceleration. Then replay those trajectories through the same raster sensor model and add controlled noise/latency. Compare the ideal sensor traces with the actual firmware traces to derive a realistic target `D_ref` and its allowed range by course section.
+
+Only after that should the oracle-derived target be transferred into the PID controller. Keep the current firmware baseline unchanged during this next study.
