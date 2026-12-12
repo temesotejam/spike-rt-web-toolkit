@@ -1,0 +1,200 @@
+"""Build the approved 1->9 competition route from ordered raster waypoints.
+
+Unlike the earlier fixture oracle, this planner never solves an unconstrained
+start-to-goal shortcut. It solves each consecutive ordered waypoint leg and
+joins them in the declared competition order.
+"""
+import csv
+import heapq
+import json
+import math
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+
+NEIGHBORS = (
+    (-1, -1, math.sqrt(2)), (0, -1, 1.0), (1, -1, math.sqrt(2)),
+    (-1, 0, 1.0),                         (1, 0, 1.0),
+    (-1, 1, math.sqrt(2)),  (0, 1, 1.0),  (1, 1, math.sqrt(2)),
+)
+
+
+def snap(mask, point, radius=24):
+    x, y = map(int, point)
+    if 0 <= x < mask.shape[1] and 0 <= y < mask.shape[0] and mask[y, x]:
+        return (x, y), 0.0
+    best = None
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            px, py = x + dx, y + dy
+            if 0 <= px < mask.shape[1] and 0 <= py < mask.shape[0] and mask[py, px]:
+                d = math.hypot(dx, dy)
+                if best is None or d < best[0]:
+                    best = (d, px, py)
+    if best is None:
+        raise ValueError(f"No black/blue route pixel near waypoint {point}")
+    if best[0] > 8:
+        raise ValueError(f"Waypoint {point} snaps {best[0]:.1f}px; anchor needs review")
+    return (best[1], best[2]), best[0]
+
+
+def ordered_astar(mask, clearance, blue, start, goal, edge_weight=1.0, blue_penalty=0.15):
+    h, w = mask.shape
+    si, gi = start[1] * w + start[0], goal[1] * w + goal[0]
+    queue = [(math.hypot(goal[0]-start[0], goal[1]-start[1]), 0.0, si)]
+    costs, parent = {si: 0.0}, {}
+    while queue:
+        _, cost, index = heapq.heappop(queue)
+        if cost != costs.get(index):
+            continue
+        if index == gi:
+            break
+        x, y = index % w, index // w
+        for dx, dy, step in NEIGHBORS:
+            nx, ny = x + dx, y + dy
+            if not (0 <= nx < w and 0 <= ny < h and mask[ny, nx]):
+                continue
+            # Prefer the middle of the raster line band, but allow a smooth
+            # edge-following path. Blue connector pixels remain traversable.
+            edge_cost = edge_weight / max(0.5, float(clearance[ny, nx]))
+            color_cost = blue_penalty if blue[ny, nx] else 0.0
+            new_cost = cost + step * (1.0 + edge_cost + color_cost)
+            ni = ny * w + nx
+            if new_cost < costs.get(ni, float("inf")):
+                costs[ni] = new_cost
+                parent[ni] = index
+                heuristic = math.hypot(goal[0]-nx, goal[1]-ny)
+                heapq.heappush(queue, (new_cost + heuristic, new_cost, ni))
+    if gi not in costs:
+        raise ValueError(f"No ordered route leg from {start} to {goal}")
+    path, cursor = [], gi
+    while cursor != si:
+        path.append((cursor % w, cursor // w))
+        cursor = parent[cursor]
+    path.append(start)
+    path.reverse()
+    return path
+
+
+def smooth(points, radius=3):
+    p = np.asarray(points, dtype=float)
+    out = p.copy()
+    for i in range(radius, len(p)-radius):
+        out[i] = np.mean(p[i-radius:i+radius+1], axis=0)
+    return out
+
+
+def resample(points, step=1.0):
+    delta = np.diff(points, axis=0)
+    lengths = np.hypot(delta[:, 0], delta[:, 1])
+    cumulative = np.concatenate(([0.0], np.cumsum(lengths)))
+    if cumulative[-1] <= 0:
+        raise ValueError("Empty route")
+    distances = np.arange(0, cumulative[-1], step)
+    if not len(distances) or distances[-1] < cumulative[-1]:
+        distances = np.append(distances, cumulative[-1])
+    return np.column_stack((
+        np.interp(distances, cumulative, points[:, 0]),
+        np.interp(distances, cumulative, points[:, 1]),
+    ))
+
+
+def main():
+    image_path, waypoints_path, output_dir = map(Path, sys.argv[1:])
+    image = Image.open(image_path).convert("RGB")
+    rgb = np.asarray(image)
+    black = np.all(rgb == (0, 0, 0), axis=2)
+    blue = np.all(rgb == (21, 112, 184), axis=2)
+    mask = black | blue
+    clearance = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    definitions = json.loads(waypoints_path.read_text())
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    overview = image.copy()
+    draw = ImageDraw.Draw(overview)
+    all_routes = {}
+    for route_name, items in definitions["routes"].items():
+        snapped = []
+        snap_records = []
+        for item in items:
+            point, error = snap(mask, item["point_px"])
+            snapped.append(point)
+            snap_records.append({
+                "name": item["name"],
+                "number": item.get("number"),
+                "requested_px": item["point_px"],
+                "snapped_px": list(point),
+                "snap_error_px": round(error, 3),
+            })
+
+        full = []
+        leg_metrics = []
+        for i in range(len(snapped)-1):
+            leg = ordered_astar(mask, clearance, blue, snapped[i], snapped[i+1])
+            if full and leg[0] == full[-1]:
+                leg = leg[1:]
+            full.extend(leg)
+            leg_metrics.append({
+                "from": items[i]["name"],
+                "to": items[i+1]["name"],
+                "raster_points": len(leg),
+                "length_px": round(sum(
+                    math.hypot(leg[j][0]-leg[j-1][0], leg[j][1]-leg[j-1][1])
+                    for j in range(1, len(leg))), 3),
+            })
+
+        points = resample(smooth(full))
+        csv_path = output_dir / f"{route_name}_ordered_route.csv"
+        with csv_path.open("w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["sample_index", "x_px", "y_px", "heading_image_deg"])
+            for i, (x, y) in enumerate(points):
+                before, after = points[max(0, i-2)], points[min(len(points)-1, i+2)]
+                heading = math.degrees(math.atan2(after[1]-before[1], after[0]-before[0]))
+                writer.writerow([i, round(float(x), 3), round(float(y), 3), round(heading, 3)])
+
+        color = (220, 35, 125) if route_name == "left_route" else (0, 150, 210)
+        xy = [(int(round(x)), int(round(y))) for x, y in points]
+        draw.line(xy, fill=color, width=3)
+        for item, point in zip(items, snapped):
+            x, y = point
+            if item.get("number") is not None:
+                draw.ellipse((x-11, y-11, x+11, y+11), fill=(255,255,255), outline=color, width=2)
+                draw.text((x-4, y-7), str(item["number"]), fill=(0,0,0))
+        all_routes[route_name] = {
+            "waypoint_snaps": snap_records,
+            "legs": leg_metrics,
+            "sample_count": len(points),
+            "length_px": round(sum(
+                math.hypot(points[i,0]-points[i-1,0], points[i,1]-points[i-1,1])
+                for i in range(1,len(points))), 3),
+            "route_csv": csv_path.name,
+        }
+
+    overview_path = output_dir / "competition_ordered_route.png"
+    overview.save(overview_path)
+    summary = {
+        "status": "ordered_waypoint_route_not_unconstrained_astar",
+        "source_waypoints": str(waypoints_path),
+        "course_image_size_px": list(image.size),
+        "route_order": "1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9",
+        "traversable_colors": ["black", "blue"],
+        "routes": all_routes,
+        "limitations": [
+            "Waypoint coordinates were transcribed from the user-approved route illustration.",
+            "Raster snapping and A* only connect consecutive ordered waypoints; route sequence is fixed.",
+            "The output is a geometric reference, not a dynamic or closed-loop robot trajectory.",
+            "Image-to-mm scale and exact sensor mounting calibration remain provisional."
+        ],
+    }
+    (output_dir / "competition_ordered_route.json").write_text(
+        json.dumps(summary, indent=2) + chr(10))
+    print("ORDERED COMPETITION ROUTE", json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
