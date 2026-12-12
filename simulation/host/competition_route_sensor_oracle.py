@@ -162,7 +162,8 @@ def main():
     overview = image.copy()
     draw = ImageDraw.Draw(overview)
     result = {
-        "status": "fixed_competition_sensor_row_route_offset_sweep",\n        "route_points_represent": "desired sensor-row centerline; chassis reference trails 35 mm behind",
+        "status": "fixed_competition_sensor_row_route_offset_sweep",
+        "route_points_represent": "desired sensor-row centerline; chassis reference trails 35 mm behind",
         "route_order": "1->2->3->4->5->6->7->8->9",
         "fixed_sensor_geometry": {
             "spacing_mm": SPACING_MM,
