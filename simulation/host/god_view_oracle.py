@@ -254,7 +254,9 @@ def evaluate_candidate(image, points, footprint, spacing_mm, mm_per_px):
         "state_counts": counts,
         "state_fractions": {k: round(v, 4) for k, v in fractions.items()},
         "median_abs_dD_dy_per_px": round(median_gradient, 4),
-        "p10_abs_dD_dy_per_px": round(p10_gradient, 4),\n        "robust_edge_fraction_under_pm1px": round(robust_fraction, 4),\n        "median_edge_threshold_margin": round(median_margin, 3),
+        "p10_abs_dD_dy_per_px": round(p10_gradient, 4),
+        "robust_edge_fraction_under_pm1px": round(robust_fraction, 4),
+        "median_edge_threshold_margin": round(median_margin, 3),
         "sensor_observability_score_diagnostic_only": round(score, 3),
     }
 
