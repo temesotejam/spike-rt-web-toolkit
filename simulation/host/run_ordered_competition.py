@@ -65,7 +65,7 @@ def main():
             str(gx), str(gy), str(radius), str(max_duration),
         ]
         env = os.environ.copy()
-        env["HOST_FAST_SIM"] = "1"
+        env.pop("HOST_FAST_SIM", None)
         env["HOST_SENSOR_CENTER_SPACING_MM"] = "24"
         env["HOST_SENSOR_FOOTPRINT_PX"] = "3"
         env["HOST_BOUNDARY_MODE"] = "RIGHT" if route_name == "right_route" else "LEFT"
@@ -104,7 +104,7 @@ def main():
                 point[0]-reference[index][0], point[1]-reference[index][1]))
 
         checkpoint = "HOST CHECKPOINT 1" in run.stdout
-        boundary_mode = "RIGHT" if "boundary=RIGHT" in run.stderr else "LEFT"
+        boundary_mode = "RIGHT" if "boundary=RIGHT" in run.stderr else "LEFT" if "boundary=LEFT" in run.stderr else "UNKNOWN"
         duration = traces[-1][0] / 1e6 if traces else 0.0
         summary[route_name] = {
             "boundary_mode_reported": boundary_mode,
@@ -135,7 +135,8 @@ def main():
     overview.save(output_dir / "ordered_route_firmware_overlay.png")
     print("ORDERED ROUTE FIRMWARE RUN", json.dumps(summary, indent=2))
     if any(item["host_exit_code"] != 0 or item["trace_samples"] == 0
-           for item in summary.values()):
+           or item["boundary_mode_reported"] != ("RIGHT" if name == "right_route" else "LEFT")
+           for name, item in summary.items()):
         raise SystemExit(1)
 
 
