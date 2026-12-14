@@ -2503,11 +2503,11 @@ void Main(intptr_t exinf)
             blue_branch_direction = blue_left != blue_right ?
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
+            ++blue_branch_event_count;
             /* First-pass right exit polarity is a host A/B parameter. */
             if (blue_branch_event_count == 3U && right_boundary) {
                 blue_branch_direction *= BLUE_BRANCH_RIGHT_EXIT_POLARITY;
             }
-            ++blue_branch_event_count;
             /* On the mirrored right route, event 3 is the FIRST pass at
              * the small-loop exit connector. If the branch is missed, the
              * robot loops around and detects this same mark again as events
