@@ -227,8 +227,8 @@ def main():
                 # the selected sensor-edge schedule to the chassis trajectory.
                 profile = -profile
             if mode == "sectionwise_original_sign":
-                # Retain the pre-fix behavior as an A/B reference.
-                profile = -make_profile(len(path), "sectionwise", legs)
+                # Retain the pre-fix positive-offset behavior as an A/B reference.
+                profile = make_profile(len(path), "sectionwise", legs)
             if mode == "geometry_safe":
                 # Fixed offsets selected from the completed fixed-offset A/B:
                 # left route -1 px, right route +1 px. Raster scale is provisional.
