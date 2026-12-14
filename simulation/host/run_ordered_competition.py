@@ -98,8 +98,17 @@ def main():
         ]
         errors = []
         progresses = []
+        # Forward-only local matching prevents a nearest-point jump to a
+        # nearby later branch where the course overlaps.
+        route_cursor = 0
         for point in actual:
-            index = nearest_path_index(point, reference)
+            search_end = min(len(reference), route_cursor + 101)
+            index = min(
+                range(route_cursor, max(route_cursor + 1, search_end)),
+                key=lambda i: (reference[i][0]-point[0])**2 +
+                              (reference[i][1]-point[1])**2,
+            )
+            route_cursor = max(route_cursor, index)
             progresses.append(index / max(1, len(reference)-1))
             errors.append(math.hypot(
                 point[0]-reference[index][0], point[1]-reference[index][1]))
@@ -149,6 +158,11 @@ def main():
             "mean_chassis_cross_track_error_px": round(sum(errors)/max(1,len(errors)), 3),
             "p95_chassis_cross_track_error_px": round(sorted(errors)[int(.95*(len(errors)-1))], 3) if errors else None,
             "max_chassis_cross_track_error_px": round(max(errors), 3) if errors else None,
+            "samples_over_2px": sum(e > 2.0 for e in errors),
+            "samples_over_4px": sum(e > 4.0 for e in errors),
+            "samples_over_6px": sum(e > 6.0 for e in errors),
+            "fraction_over_4px": round(sum(e > 4.0 for e in errors)/max(1,len(errors)),4),
+            "fraction_over_6px": round(sum(e > 6.0 for e in errors)/max(1,len(errors)),4),
             "mean_sensor_b_reflection": round(sum(r[6] for r in traces)/max(1,len(traces)),3),
             "mean_sensor_d_reflection": round(sum(r[7] for r in traces)/max(1,len(traces)),3),
             "host_exit_code": run.returncode,
