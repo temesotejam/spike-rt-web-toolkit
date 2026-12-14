@@ -126,3 +126,23 @@ This corrects the previous erroneous interpretation that placed marker 5 at the 
 Actions #232 successfully regenerated the ordered route image and completed the workflow. The geometry artifact visually matches the supplied R-course topology. The path builder still uses A* only between densely specified consecutive anchors on the skeletonized line raster; it is not a free global route search. The resulting route image should be treated as the current geometric reconstruction, while physical scale, exact path centerline and closed-loop tracking remain to be validated.
 
 The earlier sensor-offset scores and full-route claims from the incorrect route definition must not be treated as competition-course results. Re-run sensor optimization only against this corrected route.
+
+
+## 8. Small-loop exit arrow and path continuity correction — 2026-12-14
+
+The user reported a detached-looking direction arrow at the small-loop exit. Inspection of the generated route CSV showed that the exit-to-marker-7 leg was split at an intermediate waypoint near the lower large-loop boundary. The next A* leg selected a neighboring branch and briefly reversed along the previous segment.
+
+Corrections on the `simulation` branch:
+- Removed the ambiguous intermediate waypoint between the small-loop exit junction and marker 7, making the exit-to-7 connection one continuous ordered leg.
+- Replaced isolated filled arrow triangles with connected arrow strokes drawn directly over the route polyline.
+- Suppressed direction arrows within 48 px of the small-loop junctions and markers 5, 6, and 7.
+- Kept the route topology fixed: 4 -> small-loop entry -> 5 (small-loop bottom) -> 6 (small-loop top) -> small-loop exit -> 7.
+
+Validation:
+- GitHub Actions #247 completed successfully.
+- Route builder, truth-pose tracker, sensor oracle, section-target evaluation, dynamic offset comparison, and firmware host compile check all completed.
+- On the R/right route, the exit-junction-to-marker-7 CSV segment contains 194 samples over about 192.9 px and has zero adjacent-step reversals. The route proceeds from the junction toward marker 7 without the previous local backtrack.
+- The generated overview and junction zoom were visually inspected.
+- This validates route geometry generation and its output, not yet physical robot tracking or competition completion.
+
+`main` and the physical firmware remain unchanged.
