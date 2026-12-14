@@ -217,19 +217,23 @@ def main():
                 for row in csv.DictReader(f)
             ])
         legs = schedule["routes"][route_name]["legs"]
-        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS if v != 0.0] + ["sectionwise", "sectionwise_sign_reversed", "geometry_safe"]
+        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS if v != 0.0] + ["sectionwise", "sectionwise_original_sign", "geometry_safe"]
         summary[route_name] = {}
         for mode in modes:
             profile = make_profile(len(path), mode, legs)
+            if mode == "sectionwise":
+                # The sensor oracle's positive normal offset caused the left
+                # route's replay path to diverge. Reverse the offset when applying
+                # the selected sensor-edge schedule to the chassis trajectory.
+                profile = -profile
+            if mode == "sectionwise_original_sign":
+                # Retain the pre-fix behavior as an A/B reference.
+                profile = -make_profile(len(path), "sectionwise", legs)
             if mode == "geometry_safe":
                 # Fixed offsets selected from the completed fixed-offset A/B:
                 # left route -1 px, right route +1 px. Raster scale is provisional.
                 safe_offset = -1.0 if route_name == "left_route" else 1.0
                 profile = np.full(len(path), safe_offset)
-            if mode == "sectionwise_sign_reversed":
-                # Diagnostic only: test whether the mirrored left-course normal
-                # convention is reversed relative to the sensor-offset oracle.
-                profile = -make_profile(len(path), "sectionwise", legs)
             for speed in (60, 100):
                 records, metrics = simulate(image, path, profile, speed, schedule["routes"][route_name]["marker_matches"])
                 key = f"{mode}_{speed}mms"
