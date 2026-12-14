@@ -81,3 +81,19 @@ The host differential-drive plant and raster are provisional. Passing host simul
 2. Fix right small-loop exit with a bounded branch-direction/assist-duration A/B, while preserving line feedback.
 3. Replace route-index matching with distance-progress-indexed matching for planned-path deviation; keep raster-distance as the hard line-adherence metric.
 4. Only then test straight-only speed boosts behind a line-confidence and low-curvature gate.
+
+## Right small-loop exit investigation (2026-12-14)
+
+The host trace showed that the right route does not produce a sixth blue detection before the exit. The last reliably observed blue event is event 5 (B=0, D=1, positive sensor-derived turn), followed by a short white/transition overlap at the junction. Therefore, treating event 6 as the exit was incorrect.
+
+A bounded junction override was tested:
+- right route, blue event 5: 250 mm maximum sensor-derived steering assist;
+- if both sensors briefly see white or an uninformative transition while that assist is active, hold the last reliable line error and cap forward speed at 75 dps;
+- do not suppress the existing recovery limit beyond the active 250 mm assist envelope;
+- keep the line sensors active and return to ordinary line feedback as soon as the edge becomes observable.
+
+This eliminated the right-route line-loss event in the 250 mm positive-polarity run, and the chassis remained close to the raster marking (p95 3.197 px, max 4.394 px, no samples >6 px). However, it still did not reach marker 7: it remained on a course marking but selected/held the wrong continuation at the overlap. Thus it is not an accepted route solution.
+
+A/B testing the opposite polarity worsened line adherence (max 9.197 px and 1.6% of samples >6 px) and still missed marker 7. That polarity was rejected; the sensor-derived positive direction was restored.
+
+The remaining issue is branch selection, not general line sensing: the controller must commit to the lower exit branch rather than the adjacent outer continuation, while staying on the physical course line. Do not describe the right route as complete.
