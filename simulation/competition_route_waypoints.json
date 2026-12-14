@@ -6,7 +6,7 @@
       719
     ],
     "origin": "top_left",
-    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated. Waypoints with prior >8 px snap residual were moved onto the extracted skeleton pixels; all remaining snap residuals are required to be <=8 px."
+    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated. Waypoints with prior >8 px snap residual were moved onto the extracted skeleton pixels; all remaining snap residuals are required to be <=8 px. At the small-loop exit, intermediate anchors are placed on the diagonal branch toward marker 7 to avoid the adjacent vertical branch."
   },
   "routes": {
     "left_route": [
@@ -172,10 +172,17 @@
         ]
       },
       {
-        "name": "large_loop_lower_right_1",
+        "name": "large_loop_exit_diagonal_1",
         "point_px": [
-          314,
-          500
+          305,
+          480
+        ]
+      },
+      {
+        "name": "large_loop_exit_diagonal_2",
+        "point_px": [
+          290,
+          510
         ]
       },
       {
@@ -410,10 +417,17 @@
         ]
       },
       {
-        "name": "large_loop_lower_left_1",
+        "name": "large_loop_exit_diagonal_1",
         "point_px": [
-          742,
-          501
+          753,
+          480
+        ]
+      },
+      {
+        "name": "large_loop_exit_diagonal_2",
+        "point_px": [
+          768,
+          510
         ]
       },
       {
