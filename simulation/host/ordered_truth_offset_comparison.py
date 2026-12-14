@@ -44,9 +44,10 @@ def simulate(image, path, profile, speed):
     tangent = np.gradient(path, axis=0)
     tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
     normal = np.column_stack((tangent[:, 1], -tangent[:, 0]))
-    target = path + profile[:, None] * normal
+    sensor_target = path + profile[:, None] * normal
     heading = math.atan2(tangent[0, 1], tangent[0, 0])
-    pos = target[0] * SCALE - FORWARD * np.array([math.cos(heading), math.sin(heading)])
+    # Convert the desired sensor-row path to the chassis reference path.
+    target = sensor_target * SCALE - FORWARD * tangent
     vl = vr = 0.0
     index = 0
     records = []
@@ -73,7 +74,6 @@ def simulate(image, path, profile, speed):
         target_index = min(len(target) - 1, index + lookahead_steps)
         error = target[target_index] * SCALE - sensor
         distance = float(np.linalg.norm(error))
-        side = np.array([forward[1], -forward[0]])
         # Pure-pursuit curvature: kappa = 2*y_local / lookahead_distance^2.
         # The sign convention follows the image-frame yaw used by the plant.
         lateral = float(error @ (-side))
@@ -168,11 +168,7 @@ def main():
                 draw = ImageDraw.Draw(overlay)
                 target_points = [
                     (int(round(x)), int(round(y)))
-                    for x, y in path + profile[:, None] * np.column_stack((
-                        np.gradient(path, axis=0)[:, 1],
-                        -np.gradient(path, axis=0)[:, 0],
-                    )) / np.maximum(
-                        np.linalg.norm(np.gradient(path, axis=0), axis=1)[:, None], 1e-9)
+                    for x, y in sensor_target
                 ]
                 actual_points = [
                     (int(round(row["sensor_x_px"])), int(round(row["sensor_y_px"])))
