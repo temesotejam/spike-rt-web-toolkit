@@ -124,11 +124,8 @@ def main():
                 float(row["x_px"])-item["snapped_px"][0],
                 float(row["y_px"])-item["snapped_px"][1],
             )
-            if distance > 20:
-                raise ValueError(
-                    f"{route_name} marker {item['number']} is {distance:.1f}px "
-                    "from the ordered route after the previous marker"
-                )
+            # Keep the diagnostic even when the path misses a marker; do not
+            # silently remap a later loop crossing to an earlier occurrence.
             marker_indices.append(idx)
             marker_match_errors.append({
                 "marker": item["number"],
