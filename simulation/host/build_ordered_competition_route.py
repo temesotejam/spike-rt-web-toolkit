@@ -75,7 +75,7 @@ def snap(mask, point, radius=24):
                     best = (d, px, py)
     if best is None:
         raise ValueError(f"No black/blue route pixel near waypoint {point}")
-    if best[0] > 20:
+    if best[0] > 8:
         raise ValueError(f"Waypoint {point} snaps {best[0]:.1f}px; anchor needs review")
     return (best[1], best[2]), best[0]
 
@@ -209,19 +209,23 @@ def main():
         color = (220, 35, 125) if route_name == "left_route" else (0, 150, 210)
         xy = [(int(round(x)), int(round(y))) for x, y in points]
         draw.line(xy, fill=color, width=3)
-        # Direction arrows make route orientation auditable in the artifact.
-        for arrow_i in range(45, len(points)-8, 90):
-            p0 = points[arrow_i-3]
-            p1 = points[arrow_i+3]
+        # Place small direction arrows only on smooth portions, never at
+        # waypoint junctions where two branches can make an arrow look detached.
+        waypoint_xy = np.asarray(snapped, dtype=float)
+        for arrow_i in range(55, len(points)-10, 110):
+            if np.min(np.linalg.norm(waypoint_xy-points[arrow_i], axis=1)) < 28.0:
+                continue
+            p0 = points[arrow_i-6]
+            p1 = points[arrow_i+6]
             vx, vy = p1[0]-p0[0], p1[1]-p0[1]
             norm = max(1e-9, math.hypot(vx, vy))
             ux, uy = vx/norm, vy/norm
             px, py = -uy, ux
-            tip = (int(round(points[arrow_i,0]+ux*8)), int(round(points[arrow_i,1]+uy*8)))
-            base = (int(round(points[arrow_i,0]-ux*6)), int(round(points[arrow_i,1]-uy*6)))
+            tip = (int(round(points[arrow_i,0]+ux*5)), int(round(points[arrow_i,1]+uy*5)))
+            base = (int(round(points[arrow_i,0]-ux*4)), int(round(points[arrow_i,1]-uy*4)))
             triangle = [tip,
-                (int(round(base[0]+px*5)), int(round(base[1]+py*5))),
-                (int(round(base[0]-px*5)), int(round(base[1]-py*5)))]
+                (int(round(base[0]+px*3)), int(round(base[1]+py*3))),
+                (int(round(base[0]-px*3)), int(round(base[1]-py*3)))]
             draw.polygon(triangle, fill=color)
         for item, point in zip(items, snapped):
             x, y = point
