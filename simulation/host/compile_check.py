@@ -167,7 +167,7 @@ def main():
             # Test the opposite branch-turn sign at the same first-pass event
             # over several bounded assist distances. This isolates whether the
             # branch sign is right but the hold/assist window is too short.
-            for assist_mm in (150, 200, 300):
+            for assist_mm in (180, 190, 210, 220):
                 obj = inc / f'firmware_right_exit_opposite_{assist_mm}mm.o'
                 subprocess.run([
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
