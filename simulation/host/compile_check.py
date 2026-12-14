@@ -202,32 +202,32 @@ def main():
                 ], check=True, timeout=420)
                 exit_sweep[f'210_opposite_heading_23_blend_{blend_tag}'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
-            # Hold the route-priority blend farther through the merged
-            # junction. The previous 210 mm window ended before the robot
-            # completed the 6->7 connector, so compare 400/600/800 mm.
-            for assist_mm in (400, 600, 800):
-                obj = inc / f'firmware_right_exit_blend75_{assist_mm}mm.o'
+            # Refine the successful 210 mm / 75% blend candidate around
+            # the 23 degree route tangent. Long holds were rejected because
+            # they caused large line deviations.
+            for heading_target_deg in (21, 23, 25, 27):
+                obj = inc / f'firmware_right_exit_refine_{heading_target_deg}.o'
                 subprocess.run([
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
-                    f'-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM={assist_mm}.0f',
-                    '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}.0f',
                     '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
                 ], check=True)
-                variant_exe = inc / f'host_right_exit_blend75_{assist_mm}mm'
+                variant_exe = inc / f'host_right_exit_refine_{heading_target_deg}'
                 subprocess.run([
                     'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
                     str(obj), '-lm', '-o', str(variant_exe),
                 ], check=True)
-                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_blend75_{assist_mm}mm'
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_refine_{heading_target_deg}'
                 subprocess.run([
                     sys.executable, str(ordered_runner), str(variant_exe),
                     str(ppm), str(course), str(ordered_route),
                     str(ordered_route_dir), str(variant_output),
                 ], check=True, timeout=420)
-                exit_sweep[f'blend75_heading23_{assist_mm}mm'] = json.loads(
+                exit_sweep[f'blend75_heading{heading_target_deg}_210mm'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
             compact = {}
             for assist_mm, routes in exit_sweep.items():
