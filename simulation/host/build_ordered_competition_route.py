@@ -93,6 +93,11 @@ def ordered_astar(mask, clearance, blue, start, goal, edge_weight=0.0, blue_pena
             break
         x, y = index % w, index // w
         for dx, dy, step in NEIGHBORS:
+            if index == si and start_direction is not None:
+                dn = max(1e-9, math.hypot(start_direction[0], start_direction[1]))
+                projection = (dx*start_direction[0] + dy*start_direction[1]) / dn
+                if projection < direction_cos:
+                    continue
             nx, ny = x + dx, y + dy
             if not (0 <= nx < w and 0 <= ny < h and mask[ny, nx]):
                 continue
