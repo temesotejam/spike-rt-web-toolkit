@@ -2501,12 +2501,13 @@ void Main(intptr_t exinf)
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
             ++blue_branch_event_count;
-            /* On the mirrored right route, the last reliably observed
-             * blue mark before the small-loop exit is event 5. The robot then
-             * reaches the junction without a sixth blue detection, so extend
-             * this sensor-derived turn assist instead of waiting for event 6. */
+            /* On the mirrored right route, event 3 is the FIRST pass at
+             * the small-loop exit connector. If the branch is missed, the
+             * robot loops around and detects this same mark again as events
+             * 4, 5, ...; therefore the extended assist must be applied on
+             * event 3, not after another lap. */
             blue_branch_assist_distance_mm =
-                (blue_branch_event_count == 5U && right_boundary) ?
+                (blue_branch_event_count == 3U && right_boundary) ?
                     BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM : BLUE_BRANCH_ASSIST_MM;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
@@ -2640,7 +2641,7 @@ void Main(intptr_t exinf)
          * bounded event-5 assist distance at reduced speed; line feedback
          * resumes immediately when the edge becomes observable again. */
         const bool blue_junction_override =
-            right_boundary && blue_branch_event_count == 5U &&
+            right_boundary && blue_branch_event_count == 3U &&
             blue_assist_active &&
             (line_state == LINE_STATE_BOTH_WHITE || transition_uncertain);
         const bool boundary_lost =
