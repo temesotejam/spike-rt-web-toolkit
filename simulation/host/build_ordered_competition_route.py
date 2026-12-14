@@ -151,12 +151,22 @@ def main():
     mask = zhang_suen_thinning(traversable)
     clearance = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
     definitions = json.loads(waypoints_path.read_text())
+    semantics = definitions.get("route_semantics", {})
+    expected_order = list(range(1, 10))
+    if semantics.get("marker_order") != expected_order:
+        raise ValueError("Competition route marker order must be 1->2->...->9")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     overview = image.copy()
     draw = ImageDraw.Draw(overview)
     all_routes = {}
     for route_name, items in definitions["routes"].items():
+        numbered = [item.get("number") for item in items if item.get("number") is not None]
+        if numbered != expected_order:
+            raise ValueError(f"{route_name} numbered waypoint order is {numbered}, expected {expected_order}")
+        markers = {item.get("number"): item for item in items if item.get("number") is not None}
+        if markers[5]["name"] != "small_loop_bottom" or markers[6]["name"] != "small_loop_top":
+            raise ValueError(f"{route_name}: markers 5 and 6 must be small-loop bottom and top")
         snapped = []
         snap_records = []
         for item in items:
@@ -236,12 +246,15 @@ def main():
         "source_waypoints": str(waypoints_path),
         "course_image_size_px": list(image.size),
         "route_order": "1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9",
+        "route_semantics": semantics,
         "traversable_colors": ["black", "blue"],
         "skeletonized_before_path_search": True,
         "direction_arrows": "shown every 90 route samples",
         "routes": all_routes,
         "limitations": [
             "Waypoint coordinates were transcribed from the user-approved route illustration.",
+            "Marker 5 is the bottom of the SMALL loop; marker 6 is its top.",
+            "The small loop is completed before exiting toward marker 7; the large loop is not fully circumnavigated.",
             "Raster snapping and A* only connect consecutive ordered waypoints; route sequence is fixed.",
             "The output is a geometric reference, not a dynamic or closed-loop robot trajectory.",
             "Image-to-mm scale and exact sensor mounting calibration remain provisional."
