@@ -457,5 +457,22 @@
         "max_duration_s": 75
       }
     ]
+  },
+  "route_semantics": {
+    "marker_order": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "loop_order": "4 -> small-loop right-side entry junction -> 5 (small-loop bottom) -> small-loop left side -> 6 (small-loop top) -> small-loop right side -> same exit junction -> 7",
+    "large_loop": "The large loop is not circumnavigated. The route uses its upper approach arc to marker 4 and its lower-left/lower-right exit arc from the small-loop junction to marker 7.",
+    "small_loop": "One complete clockwise circuit as seen in the approved R-course diagram: enter at the rightmost junction, pass marker 5 at the bottom, then marker 6 at the top, and return to the junction.",
+    "mirrored_course": "left_route is the geometric mirror of right_route."
   }
 }
