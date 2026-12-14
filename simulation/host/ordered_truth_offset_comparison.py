@@ -48,6 +48,13 @@ def simulate(image, path, profile, speed):
     heading = math.atan2(tangent[0, 1], tangent[0, 0])
     # Convert the desired sensor-row path to the chassis reference path.
     target = sensor_target * SCALE - FORWARD * tangent
+    target_delta = np.diff(target, axis=0)
+    target_ds = np.concatenate(([0.0], np.cumsum(
+        np.linalg.norm(target_delta, axis=1))))
+    target_heading = np.unwrap(np.arctan2(
+        np.gradient(target[:, 1]), np.gradient(target[:, 0])))
+    target_curvature = np.gradient(target_heading) / np.maximum(
+        np.gradient(target_ds), 1e-6)
     pos = target[0].copy()
     vl = vr = 0.0
     index = 0
@@ -77,7 +84,10 @@ def simulate(image, path, profile, speed):
         # Pure-pursuit curvature: kappa = 2*y_local / lookahead_distance^2.
         # The sign convention follows the image-frame yaw used by the plant.
         lateral = float(error @ (-side))
-        v = speed
+        curvature = abs(float(target_curvature[target_index]))
+        wheel_factor = 1.0 + curvature * TRACK / 2.0
+        # Limit chassis speed so the outer wheel remains within 225 deg/s.
+        v = min(speed, LIMIT / max(wheel_factor, 1e-9))
         omega = 2.0 * v * lateral / max(distance * distance, 1e-9)
         left, right = v + omega * TRACK / 2, v - omega * TRACK / 2
         factor = min(1.0, LIMIT / max(abs(left), abs(right), 1e-9))
@@ -110,6 +120,8 @@ def simulate(image, path, profile, speed):
                 "state": classify(left_value, right_value),
                 "tracking_error_mm": cross_track_error,
                 "lookahead_mm": lookahead_mm,
+                "commanded_speed_mm_s": v,
+                "local_curvature_abs_per_m": curvature * 1000.0,
                 "target_offset_px": float(profile[index]),
             })
     counts = {
@@ -125,6 +137,9 @@ def simulate(image, path, profile, speed):
         "final_error_mm": cross_track_error,
         "duration_s": tick * DT,
         "lookahead_mm": max(30.0, speed * 0.5),
+        "requested_speed_mm_s": speed,
+        "mean_commanded_speed_mm_s": sum(row["commanded_speed_mm_s"] for row in records) / max(1, len(records)),
+        "minimum_commanded_speed_mm_s": min(row["commanded_speed_mm_s"] for row in records) if records else None,
         "sample_count": len(records),
         "state_counts": counts,
         "state_fractions": {k: v / n for k, v in counts.items()},
