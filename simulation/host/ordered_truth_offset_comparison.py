@@ -118,9 +118,9 @@ def simulate(image, path, profile, speed):
     n = max(1, len(records))
     errors = [row["tracking_error_mm"] for row in records]
     return records, {
-        "completed": bool(index == len(target) - 1 and np.linalg.norm(error) < 5),
+        "completed": bool(index == len(target) - 1 and cross_track_error < 5),
         "progress_fraction": index / max(1, len(target) - 1),
-        "final_error_mm": float(np.linalg.norm(error)),
+        "final_error_mm": cross_track_error,
         "duration_s": tick * DT,
         "lookahead_mm": max(30.0, speed * 0.5),
         "sample_count": len(records),
