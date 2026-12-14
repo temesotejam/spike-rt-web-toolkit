@@ -2500,8 +2500,6 @@ void Main(intptr_t exinf)
              * blue mark before the small-loop exit is event 5. The robot then
              * reaches the junction without a sixth blue detection, so extend
              * this sensor-derived turn assist instead of waiting for event 6. */
-            if (blue_branch_event_count == 5U && right_boundary)
-                blue_branch_direction = -blue_branch_direction;
             blue_branch_assist_distance_mm =
                 (blue_branch_event_count == 5U && right_boundary) ?
                     250.0f : BLUE_BRANCH_ASSIST_MM;
