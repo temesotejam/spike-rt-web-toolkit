@@ -131,8 +131,17 @@ def simulate(image, path, profile, speed):
     }
     n = max(1, len(records))
     errors = [row["tracking_error_mm"] for row in records]
+    p95_error = float(np.percentile(errors, 95)) if errors else None
+    max_error = max(errors) if errors else None
+    reached_end = bool(index == len(target) - 1 and cross_track_error < 5)
+    tracking_quality_pass = bool(
+        p95_error is not None and max_error is not None
+        and p95_error < 20.0 and max_error < 50.0
+    )
     return records, {
-        "completed": bool(index == len(target) - 1 and cross_track_error < 5),
+        "reached_end": reached_end,
+        "tracking_quality_pass": tracking_quality_pass,
+        "completed": bool(reached_end and tracking_quality_pass),
         "progress_fraction": index / max(1, len(target) - 1),
         "final_error_mm": cross_track_error,
         "duration_s": tick * DT,
@@ -149,8 +158,8 @@ def simulate(image, path, profile, speed):
         "mean_S": sum(row["S"] for row in records) / n,
         "mean_abs_D": sum(abs(row["D"]) for row in records) / n,
         "mean_tracking_error_mm": sum(errors) / n,
-        "p95_tracking_error_mm": float(np.percentile(errors, 95)) if errors else None,
-        "max_tracking_error_mm": max(errors) if errors else None,
+        "p95_tracking_error_mm": p95_error,
+        "max_tracking_error_mm": max_error,
     }
 
 
