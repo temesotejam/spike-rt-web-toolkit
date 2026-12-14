@@ -227,6 +227,33 @@ def main():
                 ], check=True, timeout=420)
                 exit_sweep[f'blend75_heading{heading_target_deg}_210mm'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
+            # A/B test: once event 3 identifies the right small-loop exit,
+            # suppress later blue-triggered branch commands. Keep the normal
+            # line PID fully active so the robot must still follow the line.
+            lock_obj = inc / 'firmware_right_exit_event_lockout.o'
+            subprocess.run([
+                'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_EVENT_LOCKOUT=1',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(lock_obj),
+            ], check=True)
+            lock_exe = inc / 'host_right_exit_event_lockout'
+            subprocess.run([
+                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                str(lock_obj), '-lm', '-o', str(lock_exe),
+            ], check=True)
+            lock_output = ROOT / 'simulation/output/ordered_route_firmware_exit_event_lockout'
+            subprocess.run([
+                sys.executable, str(ordered_runner), str(lock_exe),
+                str(ppm), str(course), str(ordered_route),
+                str(ordered_route_dir), str(lock_output),
+            ], check=True, timeout=420)
+            exit_sweep['event3_lockout'] = json.loads(
+                (lock_output / 'ordered_route_firmware_summary.json').read_text())
             compact = {}
             for assist_mm, routes in exit_sweep.items():
                 item = routes['right_route']
