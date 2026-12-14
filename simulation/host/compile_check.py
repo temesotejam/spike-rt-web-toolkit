@@ -164,9 +164,48 @@ def main():
                     'final_route_progress_fraction': item['final_route_progress_fraction'],
                     'duration_s': item['duration_s'],
                 }
+            # Test the opposite branch-turn sign on the FIRST event-3 pass.
+            # This is separate from the earlier event-5 polarity experiment.
+            reverse_obj = inc / 'firmware_right_exit_opposite.o'
+            subprocess.run([
+                'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(reverse_obj),
+            ], check=True)
+            reverse_exe = inc / 'host_right_exit_opposite'
+            subprocess.run([
+                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                str(reverse_obj), '-lm', '-o', str(reverse_exe),
+            ], check=True)
+            reverse_output = ROOT / 'simulation/output/ordered_route_firmware_exit_opposite'
+            subprocess.run([
+                sys.executable, str(ordered_runner), str(reverse_exe),
+                str(ppm), str(course), str(ordered_route),
+                str(ordered_route_dir), str(reverse_output),
+            ], check=True, timeout=420)
+            exit_sweep['250_opposite'] = json.loads(
+                (reverse_output / 'ordered_route_firmware_summary.json').read_text())
+
+            compact = {}
+            for assist_mm, routes in exit_sweep.items():
+                item = routes['right_route']
+                marker7 = next((m for m in item['marker_diagnostics'] if m['marker'] == 7), {})
+                compact[assist_mm] = {
+                    'ordered_markers': [m['marker'] for m in item['ordered_marker_visits']],
+                    'marker7_closest_distance_px': marker7.get('closest_distance_px'),
+                    'marker7_closest_time_s': marker7.get('closest_time_s'),
+                    'line_lost': item['line_lost'],
+                    'p95_distance_to_course_line_px': item['p95_distance_to_course_line_px'],
+                    'max_distance_to_course_line_px': item['max_distance_to_course_line_px'],
+                    'fraction_chassis_over_4px_from_line': item['fraction_chassis_over_4px_from_line'],
+                    'fraction_chassis_over_6px_from_line': item['fraction_chassis_over_6px_from_line'],
+                    'final_route_progress_fraction': item['final_route_progress_fraction'],
+                    'duration_s': item['duration_s'],
+                }
             (ROOT / 'simulation/output/right_exit_assist_sweep.json').write_text(
                 json.dumps(compact, indent=2) + chr(10))
-            print('RIGHT EXIT ASSIST DISTANCE SWEEP', json.dumps(compact, indent=2))
+            print('RIGHT EXIT ASSIST DISTANCE AND POLARITY SWEEP', json.dumps(compact, indent=2))
             return
         print("COMPETITION NOT RUN: missing original course PNG")
         long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
