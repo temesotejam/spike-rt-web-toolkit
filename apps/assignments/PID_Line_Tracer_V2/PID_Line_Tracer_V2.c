@@ -2163,6 +2163,7 @@ void Main(intptr_t exinf)
     float previous_steering = 0.0f;
     float blue_branch_direction = 0.0f;
     float blue_branch_start_distance_mm = 0.0f;
+    float blue_branch_assist_distance_mm = BLUE_BRANCH_ASSIST_MM;
     float blue_branch_last_trigger_distance_mm = -1000000.0f;
     unsigned int blue_branch_event_count = 0U;
 
@@ -2490,11 +2491,10 @@ void Main(intptr_t exinf)
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
             ++blue_branch_event_count;
-            /* The third blue crossing is the small-loop exit. The right
-             * boundary route approaches the mirrored exit with the opposite
-             * sensor-to-turn mapping; retain the measured left-route mapping. */
-            if (blue_branch_event_count == 3U && right_boundary)
-                blue_branch_direction = -blue_branch_direction;
+            /* The third blue crossing is the small-loop exit. Use a
+             * shorter steering pulse so the edge PID can take over promptly. */
+            blue_branch_assist_distance_mm =
+                blue_branch_event_count == 3U ? 70.0f : BLUE_BRANCH_ASSIST_MM;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
             syslog(LOG_NOTICE,
@@ -2507,7 +2507,7 @@ void Main(intptr_t exinf)
         if (blue_branch_direction != 0.0f) {
             const float blue_assist_distance =
                 odometry.distance_mm - blue_branch_start_distance_mm;
-            if (blue_assist_distance < BLUE_BRANCH_ASSIST_MM) {
+            if (blue_assist_distance < blue_branch_assist_distance_mm) {
                 blue_branch_steering =
                     blue_branch_direction * BLUE_BRANCH_STEER_DPS;
             } else {
