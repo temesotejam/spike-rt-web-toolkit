@@ -6,7 +6,7 @@
       719
     ],
     "origin": "top_left",
-    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated. Waypoints with prior >8 px snap residual were moved onto the extracted skeleton pixels; all remaining snap residuals are required to be <=8 px. At the small-loop exit, intermediate anchors are placed on the diagonal branch toward marker 7 to avoid the adjacent vertical branch. Left loop exit uses one verified diagonal anchor followed by the lower exit waypoint; no off-track intermediate anchor. Right loop exit uses one verified diagonal anchor followed by marker 7; off-track second anchor removed. At the small-loop exit the first A* step is direction-constrained toward marker 7; off-track intermediate exit anchors are removed."
+    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated. Waypoints with prior >8 px snap residual were moved onto the extracted skeleton pixels; all remaining snap residuals are required to be <=8 px. At the small-loop exit, intermediate anchors are placed on the diagonal branch toward marker 7 to avoid the adjacent vertical branch. Left loop exit uses one verified diagonal anchor followed by the lower exit waypoint; no off-track intermediate anchor. Right loop exit uses one verified diagonal anchor followed by marker 7; off-track second anchor removed. At the small-loop exit the first A* step is direction-constrained toward marker 7; off-track intermediate exit anchors are removed. Removed the intermediate waypoint at the small-loop exit-to-marker-7 leg because it caused a local route reversal; the exit-to-7 segment is now one continuous ordered leg."
   },
   "routes": {
     "left_route": [
@@ -169,13 +169,6 @@
         "point_px": [
           314,
           460
-        ]
-      },
-      {
-        "name": "large_loop_lower_right_2",
-        "point_px": [
-          272,
-          563
         ]
       },
       {
@@ -400,13 +393,6 @@
         "point_px": [
           744,
           460
-        ]
-      },
-      {
-        "name": "large_loop_lower_left_2",
-        "point_px": [
-          790,
-          565
         ]
       },
       {
