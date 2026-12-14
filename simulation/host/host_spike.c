@@ -16,6 +16,7 @@ static double velocity[5], encoder[5];
 static bool plant_mode, long_mode;
 static bool host_select_right;
 static int sensor_reflection_b, sensor_reflection_d;
+static uint16_t sensor_rgb_b[3], sensor_rgb_d[3];
 static uint32_t host_step_limit_us=2500U;
 static uint32_t next_trace, next_imu;
 static bool imu_active, imu_dispatch, imu_token;
@@ -83,7 +84,7 @@ static void advance(uint32_t us){
         }
         clock_us+=step;us-=step;
         while(imu_active && clock_us>=next_imu){imu_dispatch=true;imu_token=true;imu_sampler_task(0);imu_dispatch=false;imu_samples++;next_imu+=2500;}
-        if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f,%d,%d\n",clock_us,x,y,heading,velocity[4],velocity[0],sensor_reflection_b,sensor_reflection_d);next_trace=clock_us+100000;}
+        if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f,%d,%d,%u,%u,%u,%u,%u,%u\n",clock_us,x,y,heading,velocity[4],velocity[0],sensor_reflection_b,sensor_reflection_d,sensor_rgb_b[0],sensor_rgb_b[1],sensor_rgb_b[2],sensor_rgb_d[0],sensor_rgb_d[1],sensor_rgb_d[2]);next_trace=clock_us+100000;}
     }
 }
 int act_tsk(int id){(void)id;return E_OK;}
@@ -124,8 +125,8 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
         value=(pup_color_rgb_t){rgb,rgb,rgb};
     }
     int reflection=((int)value.r+(int)value.g+(int)value.b)*100/3072;
-    if(d->port==1)sensor_reflection_b=reflection;
-    if(d->port==3)sensor_reflection_d=reflection;
+    if(d->port==1){sensor_reflection_b=reflection;sensor_rgb_b[0]=value.r;sensor_rgb_b[1]=value.g;sensor_rgb_b[2]=value.b;}
+    if(d->port==3){sensor_reflection_d=reflection;sensor_rgb_d[0]=value.r;sensor_rgb_d[1]=value.g;sensor_rgb_d[2]=value.b;}
     return value;
 }
 bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;if(goal_radius>0 && t>400000 && !goal_seen && hypot(x-goal_x,y-goal_y)<=goal_radius){goal_seen=true;goal_press_start=t;}
