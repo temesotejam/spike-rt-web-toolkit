@@ -175,7 +175,7 @@
 #ifndef BLUE_BRANCH_ASSIST_MM
 #define BLUE_BRANCH_ASSIST_MM 120.0f
 #endif
-#define BLUE_BRANCH_REARM_TICKS 5U
+#define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
 #define LINE_WHITE_THRESHOLD     70.0f
@@ -2163,8 +2163,7 @@ void Main(intptr_t exinf)
     float previous_steering = 0.0f;
     float blue_branch_direction = 0.0f;
     float blue_branch_start_distance_mm = 0.0f;
-    bool blue_marker_latched = false;
-    unsigned int blue_marker_clear_ticks = 0U;
+    float blue_branch_last_trigger_distance_mm = -1000000.0f;
 
     odometry_t odometry = {0};
 
@@ -2480,28 +2479,22 @@ void Main(intptr_t exinf)
             &sample_right.rgb, normalized_right);
         const bool blue_left = color_left.color == COLOR_CLASS_BLUE;
         const bool blue_right = color_right.color == COLOR_CLASS_BLUE;
-        if (blue_left || blue_right) {
-            blue_marker_clear_ticks = 0U;
-            if (!blue_marker_latched) {
-                /* Steer toward the sensor that actually sees the blue branch.
-                 * If both sensors see blue, use the selected boundary polarity. */
-                blue_branch_direction = blue_left != blue_right ?
-                    (blue_left ? -1.0f : 1.0f) : 0.0f;
-                if (blue_left && blue_right)
-                    blue_branch_direction = right_boundary ? -1.0f : 1.0f;
-                blue_branch_start_distance_mm = odometry.distance_mm;
-                blue_marker_latched = true;
-                syslog(LOG_NOTICE,
-                       "BLUE BRANCH detected B=%d D=%d dir=%ld odo=%ld",
-                       blue_left ? 1 : 0, blue_right ? 1 : 0,
-                       (long)blue_branch_direction,
-                       (long)odometry.distance_mm);
-            }
-        } else if (blue_marker_latched) {
-            if (blue_marker_clear_ticks < BLUE_BRANCH_REARM_TICKS)
-                blue_marker_clear_ticks++;
-            if (blue_marker_clear_ticks >= BLUE_BRANCH_REARM_TICKS)
-                blue_marker_latched = false;
+        if ((blue_left || blue_right) &&
+            odometry.distance_mm - blue_branch_last_trigger_distance_mm >=
+                BLUE_BRANCH_REARM_MM) {
+            /* Both sensors may see the same physical blue junction mark in
+             * succession. Re-arm by travelled distance, not a short time gap,
+             * so one mark cannot reverse the steering command repeatedly. */
+            blue_branch_direction = blue_left != blue_right ?
+                (blue_left ? -1.0f : 1.0f) :
+                (right_boundary ? -1.0f : 1.0f);
+            blue_branch_start_distance_mm = odometry.distance_mm;
+            blue_branch_last_trigger_distance_mm = odometry.distance_mm;
+            syslog(LOG_NOTICE,
+                   "BLUE BRANCH detected B=%d D=%d dir=%ld odo=%ld",
+                   blue_left ? 1 : 0, blue_right ? 1 : 0,
+                   (long)blue_branch_direction,
+                   (long)odometry.distance_mm);
         }
         float blue_branch_steering = 0.0f;
         if (blue_branch_direction != 0.0f) {
