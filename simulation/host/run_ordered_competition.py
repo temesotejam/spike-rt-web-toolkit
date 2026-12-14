@@ -76,7 +76,7 @@ def main():
         for line in run.stdout.splitlines():
             if line.startswith("TRACE,"):
                 values = list(map(float, line.split(",")[1:]))
-                if len(values) == 8:
+                if len(values) == 14:
                     traces.append(values)
         trace_path = output_dir / f"{route_name}_firmware_trace.csv"
         with trace_path.open("w", newline="") as f:
@@ -84,7 +84,8 @@ def main():
             writer.writerow([
                 "time_us", "x_mm", "y_mm", "heading_rad",
                 "left_dps", "right_dps", "sensor_b_reflection",
-                "sensor_d_reflection",
+                "sensor_d_reflection", "sensor_b_r", "sensor_b_g", "sensor_b_b",
+                "sensor_d_r", "sensor_d_g", "sensor_d_b",
             ])
             writer.writerows(traces)
         (output_dir / f"{route_name}_firmware.log").write_text(run.stderr)
