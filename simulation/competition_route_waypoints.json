@@ -6,7 +6,7 @@
       719
     ],
     "origin": "top_left",
-    "note": "Ordered waypoints follow the official competition marker positions. Marker 5 is the bottom of the LARGE loop; explicit side anchors constrain the intended large-loop traversal before reaching marker 6 at the small-loop top. Right-route lower corner and gate anchors added to prevent A* branch shortcuts from marker 2 through 4."
+    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated."
   },
   "routes": {
     "left_route": [
@@ -64,101 +64,122 @@
         ]
       },
       {
-        "name": "large_outer_arc",
+        "name": "left_outer_curve_lower",
+        "point_px": [
+          58,
+          490
+        ]
+      },
+      {
+        "name": "large_outer_curve_mid",
         "point_px": [
           100,
           460
         ]
       },
       {
+        "name": "large_outer_curve_upper",
+        "point_px": [
+          150,
+          420
+        ]
+      },
+      {
+        "name": "large_outer_curve_top",
+        "point_px": [
+          190,
+          410
+        ]
+      },
+      {
         "number": 4,
-        "name": "large_circle_top",
+        "name": "large_loop_top",
         "point_px": [
           228,
           405
         ]
       },
       {
-        "name": "large_circle_left_side",
+        "name": "large_small_connector_upper",
         "point_px": [
-          143,
-          490
-        ]
-      },
-      {
-        "number": 5,
-        "name": "large_circle_bottom",
-        "point_px": [
-          228,
-          577
-        ]
-      },
-      {
-        "name": "large_circle_right_side_lower",
-        "point_px": [
-          314,
-          490
-        ]
-      },
-      {
-        "name": "large_circle_upper_right",
-        "point_px": [
-          300,
-          430
-        ]
-      },
-      {
-        "name": "large_small_connector",
-        "point_px": [
-          310,
-          430
-        ]
-      },
-      {
-        "name": "large_small_blue_connector",
-        "point_px": [
-          326,
+          270,
           420
         ]
       },
       {
-        "number": 6,
-        "name": "small_circle_top",
+        "name": "small_loop_entry_junction",
         "point_px": [
-          370,
-          403
-        ]
-      },
-      {
-        "name": "small_circle_right",
-        "point_px": [
-          430,
+          314,
           460
         ]
       },
       {
-        "name": "small_circle_bottom_arc",
+        "name": "small_loop_left_lower",
+        "point_px": [
+          326,
+          495
+        ]
+      },
+      {
+        "number": 5,
+        "name": "small_loop_bottom",
         "point_px": [
           370,
           520
         ]
       },
       {
-        "name": "small_circle_exit_side",
+        "name": "small_loop_right_lower",
+        "point_px": [
+          414,
+          495
+        ]
+      },
+      {
+        "name": "small_loop_right_side",
+        "point_px": [
+          430,
+          460
+        ]
+      },
+      {
+        "name": "small_loop_right_upper",
+        "point_px": [
+          414,
+          420
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_loop_top",
+        "point_px": [
+          370,
+          403
+        ]
+      },
+      {
+        "name": "small_loop_left_upper",
+        "point_px": [
+          326,
+          420
+        ]
+      },
+      {
+        "name": "small_loop_exit_junction",
         "point_px": [
           314,
           460
         ]
       },
       {
-        "name": "inner_return_arc",
+        "name": "large_loop_lower_right_1",
         "point_px": [
           300,
-          455
+          500
         ]
       },
       {
-        "name": "inner_return_lower",
+        "name": "large_loop_lower_right_2",
         "point_px": [
           265,
           550
@@ -166,7 +187,7 @@
       },
       {
         "number": 7,
-        "name": "lower_inner_curve",
+        "name": "large_loop_lower_exit",
         "point_px": [
           245,
           625
@@ -295,21 +316,14 @@
         ]
       },
       {
-        "name": "large_outer_arc",
-        "point_px": [
-          958,
-          460
-        ]
-      },
-      {
-        "name": "right_outer_curve_mid",
+        "name": "large_outer_curve_mid",
         "point_px": [
           925,
           430
         ]
       },
       {
-        "name": "right_outer_curve_upper",
+        "name": "large_outer_curve_upper",
         "point_px": [
           885,
           410
@@ -317,101 +331,101 @@
       },
       {
         "number": 4,
-        "name": "large_circle_top",
+        "name": "large_loop_top",
         "point_px": [
           829,
           405
         ]
       },
       {
-        "name": "large_circle_right_side",
+        "name": "large_small_connector_upper",
         "point_px": [
-          914,
-          490
+          785,
+          410
         ]
       },
       {
-        "number": 5,
-        "name": "large_circle_bottom",
-        "point_px": [
-          830,
-          573
-        ]
-      },
-      {
-        "name": "large_circle_left_side_lower",
+        "name": "small_loop_entry_junction",
         "point_px": [
           744,
-          490
-        ]
-      },
-      {
-        "name": "large_circle_upper_left",
-        "point_px": [
-          760,
-          430
-        ]
-      },
-      {
-        "name": "large_small_connector",
-        "point_px": [
-          748,
-          430
-        ]
-      },
-      {
-        "name": "large_small_blue_connector",
-        "point_px": [
-          730,
-          420
-        ]
-      },
-      {
-        "number": 6,
-        "name": "small_circle_top",
-        "point_px": [
-          686,
-          403
-        ]
-      },
-      {
-        "name": "small_circle_left",
-        "point_px": [
-          628,
           460
         ]
       },
       {
-        "name": "small_circle_bottom_arc",
+        "name": "small_loop_right_lower",
+        "point_px": [
+          730,
+          495
+        ]
+      },
+      {
+        "number": 5,
+        "name": "small_loop_bottom",
         "point_px": [
           686,
           520
         ]
       },
       {
-        "name": "small_circle_exit_side",
+        "name": "small_loop_left_lower",
+        "point_px": [
+          642,
+          495
+        ]
+      },
+      {
+        "name": "small_loop_left_side",
+        "point_px": [
+          628,
+          460
+        ]
+      },
+      {
+        "name": "small_loop_left_upper",
+        "point_px": [
+          642,
+          420
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_loop_top",
+        "point_px": [
+          686,
+          403
+        ]
+      },
+      {
+        "name": "small_loop_right_upper",
+        "point_px": [
+          730,
+          420
+        ]
+      },
+      {
+        "name": "small_loop_exit_junction",
         "point_px": [
           744,
           460
         ]
       },
       {
-        "name": "inner_return_arc",
+        "name": "large_loop_lower_left_1",
         "point_px": [
-          756,
-          455
+          760,
+          500
         ]
       },
       {
-        "name": "inner_return_lower",
+        "name": "large_loop_lower_left_2",
         "point_px": [
-          792,
-          550
+          790,
+          565
         ]
       },
       {
         "number": 7,
-        "name": "lower_inner_curve",
+        "name": "large_loop_lower_exit",
         "point_px": [
           813,
           625
