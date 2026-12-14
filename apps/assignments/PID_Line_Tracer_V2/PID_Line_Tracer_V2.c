@@ -2645,8 +2645,8 @@ void Main(intptr_t exinf)
         const bool both_dark_uncertain = line_state == LINE_STATE_BOTH_DARK;
         /* At the known right-route small-loop exit, the line markings merge
          * and both sensors can briefly see white. Permit only the remaining
-         * bounded event-5 assist distance at reduced speed; line feedback
-         * resumes immediately when the edge becomes observable again. */
+         * bounded first-pass event-3 assist distance at reduced speed; line
+         * feedback resumes immediately when the edge becomes observable. */
         const bool blue_junction_override =
             right_boundary && blue_branch_event_count == 3U &&
             blue_assist_active &&
