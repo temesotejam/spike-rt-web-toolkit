@@ -61,7 +61,7 @@ def simulate(image, path, speed, offset):
                 sensor_x_px=sensor[0]/SCALE,sensor_y_px=sensor[1]/SCALE,
                 left=l,right=r,S=l+r,D=l-r,state=classify(l,r),
                 error_mm=float(np.linalg.norm(sensor-target[index]*SCALE))))
-    return records, dict(completed=index==len(target)-1 and np.linalg.norm(error)<5, progress=index/(len(target)-1),
+    return records, dict(completed=bool(index==len(target)-1 and np.linalg.norm(error)<5), progress=index/(len(target)-1),
         final_error_mm=float(np.linalg.norm(error)), duration_s=tick*DT,
         both_white_fraction=sum(r["state"]=="BOTH_WHITE" for r in records)/max(1,len(records)),
         samples=len(records),speed_mm_s=speed,offset_px=offset)
