@@ -192,6 +192,9 @@
 #ifndef BLUE_BRANCH_RIGHT_EXIT_HEADING_KP
 #define BLUE_BRANCH_RIGHT_EXIT_HEADING_KP 80.0f
 #endif
+#ifndef BLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND
+#define BLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND 0.75f
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2895,8 +2898,18 @@ void Main(intptr_t exinf)
             }
             steering = 0.0f;
         } else {
-            steering = p_term + KI * integral + d_term;
-            steering += blue_branch_steering;
+            const float pid_steering = p_term + KI * integral + d_term;
+            if (blue_branch_heading_hold) {
+                /* Keep sensor feedback active, but give the route-exit
+                 * heading command priority at the merged-line junction. */
+                steering =
+                    (1.0f - BLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND) *
+                        pid_steering +
+                    BLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND *
+                        blue_branch_steering;
+            } else {
+                steering = pid_steering + blue_branch_steering;
+            }
         }
 
         /* Avoid abrupt reversals at a shallow merge or on reacquisition. */
