@@ -6,7 +6,7 @@
       719
     ],
     "origin": "top_left",
-    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated."
+    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated. Waypoints with prior >8 px snap residual were moved onto the extracted skeleton pixels; all remaining snap residuals are required to be <=8 px."
   },
   "routes": {
     "left_route": [
@@ -36,8 +36,8 @@
       {
         "name": "bottom_turn",
         "point_px": [
-          460,
-          645
+          467,
+          654
         ]
       },
       {
@@ -174,15 +174,15 @@
       {
         "name": "large_loop_lower_right_1",
         "point_px": [
-          300,
+          314,
           500
         ]
       },
       {
         "name": "large_loop_lower_right_2",
         "point_px": [
-          265,
-          550
+          272,
+          563
         ]
       },
       {
@@ -197,7 +197,7 @@
         "name": "left_exit_curve",
         "point_px": [
           120,
-          640
+          659
         ]
       },
       {
@@ -246,8 +246,8 @@
       {
         "name": "bottom_turn",
         "point_px": [
-          598,
-          645
+          593,
+          656
         ]
       },
       {
@@ -412,8 +412,8 @@
       {
         "name": "large_loop_lower_left_1",
         "point_px": [
-          760,
-          500
+          742,
+          501
         ]
       },
       {
@@ -435,7 +435,7 @@
         "name": "right_exit_curve",
         "point_px": [
           938,
-          640
+          659
         ]
       },
       {
