@@ -2657,8 +2657,9 @@ void Main(intptr_t exinf)
             last_reliable_error = error;
         } else if (matched) {
             last_reliable_error = error;
-        } else if (boundary_lost || transition_uncertain ||
-                   both_dark_uncertain || blue_junction_override) {
+        } else if (boundary_lost || transition_uncertain || both_dark_uncertain) {
+            error = last_reliable_error;
+        } else if (blue_junction_override) {
             error = last_reliable_error;
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
