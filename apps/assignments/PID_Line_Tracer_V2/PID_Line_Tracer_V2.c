@@ -167,6 +167,15 @@
 #define RECOVERY_BACK_DPS        40
 #define RECOVERY_BACK_MAX_MM     30.0f
 #define STEERING_SLEW_DPS2      1200.0f
+/* Blue junction marks identify the branch to take. The assist is bounded
+ * by encoder distance and follows the sensor that sees the blue connector. */
+#ifndef BLUE_BRANCH_STEER_DPS
+#define BLUE_BRANCH_STEER_DPS 55.0f
+#endif
+#ifndef BLUE_BRANCH_ASSIST_MM
+#define BLUE_BRANCH_ASSIST_MM 120.0f
+#endif
+#define BLUE_BRANCH_REARM_TICKS 5U
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
 #define LINE_WHITE_THRESHOLD     70.0f
@@ -2152,6 +2161,10 @@ void Main(intptr_t exinf)
     bool recovery_back_started = false;
     unsigned int boundary_ticks = 0;
     float previous_steering = 0.0f;
+    float blue_branch_direction = 0.0f;
+    float blue_branch_start_distance_mm = 0.0f;
+    bool blue_marker_latched = false;
+    unsigned int blue_marker_clear_ticks = 0U;
 
     odometry_t odometry = {0};
 
@@ -2461,6 +2474,50 @@ void Main(intptr_t exinf)
             (int32_t)(adaptive_black_right + 0.5f),
             (int32_t)(adaptive_white_right + 0.5f));
 
+        const color_features_t color_left = rgb_to_color_features(
+            &sample_left.rgb, normalized_left);
+        const color_features_t color_right = rgb_to_color_features(
+            &sample_right.rgb, normalized_right);
+        const bool blue_left = color_left.color == COLOR_CLASS_BLUE;
+        const bool blue_right = color_right.color == COLOR_CLASS_BLUE;
+        if (blue_left || blue_right) {
+            blue_marker_clear_ticks = 0U;
+            if (!blue_marker_latched) {
+                /* Steer toward the sensor that actually sees the blue branch.
+                 * If both sensors see blue, use the selected boundary polarity. */
+                blue_branch_direction = blue_left != blue_right ?
+                    (blue_left ? -1.0f : 1.0f) : signbit(0.0f);
+                if (blue_left && blue_right)
+                    blue_branch_direction = right_boundary ? -1.0f : 1.0f;
+                blue_branch_start_distance_mm = odometry.distance_mm;
+                blue_marker_latched = true;
+                syslog(LOG_NOTICE,
+                       "BLUE BRANCH detected B=%d D=%d dir=%ld odo=%ld",
+                       blue_left ? 1 : 0, blue_right ? 1 : 0,
+                       (long)blue_branch_direction,
+                       (long)odometry.distance_mm);
+            }
+        } else if (blue_marker_latched) {
+            if (blue_marker_clear_ticks < BLUE_BRANCH_REARM_TICKS)
+                blue_marker_clear_ticks++;
+            if (blue_marker_clear_ticks >= BLUE_BRANCH_REARM_TICKS)
+                blue_marker_latched = false;
+        }
+        float blue_branch_steering = 0.0f;
+        if (blue_branch_direction != 0.0f) {
+            const float blue_assist_distance =
+                odometry.distance_mm - blue_branch_start_distance_mm;
+            if (blue_assist_distance < BLUE_BRANCH_ASSIST_MM) {
+                blue_branch_steering =
+                    blue_branch_direction * BLUE_BRANCH_STEER_DPS;
+            } else {
+                syslog(LOG_NOTICE,
+                       "BLUE BRANCH assist complete distance_mm=%ld",
+                       (long)blue_assist_distance);
+                blue_branch_direction = 0.0f;
+            }
+        }
+
         const line_state_t line_state = classify_line_state(normalized_left, normalized_right);
         set_line_status_light(line_state, right_boundary);
         const float sign = (right_boundary ? -1.0f : 1.0f) * LINE_STEERING_POLARITY;
@@ -2766,6 +2823,7 @@ void Main(intptr_t exinf)
             steering = 0.0f;
         } else {
             steering = p_term + KI * integral + d_term;
+            steering += blue_branch_steering;
         }
 
         /* Avoid abrupt reversals at a shallow merge or on reacquisition. */
