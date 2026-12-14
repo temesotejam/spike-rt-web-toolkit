@@ -160,6 +160,20 @@ def main():
         color = (220, 35, 125) if route_name == "left_route" else (0, 150, 210)
         xy = [(int(round(x)), int(round(y))) for x, y in points]
         draw.line(xy, fill=color, width=3)
+        # Direction arrows make route orientation auditable in the artifact.
+        for arrow_i in range(45, len(points)-8, 90):
+            p0 = points[arrow_i-3]
+            p1 = points[arrow_i+3]
+            vx, vy = p1[0]-p0[0], p1[1]-p0[1]
+            norm = max(1e-9, math.hypot(vx, vy))
+            ux, uy = vx/norm, vy/norm
+            px, py = -uy, ux
+            tip = (int(round(points[arrow_i,0]+ux*8)), int(round(points[arrow_i,1]+uy*8)))
+            base = (int(round(points[arrow_i,0]-ux*6)), int(round(points[arrow_i,1]-uy*6)))
+            triangle = [tip,
+                (int(round(base[0]+px*5)), int(round(base[1]+py*5))),
+                (int(round(base[0]-px*5)), int(round(base[1]-py*5)))]
+            draw.polygon(triangle, fill=color)
         for item, point in zip(items, snapped):
             x, y = point
             if item.get("number") is not None:
@@ -178,11 +192,12 @@ def main():
     overview_path = output_dir / "competition_ordered_route.png"
     overview.save(overview_path)
     summary = {
-        "status": "ordered_waypoint_route_not_unconstrained_astar",
+        "status": "ordered_waypoint_route_with_explicit_loop_direction_anchors",
         "source_waypoints": str(waypoints_path),
         "course_image_size_px": list(image.size),
         "route_order": "1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9",
         "traversable_colors": ["black", "blue"],
+        "direction_arrows": "shown every 90 route samples",
         "routes": all_routes,
         "limitations": [
             "Waypoint coordinates were transcribed from the user-approved route illustration.",
