@@ -175,6 +175,11 @@
 #ifndef BLUE_BRANCH_ASSIST_MM
 #define BLUE_BRANCH_ASSIST_MM 120.0f
 #endif
+/* Host-only A/B parameter for the right small-loop exit. Production default
+ * preserves the currently tested 250 mm assist until a better candidate passes. */
+#ifndef BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM
+#define BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM 250.0f
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2502,7 +2507,7 @@ void Main(intptr_t exinf)
              * this sensor-derived turn assist instead of waiting for event 6. */
             blue_branch_assist_distance_mm =
                 (blue_branch_event_count == 5U && right_boundary) ?
-                    250.0f : BLUE_BRANCH_ASSIST_MM;
+                    BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM : BLUE_BRANCH_ASSIST_MM;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
             syslog(LOG_NOTICE,
