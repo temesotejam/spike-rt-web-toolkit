@@ -163,6 +163,34 @@ def main():
             })
             marker_hit_indices[item["number"]] = hit
             cursor = hit + 1
+        # Evaluate markers 8 and 9 only AFTER the ordered marker-7 hit.
+        # Global closest approach can be misleading when the route overlaps.
+        post7_marker_diagnostics = {}
+        if 7 in marker_hit_indices:
+            post7_start = marker_hit_indices[7]
+            for marker_number in (8, 9):
+                target = next((item for item in items
+                               if item.get("number") == marker_number), None)
+                if target is None:
+                    continue
+                mx, my = target["point_px"]
+                post7_distances = [
+                    math.hypot(x-mx, y-my)
+                    for x, y in sensor_path[post7_start:]
+                ]
+                if post7_distances:
+                    closest_offset = min(
+                        range(len(post7_distances)),
+                        key=post7_distances.__getitem__)
+                    closest_index = post7_start + closest_offset
+                    post7_marker_diagnostics[str(marker_number)] = {
+                        "closest_distance_px": round(post7_distances[closest_offset], 3),
+                        "closest_time_s": round(traces[closest_index][0]/1e6, 4),
+                        "ordered_hit": any(
+                            math.hypot(sensor_path[i][0]-mx, sensor_path[i][1]-my) <= 12.0
+                            for i in range(post7_start, len(sensor_path))
+                        ),
+                    }
         leg_6_7_distance_px = None
         if 6 in marker_hit_indices and 7 in marker_hit_indices:
             i0, i1 = marker_hit_indices[6], marker_hit_indices[7]
@@ -179,6 +207,7 @@ def main():
             "ordered_marker_visits": visits,
             "marker_6_to_7_travel_px": leg_6_7_distance_px,
             "marker_diagnostics": marker_diagnostics,
+            "post_marker7_diagnostics": post7_marker_diagnostics,
             "competition_route_pass": checkpoint and len(visits) == 9 and "BOUNDARY recovery limit" not in run.stderr,
             "ordered_markers_complete": len(visits) == 9,
             "line_lost": "BOUNDARY recovery limit" in run.stderr,
