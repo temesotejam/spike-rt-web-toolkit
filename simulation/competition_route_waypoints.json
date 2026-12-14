@@ -6,7 +6,7 @@
       719
     ],
     "origin": "top_left",
-    "note": "Anchor coordinates transcribed from the user-approved route overlay. Raster snapping is limited to nearby black/blue track pixels."
+    "note": "Ordered waypoints follow the official competition marker positions. Marker 5 is the bottom of the LARGE loop; explicit side anchors constrain the intended large-loop traversal before reaching marker 6 at the small-loop top."
   },
   "routes": {
     "left_route": [
@@ -79,6 +79,13 @@
         ]
       },
       {
+        "name": "large_circle_left_side",
+        "point_px": [
+          143,
+          490
+        ]
+      },
+      {
         "name": "large_small_connector",
         "point_px": [
           310,
@@ -87,10 +94,31 @@
       },
       {
         "number": 5,
-        "name": "small_circle_bottom",
+        "name": "large_circle_bottom",
         "point_px": [
-          370,
-          520
+          228,
+          577
+        ]
+      },
+      {
+        "name": "large_circle_right_side_lower",
+        "point_px": [
+          314,
+          490
+        ]
+      },
+      {
+        "name": "large_circle_upper_right",
+        "point_px": [
+          300,
+          430
+        ]
+      },
+      {
+        "name": "large_small_blue_connector",
+        "point_px": [
+          326,
+          420
         ]
       },
       {
@@ -105,7 +133,7 @@
         "name": "small_circle_top",
         "point_px": [
           370,
-          405
+          403
         ]
       },
       {
@@ -226,6 +254,13 @@
         ]
       },
       {
+        "name": "large_circle_right_side",
+        "point_px": [
+          914,
+          490
+        ]
+      },
+      {
         "name": "large_small_connector",
         "point_px": [
           748,
@@ -234,10 +269,31 @@
       },
       {
         "number": 5,
-        "name": "small_circle_bottom",
+        "name": "large_circle_bottom",
         "point_px": [
-          686,
-          520
+          830,
+          573
+        ]
+      },
+      {
+        "name": "large_circle_left_side_lower",
+        "point_px": [
+          744,
+          490
+        ]
+      },
+      {
+        "name": "large_circle_upper_left",
+        "point_px": [
+          760,
+          430
+        ]
+      },
+      {
+        "name": "large_small_blue_connector",
+        "point_px": [
+          730,
+          420
         ]
       },
       {
@@ -252,7 +308,7 @@
         "name": "small_circle_top",
         "point_px": [
           686,
-          405
+          403
         ]
       },
       {
