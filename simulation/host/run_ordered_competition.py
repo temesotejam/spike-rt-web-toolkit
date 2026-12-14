@@ -136,6 +136,7 @@ def main():
         ]
         cursor = 0
         visits = []
+        marker_hit_indices = {}
         marker_diagnostics = []
         ordered_prefix = True
         for item in items:
@@ -153,7 +154,15 @@ def main():
                 ordered_prefix = False
                 continue
             visits.append({"marker": item["number"], "time_s": traces[hit][0]/1e6})
+            marker_hit_indices[item["number"]] = hit
             cursor = hit + 1
+        leg_6_7_distance_px = None
+        if 6 in marker_hit_indices and 7 in marker_hit_indices:
+            i0, i1 = marker_hit_indices[6], marker_hit_indices[7]
+            leg_6_7_distance_px = round(sum(
+                math.hypot(actual[i][0]-actual[i-1][0],
+                           actual[i][1]-actual[i-1][1])
+                for i in range(i0+1, i1+1)), 3)
         checkpoint = "HOST CHECKPOINT 1" in run.stdout
         boundary_mode = "RIGHT" if "boundary=RIGHT" in run.stderr else "LEFT" if "boundary=LEFT" in run.stderr else "UNKNOWN"
         duration = traces[-1][0] / 1e6 if traces else 0.0
@@ -161,6 +170,7 @@ def main():
             "boundary_mode_reported": boundary_mode,
             "checkpoint_reached": checkpoint,
             "ordered_marker_visits": visits,
+            "marker_6_to_7_travel_px": leg_6_7_distance_px,
             "marker_diagnostics": marker_diagnostics,
             "competition_route_pass": checkpoint and len(visits) == 9 and "BOUNDARY recovery limit" not in run.stderr,
             "ordered_markers_complete": len(visits) == 9,
