@@ -40,7 +40,7 @@ def make_profile(count, mode, legs):
     return profile
 
 
-def simulate(image, path, profile, speed):
+def simulate(image, path, profile, speed, schedule_markers):
     tangent = np.gradient(path, axis=0)
     tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
     normal = np.column_stack((tangent[:, 1], -tangent[:, 0]))
@@ -136,14 +136,46 @@ def simulate(image, path, profile, speed):
     p95_error = float(np.percentile(errors, 95)) if errors else None
     max_error = max(errors) if errors else None
     reached_end = bool(index == len(target) - 1 and cross_track_error < 5)
+    marker_matches = [
+        (int(item["marker"]), int(item["route_sample_index"]))
+        for item in schedule_markers
+    ]
+    marker_crossings = []
+    for marker, sample_index in marker_matches:
+        hit = next((row for row in records if row["index"] >= sample_index), None)
+        if hit is not None:
+            marker_crossings.append({
+                "marker": marker,
+                "route_sample_index": sample_index,
+                "time_s": hit["time_s"],
+            })
+    ordered_markers_pass = (
+        [item["marker"] for item in marker_crossings] == list(range(1, 10))
+    )
+    leg_metrics = []
+    for (marker_a, index_a), (marker_b, index_b) in zip(marker_matches, marker_matches[1:]):
+        leg_errors = [
+            row["tracking_error_mm"] for row in records
+            if index_a <= row["index"] <= index_b
+        ]
+        leg_metrics.append({
+            "leg": f"{marker_a}->{marker_b}",
+            "sample_start": index_a,
+            "sample_end": index_b,
+            "p95_error_mm": float(np.percentile(leg_errors, 95)) if leg_errors else None,
+            "max_error_mm": max(leg_errors) if leg_errors else None,
+        })
     tracking_quality_pass = bool(
         p95_error is not None and max_error is not None
         and p95_error < 20.0 and max_error < 50.0
     )
     return records, {
         "reached_end": reached_end,
+        "ordered_markers_pass": ordered_markers_pass,
+        "marker_crossings": marker_crossings,
+        "leg_tracking_metrics": leg_metrics,
         "tracking_quality_pass": tracking_quality_pass,
-        "completed": bool(reached_end and tracking_quality_pass),
+        "completed": bool(reached_end and ordered_markers_pass and tracking_quality_pass),
         "progress_fraction": index / max(1, len(target) - 1),
         "final_error_mm": cross_track_error,
         "duration_s": tick * DT,
@@ -183,7 +215,7 @@ def main():
         for mode in modes:
             profile = make_profile(len(path), mode, legs)
             for speed in (60, 100):
-                records, metrics = simulate(image, path, profile, speed)
+                records, metrics = simulate(image, path, profile, speed, schedule["routes"][route_name]["marker_matches"])
                 key = f"{mode}_{speed}mms"
                 summary[route_name][key] = metrics
                 with (output / (route_name + "_" + key + ".csv")).open("w", newline="") as f:
@@ -209,6 +241,12 @@ def main():
                     draw.line(target_points, fill=(0, 170, 0), width=2)
                 if len(actual_points) > 1:
                     draw.line(actual_points, fill=(220, 0, 170), width=2)
+                for marker in schedule["routes"][route_name]["marker_matches"]:
+                    mi = int(marker["route_sample_index"])
+                    if 0 <= mi < len(sensor_target):
+                        mx, my = sensor_target[mi]
+                        draw.ellipse((mx-7, my-7, mx+7, my+7), outline=(220, 35, 35), width=2)
+                        draw.text((mx+8, my-8), str(marker["marker"]), fill=(220, 35, 35))
                 overlay.save(output / (route_name + "_" + key + ".png"))
     (output / "dynamic_offset_comparison.json").write_text(
         json.dumps(summary, indent=2) + chr(10))
