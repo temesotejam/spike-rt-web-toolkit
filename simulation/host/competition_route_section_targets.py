@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from PIL import Image, ImageDraw
 
 
-OFFSETS = tuple(float(x) for x in range(-3, 4))
+OFFSETS = tuple(float(x) for x in range(-4, 5))
 SMOOTHNESS_PENALTY_PER_PX = 4.0
 
 
