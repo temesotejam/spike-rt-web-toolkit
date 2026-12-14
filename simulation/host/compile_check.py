@@ -149,29 +149,31 @@ def main():
                 exit_sweep[str(assist_mm)] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
-            # Sweep steering strength at the 210 mm first-pass opposite-polarity candidate.
-            for steer_dps in (65, 75, 85):
-                obj = inc / f'firmware_right_exit_210mm_steer_{steer_dps}.o'
+            # Sweep a bounded heading-hold target at the first-pass right exit.
+            # Line PID remains active; odometry only biases the heading toward
+            # the lower connector during the first 210 mm after blue event 3.
+            for heading_delta_deg in (20, 30, 40):
+                obj = inc / f'firmware_right_exit_heading_{heading_delta_deg}.o'
                 subprocess.run([
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
                     '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
-                    f'-DBLUE_BRANCH_RIGHT_EXIT_STEER_DPS={steer_dps}.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_DELTA_DEG={heading_delta_deg}.0f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
                 ], check=True)
-                variant_exe = inc / f'host_right_exit_210mm_steer_{steer_dps}'
+                variant_exe = inc / f'host_right_exit_heading_{heading_delta_deg}'
                 subprocess.run([
                     'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
                     str(obj), '-lm', '-o', str(variant_exe),
                 ], check=True)
-                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_210mm_steer_{steer_dps}'
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_heading_{heading_delta_deg}'
                 subprocess.run([
                     sys.executable, str(ordered_runner), str(variant_exe),
                     str(ppm), str(course), str(ordered_route),
                     str(ordered_route_dir), str(variant_output),
                 ], check=True, timeout=420)
-                exit_sweep[f'210_opposite_steer_{steer_dps}'] = json.loads(
+                exit_sweep[f'210_opposite_heading_{heading_delta_deg}'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
             compact = {}
             for assist_mm, routes in exit_sweep.items():
