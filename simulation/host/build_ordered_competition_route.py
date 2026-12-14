@@ -209,24 +209,35 @@ def main():
         color = (220, 35, 125) if route_name == "left_route" else (0, 150, 210)
         xy = [(int(round(x)), int(round(y))) for x, y in points]
         draw.line(xy, fill=color, width=3)
-        # Place small direction arrows only on smooth portions, never at
-        # waypoint junctions where two branches can make an arrow look detached.
+        # Direction arrows are drawn as connected strokes on the route.
+        # Suppress them around the small-loop entry/exit and marker 7 where
+        # adjacent branches converge and a detached-looking arrow is harmful.
         waypoint_xy = np.asarray(snapped, dtype=float)
-        for arrow_i in range(55, len(points)-10, 110):
-            if np.min(np.linalg.norm(waypoint_xy-points[arrow_i], axis=1)) < 28.0:
+        junction_xy = np.asarray([
+            snapped[i] for i, item in enumerate(items)
+            if "junction" in item["name"] or item.get("number") in (5, 6, 7)
+        ], dtype=float)
+        for arrow_i in range(65, len(points)-12, 130):
+            if len(junction_xy) and np.min(
+                np.linalg.norm(junction_xy-points[arrow_i], axis=1)
+            ) < 48.0:
                 continue
-            p0 = points[arrow_i-6]
-            p1 = points[arrow_i+6]
+            p0 = points[arrow_i-8]
+            p1 = points[arrow_i+8]
             vx, vy = p1[0]-p0[0], p1[1]-p0[1]
             norm = max(1e-9, math.hypot(vx, vy))
             ux, uy = vx/norm, vy/norm
             px, py = -uy, ux
-            tip = (int(round(points[arrow_i,0]+ux*5)), int(round(points[arrow_i,1]+uy*5)))
-            base = (int(round(points[arrow_i,0]-ux*4)), int(round(points[arrow_i,1]-uy*4)))
-            triangle = [tip,
-                (int(round(base[0]+px*3)), int(round(base[1]+py*3))),
-                (int(round(base[0]-px*3)), int(round(base[1]-py*3)))]
-            draw.polygon(triangle, fill=color)
+            base = (int(round(points[arrow_i,0]-ux*7)),
+                    int(round(points[arrow_i,1]-uy*7)))
+            tip = (int(round(points[arrow_i,0]+ux*7)),
+                   int(round(points[arrow_i,1]+uy*7)))
+            left_wing = (int(round(tip[0]-ux*5+px*4)),
+                         int(round(tip[1]-uy*5+py*4)))
+            right_wing = (int(round(tip[0]-ux*5-px*4)),
+                          int(round(tip[1]-uy*5-py*4)))
+            draw.line([base, tip], fill=color, width=3)
+            draw.line([left_wing, tip, right_wing], fill=color, width=3)
         for item, point in zip(items, snapped):
             x, y = point
             if item.get("number") is not None:
