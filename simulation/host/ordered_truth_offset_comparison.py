@@ -144,10 +144,17 @@ def simulate(image, path, profile, speed, schedule_markers):
     for marker, sample_index in marker_matches:
         hit = next((row for row in records if row["index"] >= sample_index), None)
         if hit is not None:
+            crossing_time = hit["time_s"]
+        elif index >= sample_index and reached_end:
+            # The final simulation step can terminate between 20 Hz log samples.
+            crossing_time = tick * DT
+        else:
+            crossing_time = None
+        if crossing_time is not None:
             marker_crossings.append({
                 "marker": marker,
                 "route_sample_index": sample_index,
-                "time_s": hit["time_s"],
+                "time_s": crossing_time,
             })
     ordered_markers_pass = (
         [item["marker"] for item in marker_crossings] == list(range(1, 10))
