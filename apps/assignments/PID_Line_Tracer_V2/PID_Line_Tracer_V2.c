@@ -2494,7 +2494,8 @@ void Main(intptr_t exinf)
             /* The third blue crossing is the small-loop exit. Use a
              * shorter steering pulse so the edge PID can take over promptly. */
             blue_branch_assist_distance_mm =
-                blue_branch_event_count == 3U ? 70.0f : BLUE_BRANCH_ASSIST_MM;
+                (blue_branch_event_count == 3U && right_boundary) ?
+                    0.0f : BLUE_BRANCH_ASSIST_MM;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
             syslog(LOG_NOTICE,
