@@ -86,13 +86,6 @@
         ]
       },
       {
-        "name": "large_small_connector",
-        "point_px": [
-          310,
-          430
-        ]
-      },
-      {
         "number": 5,
         "name": "large_circle_bottom",
         "point_px": [
@@ -115,10 +108,25 @@
         ]
       },
       {
+        "name": "large_small_connector",
+        "point_px": [
+          310,
+          430
+        ]
+      },
+      {
         "name": "large_small_blue_connector",
         "point_px": [
           326,
           420
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_circle_top",
+        "point_px": [
+          370,
+          403
         ]
       },
       {
@@ -129,11 +137,17 @@
         ]
       },
       {
-        "number": 6,
-        "name": "small_circle_top",
+        "name": "small_circle_bottom_arc",
         "point_px": [
           370,
-          403
+          520
+        ]
+      },
+      {
+        "name": "small_circle_exit_side",
+        "point_px": [
+          314,
+          460
         ]
       },
       {
@@ -261,13 +275,6 @@
         ]
       },
       {
-        "name": "large_small_connector",
-        "point_px": [
-          748,
-          430
-        ]
-      },
-      {
         "number": 5,
         "name": "large_circle_bottom",
         "point_px": [
@@ -290,10 +297,25 @@
         ]
       },
       {
+        "name": "large_small_connector",
+        "point_px": [
+          748,
+          430
+        ]
+      },
+      {
         "name": "large_small_blue_connector",
         "point_px": [
           730,
           420
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_circle_top",
+        "point_px": [
+          686,
+          403
         ]
       },
       {
@@ -304,11 +326,17 @@
         ]
       },
       {
-        "number": 6,
-        "name": "small_circle_top",
+        "name": "small_circle_bottom_arc",
         "point_px": [
           686,
-          403
+          520
+        ]
+      },
+      {
+        "name": "small_circle_exit_side",
+        "point_px": [
+          744,
+          460
         ]
       },
       {
