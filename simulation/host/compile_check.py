@@ -149,6 +149,30 @@ def main():
                 exit_sweep[str(assist_mm)] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # Sweep steering strength at the 210 mm first-pass opposite-polarity candidate.
+            for steer_dps in (65, 75, 85):
+                obj = inc / f'firmware_right_exit_210mm_steer_{steer_dps}.o'
+                subprocess.run([
+                    'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_STEER_DPS={steer_dps}.0f',
+                    '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                    '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+                ], check=True)
+                variant_exe = inc / f'host_right_exit_210mm_steer_{steer_dps}'
+                subprocess.run([
+                    'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                    str(obj), '-lm', '-o', str(variant_exe),
+                ], check=True)
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_210mm_steer_{steer_dps}'
+                subprocess.run([
+                    sys.executable, str(ordered_runner), str(variant_exe),
+                    str(ppm), str(course), str(ordered_route),
+                    str(ordered_route_dir), str(variant_output),
+                ], check=True, timeout=420)
+                exit_sweep[f'210_opposite_steer_{steer_dps}'] = json.loads(
+                    (variant_output / 'ordered_route_firmware_summary.json').read_text())
             compact = {}
             for assist_mm, routes in exit_sweep.items():
                 item = routes['right_route']
@@ -157,6 +181,7 @@ def main():
                     'ordered_markers': [m['marker'] for m in item['ordered_marker_visits']],
                     'marker7_closest_distance_px': marker7.get('closest_distance_px'),
                     'marker7_closest_time_s': marker7.get('closest_time_s'),
+                    'marker_6_to_7_travel_px': item.get('marker_6_to_7_travel_px'),
                     'line_lost': item['line_lost'],
                     'p95_distance_to_course_line_px': item['p95_distance_to_course_line_px'],
                     'max_distance_to_course_line_px': item['max_distance_to_course_line_px'],
