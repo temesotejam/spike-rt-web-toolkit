@@ -17,7 +17,7 @@ FORWARD = 35.0
 TRACK = 144.0
 WHEEL = math.pi * 88 / 360
 LIMIT = 225 * WHEEL
-OFFSETS = (-2.0, 0.0, 2.0)
+OFFSETS = tuple(float(x) for x in range(-3, 4))
 
 
 def make_profile(count, mode, legs):
@@ -135,7 +135,7 @@ def main():
                 for row in csv.DictReader(f)
             ])
         legs = schedule["routes"][route_name]["legs"]
-        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS] + ["sectionwise"]
+        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS if v != 0.0] + ["sectionwise"]
         summary[route_name] = {}
         for mode in modes:
             profile = make_profile(len(path), mode, legs)
