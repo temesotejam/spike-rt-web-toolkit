@@ -112,12 +112,61 @@ def main():
                  for key, result in geometry_results.items()}, indent=2))
 
             # Full ordered 1->9 route using the same compiled firmware and host plant.
+            ordered_runner = HOST / 'run_ordered_competition.py'
+            ordered_route = ROOT / 'simulation/competition_route_waypoints.json'
+            ordered_route_dir = ROOT / 'simulation/output/ordered_route'
+            baseline_output = ROOT / 'simulation/output/ordered_route_firmware'
             subprocess.run([
-                sys.executable, str(HOST/'run_ordered_competition.py'), str(exe),
-                str(ppm), str(course), str(ROOT/'simulation/competition_route_waypoints.json'),
-                str(ROOT/'simulation/output/ordered_route'),
-                str(ROOT/'simulation/output/ordered_route_firmware'),
+                sys.executable, str(ordered_runner), str(exe),
+                str(ppm), str(course), str(ordered_route),
+                str(ordered_route_dir), str(baseline_output),
             ], check=True, timeout=420)
+
+            # Sweep only the right-route event-5 assist distance. The ordinary
+            # line feedback, blue polarity, PID gains, sensor model and route
+            # are unchanged. The default 250 mm run above is the baseline.
+            exit_sweep = {'250': json.loads(
+                (baseline_output / 'ordered_route_firmware_summary.json').read_text())}
+            for assist_mm in (150, 200, 300):
+                obj = inc / f'firmware_right_exit_{assist_mm}mm.o'
+                subprocess.run([
+                    'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM={assist_mm}.0f',
+                    '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                    '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+                ], check=True)
+                variant_exe = inc / f'host_right_exit_{assist_mm}mm'
+                subprocess.run([
+                    'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                    str(obj), '-lm', '-o', str(variant_exe),
+                ], check=True)
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_{assist_mm}mm'
+                subprocess.run([
+                    sys.executable, str(ordered_runner), str(variant_exe),
+                    str(ppm), str(course), str(ordered_route),
+                    str(ordered_route_dir), str(variant_output),
+                ], check=True, timeout=420)
+                exit_sweep[str(assist_mm)] = json.loads(
+                    (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
+            compact = {}
+            for assist_mm, routes in exit_sweep.items():
+                item = routes['right_route']
+                marker7 = next((m for m in item['marker_diagnostics'] if m['marker'] == 7), {})
+                compact[assist_mm] = {
+                    'ordered_markers': [m['marker'] for m in item['ordered_marker_visits']],
+                    'marker7_closest_distance_px': marker7.get('closest_distance_px'),
+                    'marker7_closest_time_s': marker7.get('closest_time_s'),
+                    'line_lost': item['line_lost'],
+                    'p95_distance_to_course_line_px': item['p95_distance_to_course_line_px'],
+                    'max_distance_to_course_line_px': item['max_distance_to_course_line_px'],
+                    'fraction_chassis_over_4px_from_line': item['fraction_chassis_over_4px_from_line'],
+                    'final_route_progress_fraction': item['final_route_progress_fraction'],
+                    'duration_s': item['duration_s'],
+                }
+            (ROOT / 'simulation/output/right_exit_assist_sweep.json').write_text(
+                json.dumps(compact, indent=2) + chr(10))
+            print('RIGHT EXIT ASSIST DISTANCE SWEEP', json.dumps(compact, indent=2))
             return
         print("COMPETITION NOT RUN: missing original course PNG")
         long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
