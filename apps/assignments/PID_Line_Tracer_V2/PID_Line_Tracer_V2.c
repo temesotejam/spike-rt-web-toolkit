@@ -2164,6 +2164,7 @@ void Main(intptr_t exinf)
     float blue_branch_direction = 0.0f;
     float blue_branch_start_distance_mm = 0.0f;
     float blue_branch_last_trigger_distance_mm = -1000000.0f;
+    unsigned int blue_branch_event_count = 0U;
 
     odometry_t odometry = {0};
 
@@ -2488,12 +2489,17 @@ void Main(intptr_t exinf)
             blue_branch_direction = blue_left != blue_right ?
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
+            ++blue_branch_event_count;
+            /* The third blue crossing is the small-loop exit. At that
+             * junction the desired branch is opposite the entry branch. */
+            if (blue_branch_event_count == 3U)
+                blue_branch_direction = -blue_branch_direction;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
             syslog(LOG_NOTICE,
-                   "BLUE BRANCH detected B=%d D=%d dir=%ld odo=%ld",
-                   blue_left ? 1 : 0, blue_right ? 1 : 0,
-                   (long)blue_branch_direction,
+                   "BLUE BRANCH detected event=%u B=%d D=%d dir=%ld odo=%ld",
+                   blue_branch_event_count, blue_left ? 1 : 0,
+                   blue_right ? 1 : 0, (long)blue_branch_direction,
                    (long)odometry.distance_mm);
         }
         float blue_branch_steering = 0.0f;
