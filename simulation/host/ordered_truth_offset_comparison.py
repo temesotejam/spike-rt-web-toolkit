@@ -217,10 +217,14 @@ def main():
                 for row in csv.DictReader(f)
             ])
         legs = schedule["routes"][route_name]["legs"]
-        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS if v != 0.0] + ["sectionwise"]
+        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS if v != 0.0] + ["sectionwise", "sectionwise_sign_reversed"]
         summary[route_name] = {}
         for mode in modes:
             profile = make_profile(len(path), mode, legs)
+            if mode == "sectionwise_sign_reversed":
+                # Diagnostic only: test whether the mirrored left-course normal
+                # convention is reversed relative to the sensor-offset oracle.
+                profile = -make_profile(len(path), "sectionwise", legs)
             for speed in (60, 100):
                 records, metrics = simulate(image, path, profile, speed, schedule["routes"][route_name]["marker_matches"])
                 key = f"{mode}_{speed}mms"
