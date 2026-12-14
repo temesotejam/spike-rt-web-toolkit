@@ -80,7 +80,7 @@ def snap(mask, point, radius=24):
     return (best[1], best[2]), best[0]
 
 
-def ordered_astar(mask, clearance, blue, start, goal, edge_weight=1.0, blue_penalty=0.15):
+def ordered_astar(mask, clearance, blue, start, goal, edge_weight=0.0, blue_penalty=0.0):
     h, w = mask.shape
     si, gi = start[1] * w + start[0], goal[1] * w + goal[0]
     queue = [(math.hypot(goal[0]-start[0], goal[1]-start[1]), 0.0, si)]
