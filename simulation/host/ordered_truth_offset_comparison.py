@@ -48,23 +48,23 @@ def simulate(image, path, profile, speed):
     heading = math.atan2(tangent[0, 1], tangent[0, 0])
     # Convert the desired sensor-row path to the chassis reference path.
     target = sensor_target * SCALE - FORWARD * tangent
+    pos = target[0].copy()
     vl = vr = 0.0
     index = 0
     records = []
     error = np.array([float("inf"), float("inf")])
     for tick in range(60000):
         forward = np.array([math.cos(heading), math.sin(heading)])
-        sensor = pos + FORWARD * forward
-        # Advance only through the next sequential samples. This prevents
-        # jumping to a later loop when two course branches are nearby.
+        side = np.array([forward[1], -forward[0]])
+        # Advance only through the next sequential chassis-path samples.
         while index + 1 < len(target):
-            current_distance = np.linalg.norm(sensor - target[index] * SCALE)
-            next_distance = np.linalg.norm(sensor - target[index + 1] * SCALE)
+            current_distance = np.linalg.norm(pos - target[index])
+            next_distance = np.linalg.norm(pos - target[index + 1])
             if next_distance <= current_distance:
                 index += 1
             else:
                 break
-        cross_track_error = float(np.linalg.norm(sensor - target[index] * SCALE))
+        cross_track_error = float(np.linalg.norm(pos - target[index]))
         if index == len(target) - 1 and cross_track_error < 5:
             break
         # Pure-pursuit-style lookahead makes the requested speed meaningful.
@@ -72,7 +72,7 @@ def simulate(image, path, profile, speed):
         lookahead_mm = max(30.0, speed * 0.5)
         lookahead_steps = max(1, int(round(lookahead_mm / SCALE)))
         target_index = min(len(target) - 1, index + lookahead_steps)
-        error = target[target_index] * SCALE - sensor
+        error = target[target_index] - pos
         distance = float(np.linalg.norm(error))
         # Pure-pursuit curvature: kappa = 2*y_local / lookahead_distance^2.
         # The sign convention follows the image-frame yaw used by the plant.
