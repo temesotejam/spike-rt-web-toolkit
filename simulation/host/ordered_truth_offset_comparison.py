@@ -76,7 +76,7 @@ def simulate(image, path, profile, speed):
             break
         # Pure-pursuit-style lookahead makes the requested speed meaningful.
         # A longer lookahead at higher speed reduces corner cutting.
-        lookahead_mm = max(30.0, speed * 0.5)
+        lookahead_mm = max(60.0, speed * 0.8)
         lookahead_steps = max(1, int(round(lookahead_mm / SCALE)))
         target_index = min(len(target) - 1, index + lookahead_steps)
         error = target[target_index] - pos
@@ -123,6 +123,8 @@ def simulate(image, path, profile, speed):
                 "commanded_speed_mm_s": v,
                 "local_curvature_abs_per_m": curvature * 1000.0,
                 "target_offset_px": float(profile[index]),
+                "heading_rad": heading,
+                "target_index": target_index,
             })
     counts = {
         state: sum(row["state"] == state for row in records)
@@ -145,7 +147,7 @@ def simulate(image, path, profile, speed):
         "progress_fraction": index / max(1, len(target) - 1),
         "final_error_mm": cross_track_error,
         "duration_s": tick * DT,
-        "lookahead_mm": max(30.0, speed * 0.5),
+        "lookahead_mm": max(60.0, speed * 0.8),
         "requested_speed_mm_s": speed,
         "mean_commanded_speed_mm_s": sum(row["commanded_speed_mm_s"] for row in records) / max(1, len(records)),
         "minimum_commanded_speed_mm_s": min(row["commanded_speed_mm_s"] for row in records) if records else None,
