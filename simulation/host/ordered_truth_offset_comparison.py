@@ -54,13 +54,26 @@ def simulate(image, path, profile, speed):
     for tick in range(60000):
         forward = np.array([math.cos(heading), math.sin(heading)])
         sensor = pos + FORWARD * forward
-        while index + 1 < len(target) and np.linalg.norm(sensor - target[index] * SCALE) < 5:
-            index += 1
-        error = target[index] * SCALE - sensor
-        if index == len(target) - 1 and np.linalg.norm(error) < 5:
+        # Advance only through the next sequential samples. This prevents
+        # jumping to a later loop when two course branches are nearby.
+        while index + 1 < len(target):
+            current_distance = np.linalg.norm(sensor - target[index] * SCALE)
+            next_distance = np.linalg.norm(sensor - target[index + 1] * SCALE)
+            if next_distance <= current_distance:
+                index += 1
+            else:
+                break
+        cross_track_error = float(np.linalg.norm(sensor - target[index] * SCALE))
+        if index == len(target) - 1 and cross_track_error < 5:
             break
+        # Pure-pursuit-style lookahead makes the requested speed meaningful.
+        # A longer lookahead at higher speed reduces corner cutting.
+        lookahead_mm = max(30.0, speed * 0.5)
+        lookahead_steps = max(1, int(round(lookahead_mm / SCALE)))
+        target_index = min(len(target) - 1, index + lookahead_steps)
+        error = target[target_index] * SCALE - sensor
         distance = float(np.linalg.norm(error))
-        desired = error * min(5.0, speed / max(distance, 1e-9))
+        desired = error * (speed / max(distance, 1e-9))
         side = np.array([forward[1], -forward[0]])
         v = float(desired @ forward)
         omega = float(desired @ (-side)) / FORWARD
@@ -93,7 +106,8 @@ def simulate(image, path, profile, speed):
                 "S": left_value + right_value,
                 "D": left_value - right_value,
                 "state": classify(left_value, right_value),
-                "tracking_error_mm": float(np.linalg.norm(error)),
+                "tracking_error_mm": cross_track_error,
+                "lookahead_mm": lookahead_mm,
                 "target_offset_px": float(profile[index]),
             })
     counts = {
@@ -108,6 +122,7 @@ def simulate(image, path, profile, speed):
         "progress_fraction": index / max(1, len(target) - 1),
         "final_error_mm": float(np.linalg.norm(error)),
         "duration_s": tick * DT,
+        "lookahead_mm": max(30.0, speed * 0.5),
         "sample_count": len(records),
         "state_counts": counts,
         "state_fractions": {k: v / n for k, v in counts.items()},
