@@ -183,6 +183,9 @@
 #ifndef BLUE_BRANCH_RIGHT_EXIT_POLARITY
 #define BLUE_BRANCH_RIGHT_EXIT_POLARITY 1.0f
 #endif
+#ifndef BLUE_BRANCH_RIGHT_EXIT_STEER_DPS
+#define BLUE_BRANCH_RIGHT_EXIT_STEER_DPS 55.0f
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2172,6 +2175,7 @@ void Main(intptr_t exinf)
     float blue_branch_direction = 0.0f;
     float blue_branch_start_distance_mm = 0.0f;
     float blue_branch_assist_distance_mm = BLUE_BRANCH_ASSIST_MM;
+    float blue_branch_active_steer_dps = BLUE_BRANCH_STEER_DPS;
     float blue_branch_last_trigger_distance_mm = -1000000.0f;
     unsigned int blue_branch_event_count = 0U;
 
@@ -2513,6 +2517,9 @@ void Main(intptr_t exinf)
              * robot loops around and detects this same mark again as events
              * 4, 5, ...; therefore the extended assist must be applied on
              * event 3, not after another lap. */
+            blue_branch_active_steer_dps =
+                (blue_branch_event_count == 3U && right_boundary) ?
+                    BLUE_BRANCH_RIGHT_EXIT_STEER_DPS : BLUE_BRANCH_STEER_DPS;
             blue_branch_assist_distance_mm =
                 (blue_branch_event_count == 3U && right_boundary) ?
                     BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM : BLUE_BRANCH_ASSIST_MM;
@@ -2530,7 +2537,7 @@ void Main(intptr_t exinf)
                 odometry.distance_mm - blue_branch_start_distance_mm;
             if (blue_assist_distance < blue_branch_assist_distance_mm) {
                 blue_branch_steering =
-                    blue_branch_direction * BLUE_BRANCH_STEER_DPS;
+                    blue_branch_direction * blue_branch_active_steer_dps;
             } else {
                 syslog(LOG_NOTICE,
                        "BLUE BRANCH assist complete distance_mm=%ld",
