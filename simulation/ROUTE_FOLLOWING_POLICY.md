@@ -62,3 +62,22 @@ A candidate is not accepted merely because it reaches the goal or compiles. It m
 - improve speed without degrading the geometric and route-order criteria.
 
 The host differential-drive plant and raster are provisional. Passing host simulation is a development gate, not proof of real-hardware performance.
+
+## First closed-loop A/B results (2026-12-14)
+
+- Straight speed 195 dps was tested against the 185 dps baseline. The 195 dps run lost the line on the right route near the early branch; it was rejected and the firmware was restored to 185 dps.
+- With the restored 185 dps baseline and the full bounded blue-marker assist, the latest host run visited markers 1->7 on the left route and 1->6 on the right route. Neither route passed the complete 1->9 test.
+- Direct distance-to-course-marking measurement was added using the black/blue raster distance transform. Latest results:
+  - Left: p95 3.597 px, maximum 4.394 px, fraction >6 px = 0.
+  - Right: p95 3.197 px, maximum 4.394 px, fraction >6 px = 0.
+  - Fraction >4 px: left 0.53%, right 0.13%.
+- This indicates the simulated chassis stayed close to the raster course marking in this run, even though the required route sequence was incomplete.
+- The old nearest-route-point cross-track metric is not yet trusted at overlapping loops: local path-index matching can lag or select an inappropriate branch. The raster-distance metric plus ordered marker visits is currently the better pair of checks.
+- Current outstanding blocker: the right small-loop exit does not reliably transition from marker 6 to marker 7. Do not increase global speed until that branch is solved.
+
+## Next implementation order
+
+1. Keep 185 dps as the safe baseline.
+2. Fix right small-loop exit with a bounded branch-direction/assist-duration A/B, while preserving line feedback.
+3. Replace route-index matching with distance-progress-indexed matching for planned-path deviation; keep raster-distance as the hard line-adherence metric.
+4. Only then test straight-only speed boosts behind a line-confidence and low-curvature gate.
