@@ -17,7 +17,7 @@ FORWARD = 35.0
 TRACK = 144.0
 WHEEL = math.pi * 88 / 360
 LIMIT = 225 * WHEEL
-OFFSETS = tuple(float(x) for x in range(-3, 4))
+OFFSETS = tuple(float(x) for x in range(-4, 5))
 
 
 def make_profile(count, mode, legs):
