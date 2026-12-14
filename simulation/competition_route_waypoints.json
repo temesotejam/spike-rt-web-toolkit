@@ -6,7 +6,7 @@
       719
     ],
     "origin": "top_left",
-    "note": "Ordered waypoints follow the official competition marker positions. Marker 5 is the bottom of the LARGE loop; explicit side anchors constrain the intended large-loop traversal before reaching marker 6 at the small-loop top."
+    "note": "Ordered waypoints follow the official competition marker positions. Marker 5 is the bottom of the LARGE loop; explicit side anchors constrain the intended large-loop traversal before reaching marker 6 at the small-loop top. Right-route lower corner and gate anchors added to prevent A* branch shortcuts from marker 2 through 4."
   },
   "routes": {
     "left_route": [
@@ -245,6 +245,27 @@
         ]
       },
       {
+        "name": "bottom_right_straight",
+        "point_px": [
+          960,
+          660
+        ]
+      },
+      {
+        "name": "bottom_right_corner",
+        "point_px": [
+          990,
+          640
+        ]
+      },
+      {
+        "name": "right_lower_entry",
+        "point_px": [
+          999,
+          610
+        ]
+      },
+      {
         "number": 3,
         "name": "right_lower",
         "point_px": [
@@ -253,10 +274,45 @@
         ]
       },
       {
+        "name": "right_gate_lower",
+        "point_px": [
+          998,
+          548
+        ]
+      },
+      {
+        "name": "right_gate_upper",
+        "point_px": [
+          992,
+          519
+        ]
+      },
+      {
+        "name": "right_outer_curve_lower",
+        "point_px": [
+          980,
+          490
+        ]
+      },
+      {
         "name": "large_outer_arc",
         "point_px": [
           958,
           460
+        ]
+      },
+      {
+        "name": "right_outer_curve_mid",
+        "point_px": [
+          925,
+          430
+        ]
+      },
+      {
+        "name": "right_outer_curve_upper",
+        "point_px": [
+          885,
+          410
         ]
       },
       {
