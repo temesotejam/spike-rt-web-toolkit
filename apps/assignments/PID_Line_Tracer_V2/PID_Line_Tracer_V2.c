@@ -2486,7 +2486,7 @@ void Main(intptr_t exinf)
                 /* Steer toward the sensor that actually sees the blue branch.
                  * If both sensors see blue, use the selected boundary polarity. */
                 blue_branch_direction = blue_left != blue_right ?
-                    (blue_left ? -1.0f : 1.0f) : signbit(0.0f);
+                    (blue_left ? -1.0f : 1.0f) : 0.0f;
                 if (blue_left && blue_right)
                     blue_branch_direction = right_boundary ? -1.0f : 1.0f;
                 blue_branch_start_distance_mm = odometry.distance_mm;
