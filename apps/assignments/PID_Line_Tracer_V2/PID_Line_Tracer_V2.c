@@ -2630,9 +2630,18 @@ void Main(intptr_t exinf)
          * itself trigger recovery. Keep the last reliable steering error
          * and the existing reduced-speed cap while both sensors are dark. */
         const bool both_dark_uncertain = line_state == LINE_STATE_BOTH_DARK;
+        /* At the known right-route small-loop exit, the line markings merge
+         * and both sensors can briefly see white. Permit only the remaining
+         * bounded event-5 assist distance at reduced speed; line feedback
+         * resumes immediately when the edge becomes observable again. */
+        const bool blue_junction_override =
+            right_boundary && blue_branch_event_count == 5U &&
+            blue_assist_active &&
+            (line_state == LINE_STATE_BOTH_WHITE || transition_uncertain);
         const bool boundary_lost =
-            line_state == LINE_STATE_BOTH_WHITE ||
-            transition_uncertain_ticks >= LINE_TRANSITION_HOLD_TICKS;
+            !blue_junction_override &&
+            (line_state == LINE_STATE_BOTH_WHITE ||
+             transition_uncertain_ticks >= LINE_TRANSITION_HOLD_TICKS);
         if (!boundary_lost) {
             loss_confirm_ticks = 0U;
         } else if (loss_confirm_ticks < LINE_LOSS_CONFIRM_TICKS) {
@@ -2648,7 +2657,8 @@ void Main(intptr_t exinf)
             last_reliable_error = error;
         } else if (matched) {
             last_reliable_error = error;
-        } else if (boundary_lost || transition_uncertain || both_dark_uncertain) {
+        } else if (boundary_lost || transition_uncertain ||
+                   both_dark_uncertain || blue_junction_override) {
             error = last_reliable_error;
         }
         if (!recovery && loss_confirm_ticks >= LINE_LOSS_CONFIRM_TICKS) {
@@ -2742,6 +2752,9 @@ void Main(intptr_t exinf)
         }
 
         /* 状態が曖昧な遷移中や、幅の広いライン・交差部では減速する */
+        if (blue_junction_override && base_speed > 75) {
+            base_speed = 75;
+        }
         if ((recovery || both_dark_uncertain) &&
             base_speed > LINE_BOTH_DARK_MAX_SPEED) {
             base_speed = LINE_BOTH_DARK_MAX_SPEED;
