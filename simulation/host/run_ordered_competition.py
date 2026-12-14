@@ -153,7 +153,14 @@ def main():
             if hit is None:
                 ordered_prefix = False
                 continue
-            visits.append({"marker": item["number"], "time_s": traces[hit][0]/1e6})
+            visits.append({
+                "marker": item["number"],
+                "time_s": traces[hit][0]/1e6,
+                "sensor_x_px": round(sensor_path[hit][0], 3),
+                "sensor_y_px": round(sensor_path[hit][1], 3),
+                "distance_to_marker_px": round(math.hypot(
+                    sensor_path[hit][0]-mx, sensor_path[hit][1]-my), 3),
+            })
             marker_hit_indices[item["number"]] = hit
             cursor = hit + 1
         leg_6_7_distance_px = None
