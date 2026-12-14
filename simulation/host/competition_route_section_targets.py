@@ -24,10 +24,11 @@ def read_csv(path):
         return list(csv.DictReader(source))
 
 
-def nearest_index(rows, point):
+def nearest_index(rows, point, start_index=0):
     x, y = point
+    candidates = range(start_index, len(rows))
     return min(
-        range(len(rows)),
+        candidates,
         key=lambda i: (float(rows[i]["x_px"])-x)**2 + (float(rows[i]["y_px"])-y)**2,
     )
 
@@ -113,7 +114,28 @@ def main():
         snap_records = route_summary["routes"][route_name]["waypoint_snaps"]
         numbered = [item for item in snap_records if item["number"] is not None]
         numbered.sort(key=lambda item: item["number"])
-        marker_indices = [nearest_index(route_rows, item["snapped_px"]) for item in numbered]
+        marker_indices = []
+        marker_match_errors = []
+        search_from = 0
+        for item in numbered:
+            idx = nearest_index(route_rows, item["snapped_px"], search_from)
+            row = route_rows[idx]
+            distance = math.hypot(
+                float(row["x_px"])-item["snapped_px"][0],
+                float(row["y_px"])-item["snapped_px"][1],
+            )
+            if distance > 20:
+                raise ValueError(
+                    f"{route_name} marker {item['number']} is {distance:.1f}px "
+                    "from the ordered route after the previous marker"
+                )
+            marker_indices.append(idx)
+            marker_match_errors.append({
+                "marker": item["number"],
+                "route_sample_index": idx,
+                "distance_px": round(distance, 3),
+            })
+            search_from = idx + 1
         legs = []
         table = []
         candidate_rows = {}
@@ -159,7 +181,10 @@ def main():
                    for row in chosen_rows]
             if len(pts) > 1:
                 draw.line(pts, fill=palette[i], width=4)
-        final["routes"][route_name] = {"legs": legs}
+        final["routes"][route_name] = {
+            "marker_matches": marker_match_errors,
+            "legs": legs,
+        }
 
     overlay_path = output_dir / "competition_route_sectionwise_targets.png"
     overlay.save(overlay_path)
