@@ -119,7 +119,7 @@
 #define DERIVATIVE_FILTER_TAU_S 0.025f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
-#define BASE_SPEED_STRAIGHT     185
+#define BASE_SPEED_STRAIGHT     195
 #define BASE_SPEED_TURN         100
 #define SLOWDOWN_ERROR          55.0f
 #define ODOM_CURVATURE_FULL     2.5f
