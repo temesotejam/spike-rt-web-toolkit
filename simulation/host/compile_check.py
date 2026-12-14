@@ -158,7 +158,7 @@ def main():
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
                     '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
-                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
                 ], check=True)
@@ -202,11 +202,9 @@ def main():
                 ], check=True, timeout=420)
                 exit_sweep[f'210_opposite_heading_23_blend_{blend_tag}'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
-            # Refine the successful 210 mm / 75% blend candidate around
-            # the 23 degree route tangent. Long holds were rejected because
-            # they caused large line deviations.
-            for heading_target_deg in (21, 23, 25, 27):
-                obj = inc / f'firmware_right_exit_refine_{heading_target_deg}.o'
+            # Fine sweep around the only passing 23 degree heading.
+            for heading_target_deg in (22.0, 22.5, 23.0, 23.5, 24.0):
+                obj = inc / f'firmware_right_exit_refine_{str(heading_target_deg).replace(chr(46), chr(95))}.o'
                 subprocess.run([
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
@@ -216,12 +214,12 @@ def main():
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
                 ], check=True)
-                variant_exe = inc / f'host_right_exit_refine_{heading_target_deg}'
+                variant_exe = inc / f'host_right_exit_refine_{str(heading_target_deg).replace(chr(46), chr(95))}'
                 subprocess.run([
                     'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
                     str(obj), '-lm', '-o', str(variant_exe),
                 ], check=True)
-                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_refine_{heading_target_deg}'
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_refine_{str(heading_target_deg).replace(chr(46), chr(95))}'
                 subprocess.run([
                     sys.executable, str(ordered_runner), str(variant_exe),
                     str(ppm), str(course), str(ordered_route),
