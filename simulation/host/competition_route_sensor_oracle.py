@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from sensor_sweep import CALIBRATION, firmware_reflection
 
 
-OFFSETS_PX = tuple(float(x) for x in range(-3, 4))
+OFFSETS_PX = tuple(float(x) for x in range(-4, 5))
 FOOTPRINT_PX = 3
 SPACING_MM = 24.0
 MM_PER_PX = 4.0
