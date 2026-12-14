@@ -105,3 +105,24 @@ The selected median `S` values are mostly near 100, with some curve/connector le
 Run the unchanged firmware in the host plant from route marker 1 toward marker 9, with the correct left/right boundary mode, and record the full trajectory and sensor traces. Compare actual `S`, `D`, state classification and path deviation against the fixed ordered route and section-wise sensor oracle. This is the first meaningful closed-loop validation of the approved competition route.
 
 Do not change PID gains, sensor spacing, calibration or firmware setpoints until this full-route feedback test identifies a specific failure.
+
+
+## Route correction — 2026-12-14 (Actions #232)
+
+The prior route interpretation was incorrect. The user re-supplied the authoritative R-course diagram. The waypoint definition has now been replaced to match that diagram:
+
+- Marker order is `1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9`.
+- Marker 4 is at the top of the large loop.
+- The path approaches the small loop at its rightmost junction.
+- Marker 5 is at the bottom of the SMALL loop.
+- The path continues around the small loop to marker 6 at its top.
+- It completes the small-loop circuit by returning to the same rightmost junction.
+- It exits along the lower-left arc of the large loop toward marker 7.
+- The large loop is not fully circumnavigated.
+- The left course is the mirrored counterpart of the R-course.
+
+This corrects the previous erroneous interpretation that placed marker 5 at the bottom of the large loop. The route builder now validates the numbered marker sequence and explicitly checks that marker 5 is `small_loop_bottom` and marker 6 is `small_loop_top`.
+
+Actions #232 successfully regenerated the ordered route image and completed the workflow. The geometry artifact visually matches the supplied R-course topology. The path builder still uses A* only between densely specified consecutive anchors on the skeletonized line raster; it is not a free global route search. The resulting route image should be treated as the current geometric reconstruction, while physical scale, exact path centerline and closed-loop tracking remain to be validated.
+
+The earlier sensor-offset scores and full-route claims from the incorrect route definition must not be treated as competition-course results. Re-run sensor optimization only against this corrected route.
