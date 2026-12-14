@@ -2490,9 +2490,10 @@ void Main(intptr_t exinf)
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
             ++blue_branch_event_count;
-            /* The third blue crossing is the small-loop exit. At that
-             * junction the desired branch is opposite the entry branch. */
-            if (blue_branch_event_count == 3U)
+            /* The third blue crossing is the small-loop exit. The right
+             * boundary route approaches the mirrored exit with the opposite
+             * sensor-to-turn mapping; retain the measured left-route mapping. */
+            if (blue_branch_event_count == 3U && right_boundary)
                 blue_branch_direction = -blue_branch_direction;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
