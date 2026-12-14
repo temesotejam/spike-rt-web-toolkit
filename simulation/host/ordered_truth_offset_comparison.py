@@ -217,10 +217,15 @@ def main():
                 for row in csv.DictReader(f)
             ])
         legs = schedule["routes"][route_name]["legs"]
-        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS if v != 0.0] + ["sectionwise", "sectionwise_sign_reversed"]
+        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS if v != 0.0] + ["sectionwise", "sectionwise_sign_reversed", "geometry_safe"]
         summary[route_name] = {}
         for mode in modes:
             profile = make_profile(len(path), mode, legs)
+            if mode == "geometry_safe":
+                # Fixed offsets selected from the completed fixed-offset A/B:
+                # left route -1 px, right route +1 px. Raster scale is provisional.
+                safe_offset = -1.0 if route_name == "left_route" else 1.0
+                profile = np.full(len(path), safe_offset)
             if mode == "sectionwise_sign_reversed":
                 # Diagnostic only: test whether the mirrored left-course normal
                 # convention is reversed relative to the sensor-offset oracle.
