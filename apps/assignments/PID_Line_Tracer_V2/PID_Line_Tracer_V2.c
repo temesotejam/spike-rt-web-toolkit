@@ -2502,7 +2502,7 @@ void Main(intptr_t exinf)
              * this sensor-derived turn assist instead of waiting for event 6. */
             blue_branch_assist_distance_mm =
                 (blue_branch_event_count == 5U && right_boundary) ?
-                    250.0f : BLUE_BRANCH_ASSIST_MM;
+                    200.0f : BLUE_BRANCH_ASSIST_MM;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
             syslog(LOG_NOTICE,
