@@ -1,0 +1,175 @@
+"""Dynamic truth-pose replay comparing centerline, fixed, and sectionwise offsets."""
+import csv
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from competition_route_sensor_oracle import sample_sensor, classify, CALIBRATION
+
+DT = 0.01
+TAU = 0.110773
+SCALE = 4.0
+FORWARD = 35.0
+TRACK = 144.0
+WHEEL = math.pi * 88 / 360
+LIMIT = 225 * WHEEL
+OFFSETS = (-2.0, 0.0, 2.0)
+
+
+def make_profile(count, mode, legs):
+    if mode == "centerline":
+        return np.zeros(count)
+    if mode.startswith("fixed_"):
+        value = float(mode.split("_")[1])
+        return np.full(count, value)
+    profile = np.zeros(count)
+    for leg in legs:
+        lo = int(leg["start_sample_index"])
+        hi = min(count, int(leg["end_sample_index"]) + 1)
+        profile[lo:hi] = float(leg["selected_lateral_offset_px"])
+    # Ramp between section targets over 40 route samples to avoid an abrupt
+    # lateral target jump at a marker.
+    if count > 1:
+        kernel = np.ones(41, dtype=float) / 41.0
+        padded = np.pad(profile, (20, 20), mode="edge")
+        profile = np.convolve(padded, kernel, mode="valid")
+    return profile
+
+
+def simulate(image, path, profile, speed):
+    tangent = np.gradient(path, axis=0)
+    tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
+    normal = np.column_stack((tangent[:, 1], -tangent[:, 0]))
+    target = path + profile[:, None] * normal
+    heading = math.atan2(tangent[0, 1], tangent[0, 0])
+    pos = target[0] * SCALE - FORWARD * np.array([math.cos(heading), math.sin(heading)])
+    vl = vr = 0.0
+    index = 0
+    records = []
+    error = np.array([float("inf"), float("inf")])
+    for tick in range(60000):
+        forward = np.array([math.cos(heading), math.sin(heading)])
+        sensor = pos + FORWARD * forward
+        while index + 1 < len(target) and np.linalg.norm(sensor - target[index] * SCALE) < 5:
+            index += 1
+        error = target[index] * SCALE - sensor
+        if index == len(target) - 1 and np.linalg.norm(error) < 5:
+            break
+        distance = float(np.linalg.norm(error))
+        desired = error * min(5.0, speed / max(distance, 1e-9))
+        side = np.array([forward[1], -forward[0]])
+        v = float(desired @ forward)
+        omega = float(desired @ (-side)) / FORWARD
+        left, right = v + omega * TRACK / 2, v - omega * TRACK / 2
+        factor = min(1.0, LIMIT / max(abs(left), abs(right), 1e-9))
+        decay = math.exp(-DT / TAU)
+        vl = left * factor + (vl - left * factor) * decay
+        vr = right * factor + (vr - right * factor) * decay
+        yaw = (vl - vr) / TRACK
+        pos += (vl + vr) / 2 * DT * np.array([
+            math.cos(heading + yaw * DT / 2), math.sin(heading + yaw * DT / 2)])
+        heading += yaw * DT
+        if tick % 5 == 0:
+            forward = np.array([math.cos(heading), math.sin(heading)])
+            side = np.array([forward[1], -forward[0]])
+            sensor = pos + FORWARD * forward
+            _, left_value = sample_sensor(
+                image, *((sensor + 12 * side) / SCALE), CALIBRATION["left"])
+            _, right_value = sample_sensor(
+                image, *((sensor - 12 * side) / SCALE), CALIBRATION["right"])
+            records.append({
+                "time_s": tick * DT,
+                "index": index,
+                "x_px": pos[0] / SCALE,
+                "y_px": pos[1] / SCALE,
+                "sensor_x_px": sensor[0] / SCALE,
+                "sensor_y_px": sensor[1] / SCALE,
+                "left": left_value,
+                "right": right_value,
+                "S": left_value + right_value,
+                "D": left_value - right_value,
+                "state": classify(left_value, right_value),
+                "tracking_error_mm": float(np.linalg.norm(error)),
+                "target_offset_px": float(profile[index]),
+            })
+    counts = {
+        state: sum(row["state"] == state for row in records)
+        for state in ("BOTH_WHITE", "BOTH_DARK", "LEFT_DARK_RIGHT_WHITE",
+                      "LEFT_WHITE_RIGHT_DARK", "TRANSITION")
+    }
+    n = max(1, len(records))
+    errors = [row["tracking_error_mm"] for row in records]
+    return records, {
+        "completed": bool(index == len(target) - 1 and np.linalg.norm(error) < 5),
+        "progress_fraction": index / max(1, len(target) - 1),
+        "final_error_mm": float(np.linalg.norm(error)),
+        "duration_s": tick * DT,
+        "sample_count": len(records),
+        "state_counts": counts,
+        "state_fractions": {k: v / n for k, v in counts.items()},
+        "one_dark_one_white_fraction": (
+            counts["LEFT_DARK_RIGHT_WHITE"] + counts["LEFT_WHITE_RIGHT_DARK"]) / n,
+        "both_white_fraction": counts["BOTH_WHITE"] / n,
+        "mean_S": sum(row["S"] for row in records) / n,
+        "mean_abs_D": sum(abs(row["D"]) for row in records) / n,
+        "mean_tracking_error_mm": sum(errors) / n,
+        "p95_tracking_error_mm": float(np.percentile(errors, 95)) if errors else None,
+        "max_tracking_error_mm": max(errors) if errors else None,
+    }
+
+
+def main():
+    image = Image.open(sys.argv[1]).convert("RGB")
+    route_dir, schedule_path, output = map(Path, sys.argv[2:])
+    schedule = json.loads(schedule_path.read_text())
+    output.mkdir(parents=True, exist_ok=True)
+    summary = {}
+    for route_name in ("left_route", "right_route"):
+        with (route_dir / (route_name + "_ordered_route.csv")).open() as f:
+            path = np.array([
+                (float(row["x_px"]), float(row["y_px"]))
+                for row in csv.DictReader(f)
+            ])
+        legs = schedule["routes"][route_name]["legs"]
+        modes = ["centerline"] + [f"fixed_{v:+.1f}" for v in OFFSETS] + ["sectionwise"]
+        summary[route_name] = {}
+        for mode in modes:
+            profile = make_profile(len(path), mode, legs)
+            for speed in (60, 100):
+                records, metrics = simulate(image, path, profile, speed)
+                key = f"{mode}_{speed}mms"
+                summary[route_name][key] = metrics
+                with (output / (route_name + "_" + key + ".csv")).open("w", newline="") as f:
+                    writer = csv.DictWriter(f, fieldnames=list(records[0].keys()))
+                    writer.writeheader()
+                    writer.writerows(records)
+                overlay = image.copy()
+                draw = ImageDraw.Draw(overlay)
+                target_points = [
+                    (int(round(x)), int(round(y)))
+                    for x, y in path + profile[:, None] * np.column_stack((
+                        np.gradient(path, axis=0)[:, 1],
+                        -np.gradient(path, axis=0)[:, 0],
+                    )) / np.maximum(
+                        np.linalg.norm(np.gradient(path, axis=0), axis=1)[:, None], 1e-9)
+                ]
+                actual_points = [
+                    (int(round(row["sensor_x_px"])), int(round(row["sensor_y_px"])))
+                    for row in records
+                ]
+                if len(target_points) > 1:
+                    draw.line(target_points, fill=(0, 170, 0), width=2)
+                if len(actual_points) > 1:
+                    draw.line(actual_points, fill=(220, 0, 170), width=2)
+                overlay.save(output / (route_name + "_" + key + ".png"))
+    (output / "dynamic_offset_comparison.json").write_text(
+        json.dumps(summary, indent=2) + chr(10))
+    print("DYNAMIC OFFSET COMPARISON", json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
