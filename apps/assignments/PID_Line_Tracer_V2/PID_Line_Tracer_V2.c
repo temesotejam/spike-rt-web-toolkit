@@ -195,6 +195,9 @@
 #ifndef BLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND
 #define BLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND 0.75f
 #endif
+#ifndef BLUE_BRANCH_RIGHT_EXIT_EVENT_LOCKOUT
+#define BLUE_BRANCH_RIGHT_EXIT_EVENT_LOCKOUT 0
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2187,6 +2190,7 @@ void Main(intptr_t exinf)
     float blue_branch_active_steer_dps = BLUE_BRANCH_STEER_DPS;
     bool blue_branch_heading_hold = false;
     float blue_branch_target_heading_rad = 0.0f;
+    bool blue_branch_right_exit_event_lockout = false;
     float blue_branch_last_trigger_distance_mm = -1000000.0f;
     unsigned int blue_branch_event_count = 0U;
 
@@ -2510,6 +2514,7 @@ void Main(intptr_t exinf)
             blue_branch_direction != 0.0f &&
             blue_assist_travel_mm < blue_branch_assist_distance_mm;
         if ((blue_left || blue_right) && !blue_assist_active &&
+            !blue_branch_right_exit_event_lockout &&
             odometry.distance_mm - blue_branch_last_trigger_distance_mm >=
                 BLUE_BRANCH_REARM_MM) {
             /* Both sensors may see the same physical blue junction mark in
@@ -2522,6 +2527,9 @@ void Main(intptr_t exinf)
             /* First-pass right exit polarity is a host A/B parameter. */
             if (blue_branch_event_count == 3U && right_boundary) {
                 blue_branch_direction *= BLUE_BRANCH_RIGHT_EXIT_POLARITY;
+#if BLUE_BRANCH_RIGHT_EXIT_EVENT_LOCKOUT
+                blue_branch_right_exit_event_lockout = true;
+#endif
             }
             /* On the mirrored right route, event 3 is the FIRST pass at
              * the small-loop exit connector. If the branch is missed, the
