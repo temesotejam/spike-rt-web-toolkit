@@ -186,6 +186,12 @@
 #ifndef BLUE_BRANCH_RIGHT_EXIT_STEER_DPS
 #define BLUE_BRANCH_RIGHT_EXIT_STEER_DPS 55.0f
 #endif
+#ifndef BLUE_BRANCH_RIGHT_EXIT_HEADING_DELTA_DEG
+#define BLUE_BRANCH_RIGHT_EXIT_HEADING_DELTA_DEG 30.0f
+#endif
+#ifndef BLUE_BRANCH_RIGHT_EXIT_HEADING_KP
+#define BLUE_BRANCH_RIGHT_EXIT_HEADING_KP 80.0f
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2176,6 +2182,8 @@ void Main(intptr_t exinf)
     float blue_branch_start_distance_mm = 0.0f;
     float blue_branch_assist_distance_mm = BLUE_BRANCH_ASSIST_MM;
     float blue_branch_active_steer_dps = BLUE_BRANCH_STEER_DPS;
+    bool blue_branch_heading_hold = false;
+    float blue_branch_target_heading_rad = 0.0f;
     float blue_branch_last_trigger_distance_mm = -1000000.0f;
     unsigned int blue_branch_event_count = 0U;
 
@@ -2520,6 +2528,15 @@ void Main(intptr_t exinf)
             blue_branch_active_steer_dps =
                 (blue_branch_event_count == 3U && right_boundary) ?
                     BLUE_BRANCH_RIGHT_EXIT_STEER_DPS : BLUE_BRANCH_STEER_DPS;
+            blue_branch_heading_hold =
+                (blue_branch_event_count == 3U && right_boundary);
+            if (blue_branch_heading_hold) {
+                const float heading_delta =
+                    BLUE_BRANCH_RIGHT_EXIT_HEADING_DELTA_DEG /
+                    ODOM_RAD_TO_DEG;
+                blue_branch_target_heading_rad = odometry.heading_rad -
+                    blue_branch_direction * heading_delta;
+            }
             blue_branch_assist_distance_mm =
                 (blue_branch_event_count == 3U && right_boundary) ?
                     BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM : BLUE_BRANCH_ASSIST_MM;
@@ -2536,13 +2553,25 @@ void Main(intptr_t exinf)
             const float blue_assist_distance =
                 odometry.distance_mm - blue_branch_start_distance_mm;
             if (blue_assist_distance < blue_branch_assist_distance_mm) {
-                blue_branch_steering =
-                    blue_branch_direction * blue_branch_active_steer_dps;
+                if (blue_branch_heading_hold) {
+                    float heading_error = odometry.heading_rad -
+                        blue_branch_target_heading_rad;
+                    while (heading_error > ODOM_PI) heading_error -= 2.0f * ODOM_PI;
+                    while (heading_error < -ODOM_PI) heading_error += 2.0f * ODOM_PI;
+                    blue_branch_steering = clamp_float(
+                        BLUE_BRANCH_RIGHT_EXIT_HEADING_KP * heading_error,
+                        -blue_branch_active_steer_dps,
+                        blue_branch_active_steer_dps);
+                } else {
+                    blue_branch_steering =
+                        blue_branch_direction * blue_branch_active_steer_dps;
+                }
             } else {
                 syslog(LOG_NOTICE,
                        "BLUE BRANCH assist complete distance_mm=%ld",
                        (long)blue_assist_distance);
                 blue_branch_direction = 0.0f;
+                blue_branch_heading_hold = false;
             }
         }
 
