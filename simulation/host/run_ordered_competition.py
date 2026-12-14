@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+import cv2
+import numpy as np
 
 
 SENSOR_FORWARD_MM = 35.0
@@ -50,6 +52,13 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     summary = {}
     overview = Image.open(image_path).convert("RGB")
+    course_rgb = np.asarray(overview)
+    track_mask = np.all(course_rgb == (0, 0, 0), axis=2) | np.all(
+        course_rgb == (21, 112, 184), axis=2)
+    # Distance from each pixel to the actual black/blue course marking.
+    # Unlike nearest-route-point error, this remains meaningful at overlaps.
+    line_distance_px = cv2.distanceTransform(
+        (~track_mask).astype(np.uint8), cv2.DIST_L2, 5)
     draw = ImageDraw.Draw(overview)
 
     for route_name, items in waypoints["routes"].items():
@@ -98,6 +107,11 @@ def main():
         ]
         errors = []
         progresses = []
+        line_distances = []
+        for point in actual:
+            px = min(max(int(round(point[0])), 0), line_distance_px.shape[1]-1)
+            py = min(max(int(round(point[1])), 0), line_distance_px.shape[0]-1)
+            line_distances.append(float(line_distance_px[py, px]))
         # Forward-only local matching prevents a nearest-point jump to a
         # nearby later branch where the course overlaps.
         route_cursor = 0
@@ -163,6 +177,11 @@ def main():
             "samples_over_6px": sum(e > 6.0 for e in errors),
             "fraction_over_4px": round(sum(e > 4.0 for e in errors)/max(1,len(errors)),4),
             "fraction_over_6px": round(sum(e > 6.0 for e in errors)/max(1,len(errors)),4),
+            "p95_distance_to_course_line_px": round(sorted(line_distances)[int(.95*(len(line_distances)-1))],3) if line_distances else None,
+            "max_distance_to_course_line_px": round(max(line_distances),3) if line_distances else None,
+            "fraction_chassis_over_2px_from_line": round(sum(d > 2.0 for d in line_distances)/max(1,len(line_distances)),4),
+            "fraction_chassis_over_4px_from_line": round(sum(d > 4.0 for d in line_distances)/max(1,len(line_distances)),4),
+            "fraction_chassis_over_6px_from_line": round(sum(d > 6.0 for d in line_distances)/max(1,len(line_distances)),4),
             "mean_sensor_b_reflection": round(sum(r[6] for r in traces)/max(1,len(traces)),3),
             "mean_sensor_d_reflection": round(sum(r[7] for r in traces)/max(1,len(traces)),3),
             "host_exit_code": run.returncode,
