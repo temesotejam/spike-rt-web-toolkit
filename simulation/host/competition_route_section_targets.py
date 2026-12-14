@@ -135,6 +135,11 @@ def main():
             )
             # Keep the diagnostic even when the path misses a marker; do not
             # silently remap a later loop crossing to an earlier occurrence.
+            if distance > 3.0:
+                raise ValueError(
+                    f"{route_name} marker {item['number']} has no first forward "
+                    f"route crossing within 3 px (nearest={distance:.2f}px)"
+                )
             marker_indices.append(idx)
             marker_match_errors.append({
                 "marker": item["number"],
