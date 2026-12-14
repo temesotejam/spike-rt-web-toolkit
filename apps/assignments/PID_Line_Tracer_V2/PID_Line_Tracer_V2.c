@@ -2491,12 +2491,12 @@ void Main(intptr_t exinf)
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
             ++blue_branch_event_count;
-            /* The third blue crossing is the small-loop exit. The mirrored
-             * right route needs the opposite turn polarity, but a shorter
-             * pulse limits overshoot before line feedback takes over. */
-            if (blue_branch_event_count == 3U && right_boundary)
-                blue_branch_direction = -blue_branch_direction;
-            blue_branch_assist_distance_mm = BLUE_BRANCH_ASSIST_MM;
+            /* Event 6 is the blue junction at the small-loop exit on this
+             * route. Keep the sensor-derived turn direction; extend only the
+             * right-route pulse because its exit branch is longer. */
+            blue_branch_assist_distance_mm =
+                (blue_branch_event_count == 6U && right_boundary) ?
+                    180.0f : BLUE_BRANCH_ASSIST_MM;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
             syslog(LOG_NOTICE,
