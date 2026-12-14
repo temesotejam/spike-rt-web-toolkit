@@ -2481,7 +2481,12 @@ void Main(intptr_t exinf)
             &sample_right.rgb, normalized_right);
         const bool blue_left = color_left.color == COLOR_CLASS_BLUE;
         const bool blue_right = color_right.color == COLOR_CLASS_BLUE;
-        if ((blue_left || blue_right) &&
+        const float blue_assist_travel_mm =
+            odometry.distance_mm - blue_branch_start_distance_mm;
+        const bool blue_assist_active =
+            blue_branch_direction != 0.0f &&
+            blue_assist_travel_mm < blue_branch_assist_distance_mm;
+        if ((blue_left || blue_right) && !blue_assist_active &&
             odometry.distance_mm - blue_branch_last_trigger_distance_mm >=
                 BLUE_BRANCH_REARM_MM) {
             /* Both sensors may see the same physical blue junction mark in
