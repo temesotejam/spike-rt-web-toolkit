@@ -209,7 +209,7 @@ def main():
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
                     '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
-                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}f',
                     '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
@@ -231,10 +231,16 @@ def main():
             for assist_mm, routes in exit_sweep.items():
                 item = routes['right_route']
                 marker7 = next((m for m in item['marker_diagnostics'] if m['marker'] == 7), {})
+                marker8 = next((m for m in item['marker_diagnostics'] if m['marker'] == 8), {})
+                marker9 = next((m for m in item['marker_diagnostics'] if m['marker'] == 9), {})
                 compact[assist_mm] = {
                     'ordered_markers': [m['marker'] for m in item['ordered_marker_visits']],
                     'marker7_closest_distance_px': marker7.get('closest_distance_px'),
                     'marker7_closest_time_s': marker7.get('closest_time_s'),
+                    'marker8_closest_distance_px': marker8.get('closest_distance_px'),
+                    'marker8_closest_time_s': marker8.get('closest_time_s'),
+                    'marker9_closest_distance_px': marker9.get('closest_distance_px'),
+                    'marker9_closest_time_s': marker9.get('closest_time_s'),
                     'marker_6_to_7_travel_px': item.get('marker_6_to_7_travel_px'),
                     'line_lost': item['line_lost'],
                     'p95_distance_to_course_line_px': item['p95_distance_to_course_line_px'],
