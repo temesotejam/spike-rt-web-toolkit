@@ -27,17 +27,20 @@ def simulate(image, path, speed, offset):
     vl = vr = 0.0
     index = 0
     records = []
-    for tick in range(30000):
+    for tick in range(60000):
         forward = np.array([math.cos(heading), math.sin(heading)])
         side = np.array([forward[1], -forward[0]])
         sensor = pos + FORWARD*forward
         # Local, sequential progress: never jump to a nearby later loop.
-        while index+1 < len(target) and np.linalg.norm(sensor-target[index+1]*SCALE) < 5:
+        while index+1 < len(target) and np.linalg.norm(sensor-target[index]*SCALE) < 5:
             index += 1
         error = target[index]*SCALE-sensor
         if index == len(target)-1 and np.linalg.norm(error)<5:
             break
-        desired = tangent[index]*speed + 5*error
+        # Pursue the next sequential point, rather than balancing a forward
+        # feed-forward term against a fixed waypoint at a corner.
+        distance = float(np.linalg.norm(error))
+        desired = error * min(5.0, speed/max(distance, 1e-9))
         v = float(desired @ forward)
         omega = float(desired @ (-side))/FORWARD
         left, right = v+omega*TRACK/2, v-omega*TRACK/2
@@ -58,7 +61,8 @@ def simulate(image, path, speed, offset):
                 sensor_x_px=sensor[0]/SCALE,sensor_y_px=sensor[1]/SCALE,
                 left=l,right=r,S=l+r,D=l-r,state=classify(l,r),
                 error_mm=float(np.linalg.norm(sensor-target[index]*SCALE))))
-    return records, dict(completed=index==len(target)-1, progress=index/(len(target)-1),
+    return records, dict(completed=index==len(target)-1 and np.linalg.norm(error)<5, progress=index/(len(target)-1),
+        final_error_mm=float(np.linalg.norm(error)), duration_s=tick*DT,
         both_white_fraction=sum(r["state"]=="BOTH_WHITE" for r in records)/max(1,len(records)),
         samples=len(records),speed_mm_s=speed,offset_px=offset)
 
