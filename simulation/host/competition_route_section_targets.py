@@ -24,11 +24,20 @@ def read_csv(path):
         return list(csv.DictReader(source))
 
 
-def nearest_index(rows, point, start_index=0):
+def nearest_index(rows, point, start_index=0, hit_radius_px=3.0):
     x, y = point
-    candidates = range(start_index, len(rows))
+    # Return the FIRST forward crossing within tolerance. A later lap may
+    # revisit the same marker, so globally-nearest matching is incorrect.
+    for i in range(start_index, len(rows)):
+        distance = math.hypot(
+            float(rows[i]["x_px"])-x,
+            float(rows[i]["y_px"])-y,
+        )
+        if distance <= hit_radius_px:
+            return i
+    # If no direct hit exists, retain the closest forward diagnostic match.
     return min(
-        candidates,
+        range(start_index, len(rows)),
         key=lambda i: (float(rows[i]["x_px"])-x)**2 + (float(rows[i]["y_px"])-y)**2,
     )
 
