@@ -260,6 +260,9 @@ def main():
                 marker7 = next((m for m in item['marker_diagnostics'] if m['marker'] == 7), {})
                 marker8 = next((m for m in item['marker_diagnostics'] if m['marker'] == 8), {})
                 marker9 = next((m for m in item['marker_diagnostics'] if m['marker'] == 9), {})
+                post7 = item.get('post_marker7_diagnostics', {})
+                marker8_after7 = post7.get('8', {})
+                marker9_after7 = post7.get('9', {})
                 compact[assist_mm] = {
                     'ordered_markers': [m['marker'] for m in item['ordered_marker_visits']],
                     'marker7_closest_distance_px': marker7.get('closest_distance_px'),
@@ -268,6 +271,12 @@ def main():
                     'marker8_closest_time_s': marker8.get('closest_time_s'),
                     'marker9_closest_distance_px': marker9.get('closest_distance_px'),
                     'marker9_closest_time_s': marker9.get('closest_time_s'),
+                    'marker8_after7_closest_distance_px': marker8_after7.get('closest_distance_px'),
+                    'marker8_after7_closest_time_s': marker8_after7.get('closest_time_s'),
+                    'marker8_after7_ordered_hit': marker8_after7.get('ordered_hit'),
+                    'marker9_after7_closest_distance_px': marker9_after7.get('closest_distance_px'),
+                    'marker9_after7_closest_time_s': marker9_after7.get('closest_time_s'),
+                    'marker9_after7_ordered_hit': marker9_after7.get('ordered_hit'),
                     'marker_6_to_7_travel_px': item.get('marker_6_to_7_travel_px'),
                     'line_lost': item['line_lost'],
                     'p95_distance_to_course_line_px': item['p95_distance_to_course_line_px'],
