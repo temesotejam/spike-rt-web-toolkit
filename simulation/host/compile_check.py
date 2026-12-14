@@ -152,28 +152,28 @@ def main():
             # Sweep a bounded heading-hold target at the first-pass right exit.
             # Line PID remains active; odometry only biases the heading toward
             # the lower connector during the first 210 mm after blue event 3.
-            for heading_delta_deg in (20, 30, 40):
-                obj = inc / f'firmware_right_exit_heading_{heading_delta_deg}.o'
+            for heading_target_deg in (18, 23, 28):
+                obj = inc / f'firmware_right_exit_heading_target_{heading_target_deg}.o'
                 subprocess.run([
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
                     '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
-                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_DELTA_DEG={heading_delta_deg}.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}.0f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
                 ], check=True)
-                variant_exe = inc / f'host_right_exit_heading_{heading_delta_deg}'
+                variant_exe = inc / f'host_right_exit_heading_target_{heading_target_deg}'
                 subprocess.run([
                     'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
                     str(obj), '-lm', '-o', str(variant_exe),
                 ], check=True)
-                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_heading_{heading_delta_deg}'
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_heading_target_{heading_target_deg}'
                 subprocess.run([
                     sys.executable, str(ordered_runner), str(variant_exe),
                     str(ppm), str(course), str(ordered_route),
                     str(ordered_route_dir), str(variant_output),
                 ], check=True, timeout=420)
-                exit_sweep[f'210_opposite_heading_{heading_delta_deg}'] = json.loads(
+                exit_sweep[f'210_opposite_heading_target_{heading_target_deg}'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
             compact = {}
             for assist_mm, routes in exit_sweep.items():
