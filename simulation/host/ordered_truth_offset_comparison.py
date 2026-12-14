@@ -73,10 +73,12 @@ def simulate(image, path, profile, speed):
         target_index = min(len(target) - 1, index + lookahead_steps)
         error = target[target_index] * SCALE - sensor
         distance = float(np.linalg.norm(error))
-        desired = error * (speed / max(distance, 1e-9))
         side = np.array([forward[1], -forward[0]])
-        v = float(desired @ forward)
-        omega = float(desired @ (-side)) / FORWARD
+        # Pure-pursuit curvature: kappa = 2*y_local / lookahead_distance^2.
+        # The sign convention follows the image-frame yaw used by the plant.
+        lateral = float(error @ (-side))
+        v = speed
+        omega = 2.0 * v * lateral / max(distance * distance, 1e-9)
         left, right = v + omega * TRACK / 2, v - omega * TRACK / 2
         factor = min(1.0, LIMIT / max(abs(left), abs(right), 1e-9))
         decay = math.exp(-DT / TAU)
