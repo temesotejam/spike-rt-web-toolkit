@@ -164,28 +164,31 @@ def main():
                     'final_route_progress_fraction': item['final_route_progress_fraction'],
                     'duration_s': item['duration_s'],
                 }
-            # Test the opposite branch-turn sign on the FIRST event-3 pass.
-            # This is separate from the earlier event-5 polarity experiment.
-            reverse_obj = inc / 'firmware_right_exit_opposite.o'
-            subprocess.run([
-                'cc', '-std=c11', '-Werror=implicit-function-declaration',
-                '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
-                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
-                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(reverse_obj),
-            ], check=True)
-            reverse_exe = inc / 'host_right_exit_opposite'
-            subprocess.run([
-                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
-                str(reverse_obj), '-lm', '-o', str(reverse_exe),
-            ], check=True)
-            reverse_output = ROOT / 'simulation/output/ordered_route_firmware_exit_opposite'
-            subprocess.run([
-                sys.executable, str(ordered_runner), str(reverse_exe),
-                str(ppm), str(course), str(ordered_route),
-                str(ordered_route_dir), str(reverse_output),
-            ], check=True, timeout=420)
-            exit_sweep['250_opposite'] = json.loads(
-                (reverse_output / 'ordered_route_firmware_summary.json').read_text())
+            # Test the opposite branch-turn sign at the same first-pass event
+            # over several bounded assist distances. This isolates whether the
+            # branch sign is right but the hold/assist window is too short.
+            for assist_mm in (150, 200, 300):
+                obj = inc / f'firmware_right_exit_opposite_{assist_mm}mm.o'
+                subprocess.run([
+                    'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM={assist_mm}.0f',
+                    '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                    '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+                ], check=True)
+                variant_exe = inc / f'host_right_exit_opposite_{assist_mm}mm'
+                subprocess.run([
+                    'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                    str(obj), '-lm', '-o', str(variant_exe),
+                ], check=True)
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_exit_opposite_{assist_mm}mm'
+                subprocess.run([
+                    sys.executable, str(ordered_runner), str(variant_exe),
+                    str(ppm), str(course), str(ordered_route),
+                    str(ordered_route_dir), str(variant_output),
+                ], check=True, timeout=420)
+                exit_sweep[f'{assist_mm}_opposite'] = json.loads(
+                    (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
             compact = {}
             for assist_mm, routes in exit_sweep.items():
