@@ -166,6 +166,11 @@ def main():
                     writer.writerows(records)
                 overlay = image.copy()
                 draw = ImageDraw.Draw(overlay)
+                path_tangent = np.gradient(path, axis=0)
+                path_tangent /= np.maximum(
+                    np.linalg.norm(path_tangent, axis=1)[:, None], 1e-9)
+                path_normal = np.column_stack((path_tangent[:, 1], -path_tangent[:, 0]))
+                sensor_target = path + profile[:, None] * path_normal
                 target_points = [
                     (int(round(x)), int(round(y)))
                     for x, y in sensor_target
