@@ -23,6 +23,44 @@ NEIGHBORS = (
 )
 
 
+def zhang_suen_thinning(binary):
+    """Reduce thick raster markings to a one-pixel centerline skeleton."""
+    image = (binary > 0).astype(np.uint8)
+    changed = True
+    while changed:
+        changed = False
+        for phase in (0, 1):
+            p2 = image[:-2, 1:-1]
+            p3 = image[:-2, 2:]
+            p4 = image[1:-1, 2:]
+            p5 = image[2:, 2:]
+            p6 = image[2:, 1:-1]
+            p7 = image[2:, :-2]
+            p8 = image[1:-1, :-2]
+            p9 = image[:-2, :-2]
+            center = image[1:-1, 1:-1]
+            neighbors = (p2, p3, p4, p5, p6, p7, p8, p9)
+            count = sum(neighbors)
+            transitions = sum(
+                ((neighbors[i] == 0) & (neighbors[(i + 1) % 8] == 1))
+                for i in range(8)
+            )
+            if phase == 0:
+                condition_a = (p2 * p4 * p6) == 0
+                condition_b = (p4 * p6 * p8) == 0
+            else:
+                condition_a = (p2 * p4 * p8) == 0
+                condition_b = (p2 * p6 * p8) == 0
+            remove = (
+                (center == 1) & (count >= 2) & (count <= 6)
+                & (transitions == 1) & condition_a & condition_b
+            )
+            if np.any(remove):
+                center[remove] = 0
+                changed = True
+    return image.astype(bool)
+
+
 def snap(mask, point, radius=24):
     x, y = map(int, point)
     if 0 <= x < mask.shape[1] and 0 <= y < mask.shape[0] and mask[y, x]:
@@ -109,7 +147,8 @@ def main():
     rgb = np.asarray(image)
     black = np.all(rgb == (0, 0, 0), axis=2)
     blue = np.all(rgb == (21, 112, 184), axis=2)
-    mask = black | blue
+    traversable = black | blue
+    mask = zhang_suen_thinning(traversable)
     clearance = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
     definitions = json.loads(waypoints_path.read_text())
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -192,11 +231,13 @@ def main():
     overview_path = output_dir / "competition_ordered_route.png"
     overview.save(overview_path)
     summary = {
-        "status": "ordered_waypoint_route_with_explicit_loop_direction_anchors",
+        "status": "ordered_waypoint_route_on_skeleton_centerline",
+        "path_planning_raster": "Zhang-Suen one-pixel skeleton of black+blue course markings",
         "source_waypoints": str(waypoints_path),
         "course_image_size_px": list(image.size),
         "route_order": "1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9",
         "traversable_colors": ["black", "blue"],
+        "skeletonized_before_path_search": True,
         "direction_arrows": "shown every 90 route samples",
         "routes": all_routes,
         "limitations": [
