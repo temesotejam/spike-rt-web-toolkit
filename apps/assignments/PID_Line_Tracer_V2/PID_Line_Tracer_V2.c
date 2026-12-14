@@ -180,6 +180,9 @@
 #ifndef BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM
 #define BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM 250.0f
 #endif
+#ifndef BLUE_BRANCH_RIGHT_EXIT_POLARITY
+#define BLUE_BRANCH_RIGHT_EXIT_POLARITY 1.0f
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2500,6 +2503,10 @@ void Main(intptr_t exinf)
             blue_branch_direction = blue_left != blue_right ?
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
+            /* First-pass right exit polarity is a host A/B parameter. */
+            if (blue_branch_event_count == 3U && right_boundary) {
+                blue_branch_direction *= BLUE_BRANCH_RIGHT_EXIT_POLARITY;
+            }
             ++blue_branch_event_count;
             /* On the mirrored right route, event 3 is the FIRST pass at
              * the small-loop exit connector. If the branch is missed, the
