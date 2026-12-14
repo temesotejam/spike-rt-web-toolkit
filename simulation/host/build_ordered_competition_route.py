@@ -80,7 +80,7 @@ def snap(mask, point, radius=24):
     return (best[1], best[2]), best[0]
 
 
-def ordered_astar(mask, clearance, blue, start, goal, edge_weight=0.0, blue_penalty=0.0):
+def ordered_astar(mask, clearance, blue, start, goal, edge_weight=0.0, blue_penalty=0.0, start_direction=None, direction_cos=0.95):
     h, w = mask.shape
     si, gi = start[1] * w + start[0], goal[1] * w + goal[0]
     queue = [(math.hypot(goal[0]-start[0], goal[1]-start[1]), 0.0, si)]
@@ -183,7 +183,10 @@ def main():
         full = []
         leg_metrics = []
         for i in range(len(snapped)-1):
-            leg = ordered_astar(mask, clearance, blue, snapped[i], snapped[i+1])
+            preferred = None
+            if items[i]["name"] == "small_loop_exit_junction":
+                preferred = (snapped[i+1][0]-snapped[i][0], snapped[i+1][1]-snapped[i][1])
+            leg = ordered_astar(mask, clearance, blue, snapped[i], snapped[i+1], start_direction=preferred)
             if full and leg[0] == full[-1]:
                 leg = leg[1:]
             full.extend(leg)
