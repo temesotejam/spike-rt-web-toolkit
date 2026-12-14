@@ -158,7 +158,7 @@ def main():
                     'cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
                     '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
-                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG={heading_target_deg}.0f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
                 ], check=True)
