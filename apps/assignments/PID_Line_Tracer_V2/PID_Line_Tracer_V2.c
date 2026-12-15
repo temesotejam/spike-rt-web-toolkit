@@ -202,6 +202,9 @@
 #ifndef BLUE_BRANCH_RIGHT_EVENT6_DISABLE_STEER
 #define BLUE_BRANCH_RIGHT_EVENT6_DISABLE_STEER 0
 #endif
+#ifndef BLUE_BRANCH_LEFT_EVENT6_DISABLE_STEER
+#define BLUE_BRANCH_LEFT_EVENT6_DISABLE_STEER 0
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2539,6 +2542,12 @@ void Main(intptr_t exinf)
             /* A/B isolation: keep event 6 visible in diagnostics, but remove
              * only its feed-forward steering. Ordinary line PID stays active. */
             if (blue_branch_event_count == 6U && right_boundary) {
+                blue_branch_direction = 0.0f;
+            }
+#endif
+#if BLUE_BRANCH_LEFT_EVENT6_DISABLE_STEER
+            /* Mirrored A/B: suppress only event-6 assist on the left route. */
+            if (blue_branch_event_count == 6U && !right_boundary) {
                 blue_branch_direction = 0.0f;
             }
 #endif
