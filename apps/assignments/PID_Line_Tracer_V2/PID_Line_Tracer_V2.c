@@ -221,6 +221,11 @@
 #ifndef BLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER
 #define BLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER 0
 #endif
+/* Host A/B: switch to the opposite line boundary after the first exit cue.
+ * 99999 mm disables the experiment. */
+#ifndef BLUE_BRANCH_EXIT_BOUNDARY_SWAP_MM
+#define BLUE_BRANCH_EXIT_BOUNDARY_SWAP_MM 99999.0f
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2161,6 +2166,8 @@ void Main(intptr_t exinf)
         }
 
         const bool right_boundary = selected == MODE_RIGHT_BOUNDARY;
+        bool active_right_boundary = right_boundary;
+        bool exit_boundary_swapped = false;
         hub_display_char(right_boundary ? 'R' : 'L');
 
     bool running = false;
@@ -2648,16 +2655,34 @@ void Main(intptr_t exinf)
             }
         }
 
+        if (!exit_boundary_swapped &&
+            blue_branch_event_count == 3U &&
+            (odometry.distance_mm - blue_branch_start_distance_mm) >=
+                BLUE_BRANCH_EXIT_BOUNDARY_SWAP_MM) {
+            active_right_boundary = !right_boundary;
+            exit_boundary_swapped = true;
+            boundary_ticks = 0U;
+            pending_side = 0;
+            pending_side_ticks = 0U;
+            pid_initialized = false;
+            integral = 0.0f;
+            derivative_filtered = 0.0f;
+            syslog(LOG_NOTICE,
+                   "BOUNDARY SWAP event=3 from=%s to=%s delta_mm=%ld",
+                   right_boundary ? "RIGHT" : "LEFT",
+                   active_right_boundary ? "RIGHT" : "LEFT",
+                   (long)(odometry.distance_mm - blue_branch_start_distance_mm));
+        }
         const line_state_t line_state = classify_line_state(normalized_left, normalized_right);
-        set_line_status_light(line_state, right_boundary);
-        const float sign = (right_boundary ? -1.0f : 1.0f) * LINE_STEERING_POLARITY;
+        set_line_status_light(line_state, active_right_boundary);
+        const float sign = (active_right_boundary ? -1.0f : 1.0f) * LINE_STEERING_POLARITY;
         /* Edge-following target: for LEFT mode B must remain white and D
          * dark, placing the physical line edge between the two sensors.
          * Keep this explicit rather than treating the black stripe center as
          * the target. The signed mean-reflectance error is the edge offset. */
         float error = sign * ((normalized_left + normalized_right) - 100.0f) * 0.5f;
-        const bool matched = correct_boundary(line_state, right_boundary);
-        const bool opposite = line_state == (right_boundary ? LINE_STATE_RIGHT_EDGE : LINE_STATE_LEFT_EDGE);
+        const bool matched = correct_boundary(line_state, active_right_boundary);
+        const bool opposite = line_state == (active_right_boundary ? LINE_STATE_RIGHT_EDGE : LINE_STATE_LEFT_EDGE);
 
         /* An identical BOTH_WHITE/BOTH_DARK reading may result from either
          * physical side. Preserve the most recent asymmetric evidence,
