@@ -13,6 +13,29 @@ Use a hybrid controller:
 
 The route must remain visibly associated with the course line. A little lateral excursion followed by a prompt return is acceptable; sustained off-line travel or a large shortcut is not.
 
+## User clarification: small-loop to large-loop connection
+
+The difficult geometry is specifically the connector between the small loop and the large loop, especially the small-loop exit. Do not treat all course junctions as equally complex.
+
+The intended strategy is boundary selection, not prolonged steering through the junction:
+- The route planner knows which physical edge of the black marking continues into the required exit branch.
+- Select that edge before entering the ambiguous overlap.
+- Keep the same edge-following PID active; do not add repeated blue-marker turns or long open-loop heading holds by default.
+- If the selected edge becomes unobservable during the overlap, use a short, bounded transition state and confirm the target edge from stable B/D sensor readings before committing.
+- A boundary swap is not an arbitrary toggle. It is allowed only when the robot is geometrically positioned to cross the stripe and the target edge is observed consistently.
+- After the connector, return to ordinary tracking of the selected edge.
+
+For the small-loop exit, analyze the local raster topology around the shared junction (left route near (314,460), mirrored right route near (744,460)). Compare both candidate edges and their connected continuations toward marker 7. The correct choice should make the outgoing path unique without circling the small loop again.
+
+Acceptance at this connector:
+1. Enter via marker 4 and complete exactly one small-loop circuit through 5 and 6.
+2. At the shared junction, select the edge connected to the lower exit toward 7.
+3. Reach 7, then 8 and 9 in order.
+4. Stay on the physical marking; no long open-loop shortcut or repeated orbit.
+5. Report edge mode, transition time/distance, B/D readings, and actual raster distance.
+
+The user's clarification supersedes the broader assumption that every overlap needs active steering. The primary experiment should compare edge identity/selection at the small-loop-to-large-loop connector.
+
 ## Controller architecture
 
 - **Line feedback (always on):** retain the existing normalized B/D edge error, PID correction, derivative filtering, and recovery logic.
