@@ -501,6 +501,43 @@ def main():
                 exit_sweep[f'long_exit_hold_{assist_mm}mm'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # Boundary-swap experiment: after event 3, switch the tracked
+            # physical edge at the merged junction. This crosses the black
+            # stripe using two-sensor feedback, without disabling line PID.
+            for swap_mm in (0, 40, 80, 120, 160):
+                obj = inc / f'firmware_boundary_swap_{swap_mm}mm.o'
+                subprocess.run([
+                    'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=300.0f',
+                    '-DBLUE_BRANCH_LEFT_EXIT_ASSIST_MM=300.0f',
+                    '-DBLUE_BRANCH_LEFT_EXIT_POLARITY=-1.0f',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                    '-DBLUE_BRANCH_LEFT_EXIT_HEADING_TARGET_DEG=23.0f',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                    '-DBLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER=1',
+                    f'-DBLUE_BRANCH_EXIT_BOUNDARY_SWAP_MM={swap_mm}.0f',
+                    '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                    '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+                ], check=True)
+                variant_exe = inc / f'host_boundary_swap_{swap_mm}mm'
+                subprocess.run([
+                    'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                    str(obj), '-lm', '-o', str(variant_exe),
+                ], check=True)
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_boundary_swap_{swap_mm}mm'
+                subprocess.run([
+                    sys.executable, str(ordered_runner), str(variant_exe),
+                    str(ppm), str(course), str(ordered_route),
+                    str(ordered_route_dir), str(variant_output),
+                ], check=True, timeout=420)
+                exit_sweep[f'boundary_swap_{swap_mm}mm'] = json.loads(
+                    (variant_output / 'ordered_route_firmware_summary.json').read_text())
+                for route_name in ('left_route', 'right_route'):
+                    log_path = variant_output / f'{route_name}_firmware.log'
+                    swap_count = log_path.read_text().count('BOUNDARY SWAP event=3')
+                    exit_sweep[f'boundary_swap_{swap_mm}mm'][route_name]['boundary_swap_count'] = swap_count
+
             # Robustness sweep for the paired candidate. Vary sensor center
             # spacing and footprint while preserving the same firmware build.
             geometry_cases = ((20, 3), (24, 1), (24, 5), (20, 5))
