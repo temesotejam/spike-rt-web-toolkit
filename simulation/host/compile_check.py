@@ -284,6 +284,34 @@ def main():
             exit_sweep['blue_event_lockout_after_right_exit'] = json.loads(
                 (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # Isolate the next blue junction after the 6->7 exit. Event 6 is
+            # the candidate marker-8 branch cue: suppress only its feed-forward
+            # steering, while leaving line PID and later blue events enabled.
+            obj = inc / 'firmware_right_event6_no_steer.o'
+            subprocess.run([
+                'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                '-DBLUE_BRANCH_RIGHT_EVENT6_DISABLE_STEER=1',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+            ], check=True)
+            variant_exe = inc / 'host_right_event6_no_steer'
+            subprocess.run([
+                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                str(obj), '-lm', '-o', str(variant_exe),
+            ], check=True)
+            variant_output = ROOT / 'simulation/output/ordered_route_firmware_event6_no_steer'
+            subprocess.run([
+                sys.executable, str(ordered_runner), str(variant_exe),
+                str(ppm), str(course), str(ordered_route),
+                str(ordered_route_dir), str(variant_output),
+            ], check=True, timeout=420)
+            exit_sweep['right_event6_no_steer'] = json.loads(
+                (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
             compact = {}
             for assist_mm, routes in exit_sweep.items():
                 item = routes['right_route']
