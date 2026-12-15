@@ -134,6 +134,40 @@ def main():
              point[1] - math.sin(row[3]) * SENSOR_FORWARD_MM / MM_PER_PX)
             for point, row in zip(actual, traces)
         ]
+        # Count actual chassis winding around the small loop. Marker proximity
+        # alone is insufficient: repeated laps can still produce ordered hits
+        # for markers 5 and 6. The loop center is the midpoint of those markers.
+        marker5 = next(item for item in items if item.get("number") == 5)
+        marker6 = next(item for item in items if item.get("number") == 6)
+        loop_cx = (marker5["point_px"][0] + marker6["point_px"][0]) * 0.5
+        loop_cy = (marker5["point_px"][1] + marker6["point_px"][1]) * 0.5
+        loop_radius = [
+            math.hypot(point[0]-loop_cx, point[1]-loop_cy)
+            for point in actual
+        ]
+        loop_indices = [i for i, radius in enumerate(loop_radius)
+                        if 35.0 <= radius <= 85.0]
+        loop_segments = []
+        if loop_indices:
+            segment_start = previous = loop_indices[0]
+            for index in loop_indices[1:]:
+                if index > previous + 1:
+                    loop_segments.append((segment_start, previous))
+                    segment_start = index
+                previous = index
+            loop_segments.append((segment_start, previous))
+        loop_winding_deg = 0.0
+        for segment_start, segment_end in loop_segments:
+            if segment_end - segment_start < 5:
+                continue
+            angles = np.unwrap(np.arctan2(
+                [actual[i][1]-loop_cy for i in range(segment_start, segment_end+1)],
+                [actual[i][0]-loop_cx for i in range(segment_start, segment_end+1)],
+            ))
+            winding = abs(float(angles[-1] - angles[0])) * 180.0 / math.pi
+            loop_winding_deg = max(loop_winding_deg, winding)
+        small_loop_revolutions = loop_winding_deg / 360.0
+        small_loop_single_lap = 0.75 <= small_loop_revolutions <= 1.35
         cursor = 0
         visits = []
         marker_hit_indices = {}
@@ -208,7 +242,10 @@ def main():
             "marker_6_to_7_travel_px": leg_6_7_distance_px,
             "marker_diagnostics": marker_diagnostics,
             "post_marker7_diagnostics": post7_marker_diagnostics,
-            "competition_route_pass": checkpoint and len(visits) == 9 and "BOUNDARY recovery limit" not in run.stderr,
+            "small_loop_winding_deg": round(loop_winding_deg, 2),
+            "small_loop_revolutions": round(small_loop_revolutions, 3),
+            "small_loop_single_lap": small_loop_single_lap,
+            "competition_route_pass": checkpoint and len(visits) == 9 and small_loop_single_lap and "BOUNDARY recovery limit" not in run.stderr,
             "ordered_markers_complete": len(visits) == 9,
             "line_lost": "BOUNDARY recovery limit" in run.stderr,
             "trace_samples": len(traces),
