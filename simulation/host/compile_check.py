@@ -438,7 +438,7 @@ def main():
             # matching the successful right-route strategy. Sweep nearby
             # target headings and exit distances to avoid overfitting.
             for left_mm in (250, 300):
-                for left_heading in (-18, -23, -28):
+                for left_heading in (18, 23, 28):
                     obj = inc / f'firmware_left_heading_{left_mm}mm_{str(left_heading).replace(chr(45), "m")}deg.o'
                     subprocess.run([
                         'cc', '-std=c11', '-Werror=implicit-function-declaration',
