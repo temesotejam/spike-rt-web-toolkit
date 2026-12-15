@@ -75,8 +75,8 @@ def main():
         ]
         env = os.environ.copy()
         env.pop("HOST_FAST_SIM", None)
-        env["HOST_SENSOR_CENTER_SPACING_MM"] = "24"
-        env["HOST_SENSOR_FOOTPRINT_PX"] = "3"
+        env.setdefault("HOST_SENSOR_CENTER_SPACING_MM", "24")
+        env.setdefault("HOST_SENSOR_FOOTPRINT_PX", "3")
         env["HOST_BOUNDARY_MODE"] = "RIGHT" if route_name == "right_route" else "LEFT"
         run = subprocess.run(
             args, capture_output=True, text=True, timeout=360, env=env)
