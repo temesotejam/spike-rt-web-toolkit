@@ -209,6 +209,9 @@
 #ifndef BLUE_BRANCH_REPEAT_EVENT45_DISABLE_STEER
 #define BLUE_BRANCH_REPEAT_EVENT45_DISABLE_STEER 0
 #endif
+#ifndef BLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER
+#define BLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER 0
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2542,6 +2545,13 @@ void Main(intptr_t exinf)
              * Event 6 remains active for the later outer-exit junction. */
             if (blue_branch_event_count == 4U ||
                 blue_branch_event_count == 5U) {
+                blue_branch_direction = 0.0f;
+            }
+#endif
+#if BLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER
+            /* A/B: after the first exit decision (event 3), ignore later
+             * blue-junction feed-forward. PID line feedback remains active. */
+            if (blue_branch_event_count > 3U) {
                 blue_branch_direction = 0.0f;
             }
 #endif
