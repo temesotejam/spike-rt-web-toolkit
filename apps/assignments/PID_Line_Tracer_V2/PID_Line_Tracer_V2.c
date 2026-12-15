@@ -186,6 +186,9 @@
 #ifndef BLUE_BRANCH_LEFT_EXIT_POLARITY
 #define BLUE_BRANCH_LEFT_EXIT_POLARITY 1.0f
 #endif
+#ifndef BLUE_BRANCH_LEFT_EXIT_HEADING_TARGET_DEG
+#define BLUE_BRANCH_LEFT_EXIT_HEADING_TARGET_DEG -23.0f
+#endif
 #ifndef BLUE_BRANCH_RIGHT_EXIT_POLARITY
 #define BLUE_BRANCH_RIGHT_EXIT_POLARITY 1.0f
 #endif
@@ -2590,14 +2593,16 @@ void Main(intptr_t exinf)
                 (blue_branch_event_count == 3U && right_boundary) ?
                     BLUE_BRANCH_RIGHT_EXIT_STEER_DPS : BLUE_BRANCH_STEER_DPS;
             blue_branch_heading_hold =
-                (blue_branch_event_count == 3U && right_boundary);
+                (blue_branch_event_count == 3U);
             if (blue_branch_heading_hold) {
                 /* Odometry is reset to zero at the route start. The
                  * right exit from marker 6 toward marker 7 is about +23 deg
                  * relative to that initial heading, not +23 deg from the
                  * instantaneous heading at blue detection. */
                 blue_branch_target_heading_rad =
-                    BLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG /
+                    (right_boundary ?
+                        BLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG :
+                        BLUE_BRANCH_LEFT_EXIT_HEADING_TARGET_DEG) /
                     ODOM_RAD_TO_DEG;
             }
             if (blue_branch_event_count == 3U && !right_boundary) {
