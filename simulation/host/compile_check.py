@@ -341,6 +341,34 @@ def main():
             exit_sweep['both_routes_event6_no_steer'] = json.loads(
                 (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # Candidate fix: event 3 selects the first exit; suppress only the
+            # repeated event-4/5 steering that sends the robot around the small
+            # loop again. Keep event 6 enabled for the later marker-8 exit.
+            obj = inc / 'firmware_single_small_loop_lap.o'
+            subprocess.run([
+                'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                '-DBLUE_BRANCH_REPEAT_EVENT45_DISABLE_STEER=1',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+            ], check=True)
+            variant_exe = inc / 'host_single_small_loop_lap'
+            subprocess.run([
+                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                str(obj), '-lm', '-o', str(variant_exe),
+            ], check=True)
+            variant_output = ROOT / 'simulation/output/ordered_route_firmware_single_small_loop_lap'
+            subprocess.run([
+                sys.executable, str(ordered_runner), str(variant_exe),
+                str(ppm), str(course), str(ordered_route),
+                str(ordered_route_dir), str(variant_output),
+            ], check=True, timeout=420)
+            exit_sweep['single_small_loop_lap_event45_suppressed'] = json.loads(
+                (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
             # Robustness sweep for the paired candidate. Vary sensor center
             # spacing and footprint while preserving the same firmware build.
             geometry_cases = ((20, 3), (24, 1), (24, 5), (20, 5))
