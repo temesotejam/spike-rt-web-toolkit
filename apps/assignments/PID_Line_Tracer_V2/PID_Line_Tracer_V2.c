@@ -180,6 +180,12 @@
 #ifndef BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM
 #define BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM 250.0f
 #endif
+#ifndef BLUE_BRANCH_LEFT_EXIT_ASSIST_MM
+#define BLUE_BRANCH_LEFT_EXIT_ASSIST_MM 120.0f
+#endif
+#ifndef BLUE_BRANCH_LEFT_EXIT_POLARITY
+#define BLUE_BRANCH_LEFT_EXIT_POLARITY 1.0f
+#endif
 #ifndef BLUE_BRANCH_RIGHT_EXIT_POLARITY
 #define BLUE_BRANCH_RIGHT_EXIT_POLARITY 1.0f
 #endif
@@ -2594,9 +2600,14 @@ void Main(intptr_t exinf)
                     BLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG /
                     ODOM_RAD_TO_DEG;
             }
+            if (blue_branch_event_count == 3U && !right_boundary) {
+                blue_branch_direction *= BLUE_BRANCH_LEFT_EXIT_POLARITY;
+            }
             blue_branch_assist_distance_mm =
                 (blue_branch_event_count == 3U && right_boundary) ?
-                    BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM : BLUE_BRANCH_ASSIST_MM;
+                    BLUE_BRANCH_RIGHT_EXIT_ASSIST_MM :
+                (blue_branch_event_count == 3U && !right_boundary) ?
+                    BLUE_BRANCH_LEFT_EXIT_ASSIST_MM : BLUE_BRANCH_ASSIST_MM;
             blue_branch_start_distance_mm = odometry.distance_mm;
             blue_branch_last_trigger_distance_mm = odometry.distance_mm;
             syslog(LOG_NOTICE,
