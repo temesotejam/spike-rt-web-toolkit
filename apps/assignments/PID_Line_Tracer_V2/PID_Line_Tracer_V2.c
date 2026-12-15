@@ -205,6 +205,10 @@
 #ifndef BLUE_BRANCH_LEFT_EVENT6_DISABLE_STEER
 #define BLUE_BRANCH_LEFT_EVENT6_DISABLE_STEER 0
 #endif
+/* Host-only A/B: suppress repeated small-loop assists at events 4 and 5. */
+#ifndef BLUE_BRANCH_REPEAT_EVENT45_DISABLE_STEER
+#define BLUE_BRANCH_REPEAT_EVENT45_DISABLE_STEER 0
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2531,6 +2535,16 @@ void Main(intptr_t exinf)
                 (blue_left ? -1.0f : 1.0f) :
                 (right_boundary ? -1.0f : 1.0f);
             ++blue_branch_event_count;
+#if BLUE_BRANCH_REPEAT_EVENT45_DISABLE_STEER
+            /* The first exit choice is event 3. Events 4 and 5 are repeated
+             * blue detections while circling the small loop; preserve their
+             * event count/diagnostics but do not steer back into another lap.
+             * Event 6 remains active for the later outer-exit junction. */
+            if (blue_branch_event_count == 4U ||
+                blue_branch_event_count == 5U) {
+                blue_branch_direction = 0.0f;
+            }
+#endif
             /* First-pass right exit polarity is a host A/B parameter. */
             if (blue_branch_event_count == 3U && right_boundary) {
                 blue_branch_direction *= BLUE_BRANCH_RIGHT_EXIT_POLARITY;
