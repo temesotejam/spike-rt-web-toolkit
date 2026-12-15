@@ -254,6 +254,36 @@ def main():
                 ], check=True, timeout=420)
                 exit_sweep[f'blend75_heading{heading_target_deg}_210mm'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
+            # Test whether re-triggering later blue marks pulls the robot away
+            # from the already-selected 6->7 exit. Lock out subsequent blue
+            # junction assists after the first-pass right-exit event (event 3).
+            # Keep the passing event-3 heading/assist settings unchanged.
+            obj = inc / 'firmware_right_exit_blue_lockout.o'
+            subprocess.run([
+                'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_EVENT_LOCKOUT=1',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+            ], check=True)
+            variant_exe = inc / 'host_right_exit_blue_lockout'
+            subprocess.run([
+                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                str(obj), '-lm', '-o', str(variant_exe),
+            ], check=True)
+            variant_output = ROOT / 'simulation/output/ordered_route_firmware_blue_lockout'
+            subprocess.run([
+                sys.executable, str(ordered_runner), str(variant_exe),
+                str(ppm), str(course), str(ordered_route),
+                str(ordered_route_dir), str(variant_output),
+            ], check=True, timeout=420)
+            exit_sweep['blue_event_lockout_after_right_exit'] = json.loads(
+                (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
             compact = {}
             for assist_mm, routes in exit_sweep.items():
                 item = routes['right_route']
