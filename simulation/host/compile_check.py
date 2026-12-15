@@ -329,7 +329,22 @@ def main():
                 }
             (ROOT / 'simulation/output/right_exit_assist_sweep.json').write_text(
                 json.dumps(compact, indent=2) + chr(10))
+            post7_report = {
+                key: {
+                    'markers': value['ordered_markers'],
+                    'marker8_after7_distance_px': value.get('marker8_after7_closest_distance_px'),
+                    'marker8_after7_hit': value.get('marker8_after7_ordered_hit'),
+                    'marker9_after7_distance_px': value.get('marker9_after7_closest_distance_px'),
+                    'marker9_after7_hit': value.get('marker9_after7_ordered_hit'),
+                    'line_lost': value['line_lost'],
+                    'max_line_distance_px': value['max_distance_to_course_line_px'],
+                }
+                for key, value in compact.items()
+            }
+            (ROOT / 'simulation/output/right_exit_post7_report.json').write_text(
+                json.dumps(post7_report, indent=2) + chr(10))
             print('RIGHT EXIT ASSIST DISTANCE AND POLARITY SWEEP', json.dumps(compact, indent=2))
+            print('RIGHT EXIT POST-MARKER-7 REPORT', json.dumps(post7_report, indent=2))
             return
         print("COMPETITION NOT RUN: missing original course PNG")
         long = subprocess.run([str(exe), 'run', 'plant', 'long'], check=True, timeout=10, capture_output=True, text=True)
