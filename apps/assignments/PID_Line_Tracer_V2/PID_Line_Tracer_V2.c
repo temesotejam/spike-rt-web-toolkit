@@ -198,6 +198,10 @@
 #ifndef BLUE_BRANCH_RIGHT_EXIT_EVENT_LOCKOUT
 #define BLUE_BRANCH_RIGHT_EXIT_EVENT_LOCKOUT 0
 #endif
+/* Host-only A/B: disable the sixth right-route blue assist near marker 8. */
+#ifndef BLUE_BRANCH_RIGHT_EVENT6_DISABLE_STEER
+#define BLUE_BRANCH_RIGHT_EVENT6_DISABLE_STEER 0
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2531,6 +2535,13 @@ void Main(intptr_t exinf)
                 blue_branch_right_exit_event_lockout = true;
 #endif
             }
+#if BLUE_BRANCH_RIGHT_EVENT6_DISABLE_STEER
+            /* A/B isolation: keep event 6 visible in diagnostics, but remove
+             * only its feed-forward steering. Ordinary line PID stays active. */
+            if (blue_branch_event_count == 6U && right_boundary) {
+                blue_branch_direction = 0.0f;
+            }
+#endif
             /* On the mirrored right route, event 3 is the FIRST pass at
              * the small-loop exit connector. If the branch is missed, the
              * robot loops around and detects this same mark again as events
