@@ -13,6 +13,19 @@ Use a hybrid controller:
 
 The route must remain visibly associated with the course line. A little lateral excursion followed by a prompt return is acceptable; sustained off-line travel or a large shortcut is not.
 
+## Blue-triggered black-line reacquisition proposal (2026-12-15)
+
+The proposed sequence for the small-loop-to-large-loop exit is blue detection followed by a sensor-confirmed black-line reacquisition and edge selection. Blue is the start of a junction procedure, not a command for a long fixed steering pulse.
+
+1. **NORMAL_EDGE_FOLLOW**: track the current black-line edge.
+2. **BLUE_TRIGGER**: confirm blue over multiple samples; record sensor identity, odometry, heading, and route progress.
+3. **SEEK_BLACK**: use the known local route topology to choose a bounded crossing direction. Keep both colour sensors active and move slowly. Require a debounced black classification on at least one sensor.
+4. **IDENTIFY_EDGE**: use the B/D pair to distinguish the two black/white edge patterns. Require a stable asymmetric pattern over multiple samples. Select the edge whose connected continuation leads toward marker 7.
+5. **FOLLOW_SELECTED_EDGE**: switch to normal PID tracking of that edge.
+6. **FAILSAFE**: if black or the target edge is not reacquired within bounded distance/time, abandon the transition and use existing bounded recovery. Do not continue open-loop.
+
+The first black sample only confirms reaching the stripe; it does not identify the correct edge. Edge selection uses both sensor pattern and route topology. Log state, blue sensor, B/D reflectance and RGB classes, odometry, heading, chosen edge, and raster distance. Test both mirrored routes and accept only exactly one small-loop circuit followed by markers 7, 8, and 9 while remaining on the course marking.
+
 ## User clarification: small-loop to large-loop connection
 
 The difficult geometry is specifically the connector between the small loop and the large loop, especially the small-loop exit. Do not treat all course junctions as equally complex.
