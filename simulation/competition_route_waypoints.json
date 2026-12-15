@@ -195,7 +195,7 @@
           255
         ],
         "goal_radius_px": 12,
-        "max_duration_s": 150
+        "max_duration_s": 180
       }
     ],
     "right_route": [
