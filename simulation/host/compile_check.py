@@ -369,6 +369,36 @@ def main():
             exit_sweep['single_small_loop_lap_event45_suppressed'] = json.loads(
                 (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # Test a true one-shot exit policy: event 3 makes the departure
+            # choice; all later blue assists are suppressed so a missed exit
+            # cannot be reinforced into another lap. Sweep the event-3 travel
+            # window while keeping line PID active throughout.
+            for assist_mm in (210, 250, 300, 350):
+                obj = inc / f'firmware_one_shot_exit_{assist_mm}mm.o'
+                subprocess.run([
+                    'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                    f'-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM={assist_mm}.0f',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                    '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                    '-DBLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER=1',
+                    '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                    '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+                ], check=True)
+                variant_exe = inc / f'host_one_shot_exit_{assist_mm}mm'
+                subprocess.run([
+                    'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                    str(obj), '-lm', '-o', str(variant_exe),
+                ], check=True)
+                variant_output = ROOT / f'simulation/output/ordered_route_firmware_one_shot_exit_{assist_mm}mm'
+                subprocess.run([
+                    sys.executable, str(ordered_runner), str(variant_exe),
+                    str(ppm), str(course), str(ordered_route),
+                    str(ordered_route_dir), str(variant_output),
+                ], check=True, timeout=420)
+                exit_sweep[f'one_shot_exit_{assist_mm}mm'] = json.loads(
+                    (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
             # Robustness sweep for the paired candidate. Vary sensor center
             # spacing and footprint while preserving the same firmware build.
             geometry_cases = ((20, 3), (24, 1), (24, 5), (20, 5))
