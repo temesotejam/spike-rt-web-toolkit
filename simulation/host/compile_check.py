@@ -312,6 +312,35 @@ def main():
             exit_sweep['right_event6_no_steer'] = json.loads(
                 (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # Apply the same event-6 steering isolation to the mirrored left
+            # route. The right-route setting remains identical to its passing
+            # candidate so both routes are evaluated in one paired run.
+            obj = inc / 'firmware_both_event6_no_steer.o'
+            subprocess.run([
+                'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=210.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                '-DBLUE_BRANCH_RIGHT_EVENT6_DISABLE_STEER=1',
+                '-DBLUE_BRANCH_LEFT_EVENT6_DISABLE_STEER=1',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+            ], check=True)
+            variant_exe = inc / 'host_both_event6_no_steer'
+            subprocess.run([
+                'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                str(obj), '-lm', '-o', str(variant_exe),
+            ], check=True)
+            variant_output = ROOT / 'simulation/output/ordered_route_firmware_both_event6_no_steer'
+            subprocess.run([
+                sys.executable, str(ordered_runner), str(variant_exe),
+                str(ppm), str(course), str(ordered_route),
+                str(ordered_route_dir), str(variant_output),
+            ], check=True, timeout=420)
+            exit_sweep['both_routes_event6_no_steer'] = json.loads(
+                (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
             compact = {}
             for assist_mm, routes in exit_sweep.items():
                 item = routes['right_route']
