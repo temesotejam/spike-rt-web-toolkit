@@ -399,6 +399,39 @@ def main():
                 exit_sweep[f'one_shot_exit_{assist_mm}mm'] = json.loads(
                     (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # The one-shot experiment shows the right route can exit at
+            # 250-300 mm, while the mirrored left route stalls at marker 6.
+            # Sweep left event-3 assist distance and polarity independently;
+            # keep right at 300 mm and suppress later blue steering.
+            for left_mm in (120, 180, 240, 300):
+                for left_polarity in (1, -1):
+                    obj = inc / f'firmware_left_exit_{left_mm}mm_pol{left_polarity}.o'
+                    subprocess.run([
+                        'cc', '-std=c11', '-Werror=implicit-function-declaration',
+                        '-DBLUE_BRANCH_RIGHT_EXIT_POLARITY=-1.0f',
+                        '-DBLUE_BRANCH_RIGHT_EXIT_ASSIST_MM=300.0f',
+                        f'-DBLUE_BRANCH_LEFT_EXIT_ASSIST_MM={left_mm}.0f',
+                        f'-DBLUE_BRANCH_LEFT_EXIT_POLARITY={left_polarity}.0f',
+                        '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_TARGET_DEG=23.0f',
+                        '-DBLUE_BRANCH_RIGHT_EXIT_HEADING_BLEND=0.75f',
+                        '-DBLUE_BRANCH_AFTER_EVENT3_DISABLE_STEER=1',
+                        '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                        '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj),
+                    ], check=True)
+                    variant_exe = inc / f'host_left_exit_{left_mm}mm_pol{left_polarity}'
+                    subprocess.run([
+                        'cc', '-std=c11', '-I', str(HOST), str(HOST / 'host_spike.c'),
+                        str(obj), '-lm', '-o', str(variant_exe),
+                    ], check=True)
+                    variant_output = ROOT / f'simulation/output/ordered_route_firmware_left_exit_{left_mm}mm_pol{left_polarity}'
+                    subprocess.run([
+                        sys.executable, str(ordered_runner), str(variant_exe),
+                        str(ppm), str(course), str(ordered_route),
+                        str(ordered_route_dir), str(variant_output),
+                    ], check=True, timeout=420)
+                    exit_sweep[f'left_exit_{left_mm}mm_pol{left_polarity}'] = json.loads(
+                        (variant_output / 'ordered_route_firmware_summary.json').read_text())
+
             # Robustness sweep for the paired candidate. Vary sensor center
             # spacing and footprint while preserving the same firmware build.
             geometry_cases = ((20, 3), (24, 1), (24, 5), (20, 5))
