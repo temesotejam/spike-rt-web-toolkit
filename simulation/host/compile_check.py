@@ -341,6 +341,24 @@ def main():
             exit_sweep['both_routes_event6_no_steer'] = json.loads(
                 (variant_output / 'ordered_route_firmware_summary.json').read_text())
 
+            # Robustness sweep for the paired candidate. Vary sensor center
+            # spacing and footprint while preserving the same firmware build.
+            geometry_cases = ((20, 3), (24, 1), (24, 5), (20, 5))
+            for spacing_mm, footprint_px in geometry_cases:
+                geometry_output = ROOT / (
+                    f'simulation/output/ordered_route_firmware_geometry_'
+                    f'{spacing_mm}mm_{footprint_px}px')
+                geometry_env = os.environ.copy()
+                geometry_env['HOST_SENSOR_CENTER_SPACING_MM'] = str(spacing_mm)
+                geometry_env['HOST_SENSOR_FOOTPRINT_PX'] = str(footprint_px)
+                subprocess.run([
+                    sys.executable, str(ordered_runner), str(variant_exe),
+                    str(ppm), str(course), str(ordered_route),
+                    str(ordered_route_dir), str(geometry_output),
+                ], check=True, timeout=420, env=geometry_env)
+                exit_sweep[f'geometry_{spacing_mm}mm_{footprint_px}px'] = json.loads(
+                    (geometry_output / 'ordered_route_firmware_summary.json').read_text())
+
             compact = {}
             for assist_mm, routes in exit_sweep.items():
                 item = routes['right_route']
