@@ -226,6 +226,9 @@
 #ifndef BLUE_BRANCH_EXIT_BOUNDARY_SWAP_MM
 #define BLUE_BRANCH_EXIT_BOUNDARY_SWAP_MM 99999.0f
 #endif
+#ifndef BLUE_BRANCH_EXIT_SWAP_ON_OPPOSITE
+#define BLUE_BRANCH_EXIT_SWAP_ON_OPPOSITE 0
+#endif
 #define BLUE_BRANCH_REARM_MM 180.0f
 /* 正規化反射光の状態判定しきい値（黒=0、白=100） */
 #define LINE_DARK_THRESHOLD      45.0f
@@ -2168,6 +2171,7 @@ void Main(intptr_t exinf)
         const bool right_boundary = selected == MODE_RIGHT_BOUNDARY;
         bool active_right_boundary = right_boundary;
         bool exit_boundary_swapped = false;
+        bool exit_boundary_swap_pending = false;
         hub_display_char(right_boundary ? 'R' : 'L');
 
     bool running = false;
@@ -2655,6 +2659,11 @@ void Main(intptr_t exinf)
             }
         }
 
+#if BLUE_BRANCH_EXIT_SWAP_ON_OPPOSITE
+        if (!exit_boundary_swapped && blue_branch_event_count == 3U) {
+            exit_boundary_swap_pending = true;
+        }
+#else
         if (!exit_boundary_swapped &&
             blue_branch_event_count == 3U &&
             (odometry.distance_mm - blue_branch_start_distance_mm) >=
@@ -2673,6 +2682,7 @@ void Main(intptr_t exinf)
                    active_right_boundary ? "RIGHT" : "LEFT",
                    (long)(odometry.distance_mm - blue_branch_start_distance_mm));
         }
+#endif
         const line_state_t line_state = classify_line_state(normalized_left, normalized_right);
         set_line_status_light(line_state, active_right_boundary);
         const float sign = (active_right_boundary ? -1.0f : 1.0f) * LINE_STEERING_POLARITY;
@@ -2681,8 +2691,6 @@ void Main(intptr_t exinf)
          * Keep this explicit rather than treating the black stripe center as
          * the target. The signed mean-reflectance error is the edge offset. */
         float error = sign * ((normalized_left + normalized_right) - 100.0f) * 0.5f;
-        const bool matched = correct_boundary(line_state, active_right_boundary);
-        const bool opposite = line_state == (active_right_boundary ? LINE_STATE_RIGHT_EDGE : LINE_STATE_LEFT_EDGE);
 
         /* An identical BOTH_WHITE/BOTH_DARK reading may result from either
          * physical side. Preserve the most recent asymmetric evidence,
@@ -2721,6 +2729,32 @@ void Main(intptr_t exinf)
                 clamp_float(40.0f + 0.6f * fabsf(
                     normalized_left - normalized_right), 40.0f, 85.0f);
         }
+#if BLUE_BRANCH_EXIT_SWAP_ON_OPPOSITE
+        /* Do not flip the target before physically crossing the stripe.
+         * Wait until the opposite black/white edge is stable for the same
+         * multi-tick qualification used by lateral-side estimation. */
+        const bool opposite_original_edge =
+            line_state == (right_boundary ? LINE_STATE_RIGHT_EDGE : LINE_STATE_LEFT_EDGE);
+        if (exit_boundary_swap_pending && !exit_boundary_swapped &&
+            opposite_original_edge &&
+            pending_side_ticks >= LINE_SIDE_OBSERVE_TICKS) {
+            active_right_boundary = !right_boundary;
+            exit_boundary_swapped = true;
+            exit_boundary_swap_pending = false;
+            boundary_ticks = 0U;
+            pid_initialized = false;
+            integral = 0.0f;
+            derivative_filtered = 0.0f;
+            last_reliable_error = 0.0f;
+            syslog(LOG_NOTICE,
+                   "BOUNDARY SWAP CONFIRMED event=3 from=%s to=%s odo=%ld",
+                   right_boundary ? "RIGHT" : "LEFT",
+                   active_right_boundary ? "RIGHT" : "LEFT",
+                   (long)odometry.distance_mm);
+        }
+#endif
+        const bool matched = correct_boundary(line_state, active_right_boundary);
+        const bool opposite = line_state == (active_right_boundary ? LINE_STATE_RIGHT_EDGE : LINE_STATE_LEFT_EDGE);
         float side_heading_change = odometry.heading_rad - line_side_heading_rad;
         while (side_heading_change > ODOM_PI) side_heading_change -= 2.0f * ODOM_PI;
         while (side_heading_change < -ODOM_PI) side_heading_change += 2.0f * ODOM_PI;
