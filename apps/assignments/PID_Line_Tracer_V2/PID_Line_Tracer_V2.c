@@ -59,6 +59,15 @@
 #include "route_corner_detector.h"
 #include "route_edge_mapping.h"
 #include "route_edge_crossing.h"
+#ifndef ROUTE_CROSS_BIAS_DPS
+#define ROUTE_CROSS_BIAS_DPS 35.0f
+#endif
+#ifndef ROUTE_CROSS_TIMEOUT_US
+#define ROUTE_CROSS_TIMEOUT_US 1500000U
+#endif
+#ifndef ROUTE_CROSS_MAX_MM
+#define ROUTE_CROSS_MAX_MM 100.0f
+#endif
 #ifndef ROUTE_SEQUENCE_EXPERIMENT
 #define ROUTE_SEQUENCE_EXPERIMENT 0
 #endif
@@ -2578,7 +2587,7 @@ void Main(intptr_t exinf)
                 }
             }
             if (route_cross.status == EDGE_CROSSING) {
-                route_bias = edge_cross_update(&route_cross, now_hrt, odometry.distance_mm, normalized_left, normalized_right, visible && !recovery, 1500000U, 100.0f, 35.0f);
+                route_bias = edge_cross_update(&route_cross, now_hrt, odometry.distance_mm, normalized_left, normalized_right, visible && !recovery, ROUTE_CROSS_TIMEOUT_US, ROUTE_CROSS_MAX_MM, ROUTE_CROSS_BIAS_DPS);
                 if (route_cross.status == EDGE_ACQUIRED) {
                     active_right_boundary = route_cross.target_right;
                     pid_initialized = false;
@@ -2590,7 +2599,11 @@ void Main(intptr_t exinf)
             if (route_cross.status == EDGE_FAILED) {
                 latest_run_end_reason = RUN_END_LINE_LOST;
                 latest_run_end_hrt = now_hrt;
-                syslog(LOG_WARNING,"ROUTE crossing failed; stopping");
+                syslog(LOG_WARNING,"ROUTE crossing failed; event_state=%d elapsed_ms=%lu travel_mm=%ld B=%ld D=%ld visible=%d recovery=%d colors=%d,%d",
+                    (int)route_seq.state, (unsigned long)((now_hrt-route_cross.start_us)/1000U),
+                    (long)(odometry.distance_mm-route_cross.start_mm), (long)normalized_left,
+                    (long)normalized_right, visible ? 1 : 0, recovery ? 1 : 0,
+                    (int)color_left.color, (int)color_right.color);
                 break;
             }
         }
