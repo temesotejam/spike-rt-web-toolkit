@@ -144,26 +144,64 @@ def main():
                     print('\n'.join(route_log[max(0,idx-5):idx+6]))
 
 
-            # Compare predictive event 1 triggers; event 8 stays baseline
-            # until the route reaches the final corner.
-            for angle, t2 in ((a,t) for a in (78,80,82,84,86) for t in (1,2,3,4,5)):
-                obj = inc / f'route_corner_{angle}_{t2}s.o'
-                trial = inc / f'route_corner_{angle}_{t2}s'
+            # Stage-wise joint optimization. Never tune unreachable events
+            # against a failed prefix. Preserve all traces and event logs.
+            trials = []
+            def route_trial(angle, t2, t6, t7, angle8):
+                key = f'{angle}_{t2}_{t6}_{t7}_{angle8}'
+                obj = inc / f'route_opt_{key}.o'
+                trial = inc / f'route_opt_{key}'
                 subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
-                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_T2_US={t2*1000000}U',
-                    '-DROUTE_T6_US=1000000U', '-DROUTE_T7_US=3000000U',
+                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_T2_US={int(t2*1000000)}U',
+                    f'-DROUTE_T6_US={int(t6*1000000)}U', f'-DROUTE_T7_US={int(t7*1000000)}U',
                     f'-DROUTE_CORNER_1_TRIGGER_DEG={angle}.0f',
+                    f'-DROUTE_CORNER_8_TRIGGER_DEG={angle8}.0f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj)], check=True)
                 subprocess.run(['cc', '-std=c11', '-I', str(HOST),
                     str(HOST / 'host_spike.c'), str(obj), '-lm', '-o', str(trial)], check=True)
-                out = ROOT / f'simulation/output/route_corner_{angle}_{t2}s'
+                out = ROOT / f'simulation/output/route_opt_{key}'
                 subprocess.run([sys.executable, str(ordered_runner), str(trial),
                     str(ppm), str(course), str(ordered_route), str(ordered_route_dir),
                     str(out)], check=True, timeout=420)
-                metrics = json.loads((out / 'ordered_route_firmware_summary.json').read_text())['right_route']
+                m = json.loads((out / 'ordered_route_firmware_summary.json').read_text())['right_route']
                 events = [line for line in (out / 'right_route_firmware.log').read_text().splitlines() if 'ROUTE ' in line]
-                print('CORNER TIMER SWEEP', angle, t2, json.dumps({'visits': len(metrics['ordered_marker_visits']), 'progress': metrics['max_route_progress_fraction'], 'pass': metrics['competition_route_pass'], 'events': events}))
+                import re
+                numbers = [int(x.group(1)) for line in events if (x := re.search(r'ROUTE event=(\d+)', line))]
+                prefix = 0
+                for n in numbers:
+                    if n == prefix + 1: prefix = n
+                failed = any('crossing failed' in line for line in events)
+                valid = m['competition_route_pass'] and prefix == 8 and not failed
+                row = dict(params=[angle,t2,t6,t7,angle8], events=events, prefix=prefix,
+                    failed=failed, valid=valid, metrics=m)
+                trials.append(row)
+                print('ROUTE OPT', json.dumps(row))
+                return row
+            def rank(r):
+                m = r['metrics']
+                return (r['valid'], len(m['ordered_marker_visits']), r['prefix'],
+                    not r['failed'], m['max_route_progress_fraction'],
+                    -m['fraction_chassis_over_6px_from_line'],
+                    -abs(m['small_loop_revolutions']-1), -m['duration_s'])
+            for angle in (78,80,82,84,86):
+                for t2 in (1,2,3,4,5):
+                    route_trial(angle,t2,1,3,90)
+            eligible = sorted((r for r in trials if r['prefix'] >= 5), key=rank, reverse=True)[:3]
+            for r in eligible:
+                angle,t2,_,_,_ = r['params']
+                for t6 in (0.5,1.5,2.5,4):
+                    for t7 in (1,2,4,6):
+                        route_trial(angle,t2,t6,t7,90)
+            eligible = sorted((r for r in trials if r['prefix'] >= 7), key=rank, reverse=True)[:3]
+            for r in eligible:
+                angle,t2,t6,t7,_ = r['params']
+                for angle8 in (70,75,80,85):
+                    route_trial(angle,t2,t6,t7,angle8)
+            report = {'best': max(trials,key=rank), 'trials': trials,
+                      'full_passes': sum(r['valid'] for r in trials)}
+            (ROOT / 'simulation/output/route_timing_optimization.json').write_text(json.dumps(report,indent=2))
+            print('ROUTE OPT BEST', json.dumps(report['best']))
 
             # Sweep only the right-route event-5 assist distance. The ordinary
             # line feedback, blue polarity, PID gains, sensor model and route
