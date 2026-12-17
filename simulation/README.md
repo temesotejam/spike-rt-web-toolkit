@@ -43,3 +43,61 @@ Next validation target: execute the firmware control logic in a host harness wit
   | branch_yaw_anchor / 50% fusion | 6/9 | 6/14 | 8/11 | 9/9 |
 
   Both fused candidates trigger event 1 in all four wheel-radius cases, versus none with encoder-only. The yaw-anchor variant completes two of those four entire routes and passes the dropout/reacquisition checks. The primary branch-rejoin variant remains stronger on the original geometry matrix; no single candidate wins all matrices. Do not select a candidate based on known test perturbation at runtime, or promote to main/hardware. Remaining failures include slower motor response, some wheel-radius signs, and 1 px footprint.
+
+## R-course adaptive branch and bounded loop-exit qualification (2026-12-17)
+
+The two new **opt-in** candidates preserve the previous encoder and fused
+configurations. Both keep the line PID and crossing/loss limits. No course
+coordinates enter the firmware.
+
+- `ROUTE_T2_ADAPTIVE_HEADING=1` references yaw at event 1, adds a bounded
+  leftward assist toward a 10° relative turn (5 dps/deg, maximum 40 dps),
+  and gates event 2 during the qualified first-blue window (2.2 s / 100 mm
+  maximum). The existing blue-to-black and T2 qualifications still apply.
+  Assistance is disabled while recovery is active or the line is invisible;
+  window exhaustion returns to the original color/timer rule.
+- `ROUTE_LAP_EXIT_QUALIFY=1` separates arming an exit-blue observation from
+  switching the edge. The new pinned candidate arms at 250° accumulated
+  loop yaw and 1000 mm traveled (including while blue is visible), then
+  requires 295° yaw, at least 100 ms since the latest blue observation,
+  and the existing three consecutive black observations. Blue fragments
+  refresh the observation. An observation expires after 1 s or 80 mm,
+  without toggling edges. The threshold is relative odometry, not a map
+  position. Both new options default to disabled.
+- `branch_adaptive_heading` is the original heading-assist experiment with
+  T7=2.5 s, lap300/500, no arm-on-blue. `branch_adaptive_exit` adds the new
+  loop gate. Both use calibrated 50% IMU fusion.
+- The negative residual gyro drift case previously missed the first exit
+  mark because it armed the lap gate after blue disappeared. The new
+  candidate completes this condition in one lap. The two independent C
+  unit tests check bounded windows, reset, wrap, invalid input, visibility,
+  recovery, blue expiry and black confirmation.
+- `check_route_imu.py` now tests six pinned builds under 74 distinct
+  scenarios each (444 closed-loop runs). In addition to the four original
+  matrices, `route_compound_cases.json` pins 16 previously observed
+  combined perturbations (seed 20261217) and 16 separate held-out combined
+  perturbations (seed 20261218, generated before running the pinned builds).
+  Each combines initial offset, heading, spacing, forward sensor position,
+  motor response, individual wheel radii, RGB gain and residual yaw drift.
+  These are provisional simulation stresses, not measured tolerances.
+  The new holdout is reported without tuning a pass-count threshold.
+
+Local strict-pass results (nominal is shared by geometry and plant):
+
+| Candidate | Geometry | Extra geometry | Plant | Gyro | Combined recheck | New combined holdout | Unique total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| branch_rejoin / encoder | 7/9 | 8/14 | 2/11 | 8/9 | 7/16 | 10/16 | 41/74 |
+| branch_rejoin / 50% fusion | 7/9 | 8/14 | 3/11 | 8/9 | 9/16 | 9/16 | 43/74 |
+| branch_yaw_anchor / encoder | 6/9 | 6/14 | 6/11 | 8/9 | 7/16 | 9/16 | 41/74 |
+| branch_yaw_anchor / 50% fusion | 6/9 | 6/14 | 8/11 | 9/9 | 8/16 | 6/16 | 42/74 |
+| branch_adaptive_heading | 8/9 | 10/14 | 10/11 | 8/9 | 8/16 | 12/16 | 55/74 |
+| branch_adaptive_exit | 7/9 | 14/14 | 11/11 | 9/9 | 12/16 | 13/16 | **65/74** |
+
+The final candidate's nominal host timestamp is 122.103 s (same 1.5 s
+stationary pre-start delay as the preceding IMU matrix); it is 2.8 s faster
+than the heading-only candidate. The original 22 mm spacing condition
+regresses: all eight route switches occur, but final-straight line recovery
+times out. The 1 px footprint still fails the first crossing. Seven combined
+scenarios remain unsuccessful. No candidate may be selected at runtime
+based on a known test perturbation; do not promote to main or presume
+physical robot readiness.

@@ -46,6 +46,8 @@ typedef struct {
     uint8_t black_ticks;
     bool t2_blue_seen;
     bool t2_black_seen;
+    bool t2_heading_ready; /* Optional bounded branch-heading gate. */
+    bool t5_exit_ready; /* Optional bounded last-blue exit gate. */
     uint32_t t2_black_start_us;
 } route_edge_sequence_t;
 
@@ -72,6 +74,8 @@ static inline void route_edge_sequence_init(
     sequence->black_ticks = 0U;
     sequence->t2_blue_seen = false;
     sequence->t2_black_seen = false;
+    sequence->t2_heading_ready = true;
+    sequence->t5_exit_ready = true;
     sequence->t2_black_start_us = 0U;
 }
 
@@ -99,6 +103,18 @@ static inline bool route_edge_sequence_confirm(
         ++(*counter);
     }
     return *counter >= ROUTE_EDGE_CONFIRM_TICKS;
+}
+
+/* Drop expired exit-blue evidence without toggling the target edge. */
+static inline void route_edge_sequence_expire_exit_blue(route_edge_sequence_t *sequence)
+{
+    if (sequence->state == ROUTE_SEQ_WAIT_SECOND_BLUE ||
+        sequence->state == ROUTE_SEQ_SECOND_BLUE_ACTIVE) {
+        sequence->state = ROUTE_SEQ_WAIT_SECOND_BLUE;
+        sequence->blue_ticks = 0U;
+        sequence->black_ticks = 0U;
+        sequence->t5_exit_ready = false;
+    }
 }
 
 /*
@@ -163,7 +179,7 @@ static inline route_edge_sequence_output_t route_edge_sequence_update(
             sequence->t2_black_seen = true;
             sequence->t2_black_start_us = now_us;
         }
-        if (sequence->t2_black_seen && black_reacquired &&
+        if (sequence->t2_black_seen && black_reacquired && sequence->t2_heading_ready &&
             (uint32_t)(now_us - sequence->t2_black_start_us) >= sequence->t2_us) {
 #else
         if ((uint32_t)(now_us - sequence->state_start_us) >= sequence->t2_us) {
@@ -199,7 +215,7 @@ static inline route_edge_sequence_output_t route_edge_sequence_update(
         break;
 
     case ROUTE_SEQ_SECOND_BLUE_ACTIVE:
-        if (route_edge_sequence_confirm(&sequence->black_ticks, black_reacquired)) {
+        if (route_edge_sequence_confirm(&sequence->black_ticks, black_reacquired) && sequence->t5_exit_ready) {
             route_edge_sequence_toggle(sequence, &output, 5U);
             sequence->state_start_us = now_us;
             sequence->state = ROUTE_SEQ_WAIT_T6;

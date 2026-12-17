@@ -58,6 +58,44 @@
 #include "route_edge_sequence.h"
 #include "route_corner_detector.h"
 #include "route_heading_fusion.h"
+#include "route_branch_assist.h"
+#include "route_lap_exit.h"
+#ifndef ROUTE_LAP_EXIT_QUALIFY
+#define ROUTE_LAP_EXIT_QUALIFY 0
+#endif
+#ifndef ROUTE_LAP_EXIT_MIN_DEG
+#define ROUTE_LAP_EXIT_MIN_DEG 295.0f
+#endif
+#ifndef ROUTE_LAP_EXIT_CLEAR_US
+#define ROUTE_LAP_EXIT_CLEAR_US 100000U
+#endif
+#ifndef ROUTE_LAP_EXIT_MAX_AGE_US
+#define ROUTE_LAP_EXIT_MAX_AGE_US 1000000U
+#endif
+#ifndef ROUTE_LAP_EXIT_MAX_MM
+#define ROUTE_LAP_EXIT_MAX_MM 80.0f
+#endif
+#ifndef ROUTE_T2_ADAPTIVE_HEADING
+#define ROUTE_T2_ADAPTIVE_HEADING 0
+#endif
+#ifndef ROUTE_T2_ADAPT_TARGET_DEG
+#define ROUTE_T2_ADAPT_TARGET_DEG 10.0f
+#endif
+#ifndef ROUTE_T2_ADAPT_KP
+#define ROUTE_T2_ADAPT_KP 5.0f
+#endif
+#ifndef ROUTE_T2_ADAPT_MAX_DPS
+#define ROUTE_T2_ADAPT_MAX_DPS 40.0f
+#endif
+#ifndef ROUTE_T2_ADAPT_BLUE
+#define ROUTE_T2_ADAPT_BLUE 1
+#endif
+#ifndef ROUTE_T2_ADAPT_MAX_US
+#define ROUTE_T2_ADAPT_MAX_US 2200000U
+#endif
+#ifndef ROUTE_T2_ADAPT_MAX_MM
+#define ROUTE_T2_ADAPT_MAX_MM 100.0f
+#endif
 #ifndef ROUTE_IMU_HEADING
 #define ROUTE_IMU_HEADING 0
 #endif
@@ -2264,11 +2302,17 @@ void Main(intptr_t exinf)
         bool route_t2_branch_started = false;
         uint32_t route_t2_branch_start_us = 0;
         float route_t2_branch_start_mm = 0.0f;
+#if ROUTE_T2_ADAPTIVE_HEADING
+        route_branch_assist_t route_branch_assist = {0};
+#endif
         float route_lap_start_mm = 0.0f;
         float route_lap_last_deg = 0.0f;
         float route_lap_yaw_deg = 0.0f;
         bool route_lap_tracking = false;
         bool route_lap_clear = false;
+#if ROUTE_LAP_EXIT_QUALIFY
+        route_lap_exit_t route_lap_exit = {0};
+#endif
         uint32_t route_partial_start = 0;
         float route_partial_sign = 0.0f;
 #endif
@@ -2479,8 +2523,14 @@ void Main(intptr_t exinf)
                 route_settling = false;
                 route_partial = false;
                 route_t2_branch_started = false;
+#if ROUTE_T2_ADAPTIVE_HEADING
+                route_branch_assist_reset(&route_branch_assist);
+#endif
                 route_lap_tracking = false;
                 route_lap_clear = false;
+#if ROUTE_LAP_EXIT_QUALIFY
+                route_lap_exit_reset(&route_lap_exit);
+#endif
                 active_right_boundary = right_boundary;
 #endif
                 if (imu_available && loc_cpu() == E_OK) {
@@ -2718,11 +2768,38 @@ void Main(intptr_t exinf)
                 ((!route_settling && route_cross.status != EDGE_CROSSING) ||
                  route_seq.state == ROUTE_SEQ_FIRST_BLUE_ACTIVE)) {
                 route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, route_yaw, route_yaw_rate, visible, recovery);
+#if ROUTE_T2_ADAPTIVE_HEADING
+                const bool branch_in_window = route_branch_assist_window(&route_branch_assist,
+                    route_t2_branch_started,now_hrt,route_t2_branch_start_us,
+                    odometry.distance_mm,route_t2_branch_start_mm,ROUTE_T2_ADAPT_MAX_US,
+                    ROUTE_T2_ADAPT_MAX_MM,route_yaw);
+                route_seq.t2_heading_ready = route_branch_assist_ready(&route_branch_assist,
+                    branch_in_window,route_yaw,ROUTE_T2_ADAPT_TARGET_DEG);
+#endif
+#if ROUTE_LAP_EXIT_QUALIFY
+                if (route_lap_tracking && route_lap_clear &&
+                    (route_seq.state == ROUTE_SEQ_WAIT_SECOND_BLUE || route_seq.state == ROUTE_SEQ_SECOND_BLUE_ACTIVE)) {
+                    const route_lap_exit_output_t exit = route_lap_exit_update(&route_lap_exit,
+                        now_hrt,odometry.distance_mm,route_lap_yaw_deg,blue_left || blue_right,
+                        ROUTE_LAP_EXIT_MIN_DEG,ROUTE_LAP_EXIT_CLEAR_US,
+                        ROUTE_LAP_EXIT_MAX_AGE_US,ROUTE_LAP_EXIT_MAX_MM);
+                    if (exit.expired) route_edge_sequence_expire_exit_blue(&route_seq);
+                    route_seq.t5_exit_ready = exit.ready;
+                }
+#endif
                 route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left && (!route_lap_tracking || route_lap_clear), blue_right && (!route_lap_tracking || route_lap_clear), color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
                 if (event.edge_changed) {
+#if ROUTE_T2_ADAPTIVE_HEADING
+                    if (event.event_number == 1)
+                        route_branch_assist_reference(&route_branch_assist,route_yaw);
+#endif
                     if (event.event_number == 4) {
                         route_lap_tracking = true;
                         route_lap_clear = false;
+#if ROUTE_LAP_EXIT_QUALIFY
+                        route_lap_exit_reset(&route_lap_exit);
+                        route_seq.t5_exit_ready = false;
+#endif
                         route_lap_start_mm = odometry.distance_mm;
                         route_lap_last_deg = route_yaw;
                         route_lap_yaw_deg = 0.0f;
@@ -2752,7 +2829,7 @@ void Main(intptr_t exinf)
             }
             /* First blue junction: only while the qualified entry is visible
              * and before the black-clear anchor. Never re-arm on a later mark. */
-            if (ROUTE_T2_COLOR_ANCHOR && ROUTE_T2_BRANCH_BIAS_DPS != 0.0f &&
+            if (ROUTE_T2_COLOR_ANCHOR && (ROUTE_T2_BRANCH_BIAS_DPS != 0.0f || ROUTE_T2_ADAPTIVE_HEADING) &&
                 route_seq.state == ROUTE_SEQ_WAIT_T2 && route_seq.t2_blue_seen &&
                 !route_seq.t2_black_seen) {
                 if (!route_t2_branch_started) {
@@ -2766,6 +2843,20 @@ void Main(intptr_t exinf)
                     route_t2_branch_bias = ROUTE_T2_BRANCH_BIAS_DPS;
                 }
             }
+#if ROUTE_T2_ADAPTIVE_HEADING
+            if (ROUTE_T2_COLOR_ANCHOR) {
+                const bool branch_in_window = route_branch_assist_window(&route_branch_assist,
+                    route_t2_branch_started,now_hrt,route_t2_branch_start_us,
+                    odometry.distance_mm,route_t2_branch_start_mm,ROUTE_T2_ADAPT_MAX_US,
+                    ROUTE_T2_ADAPT_MAX_MM,route_yaw);
+                const float correction = route_branch_assist_bias(&route_branch_assist,
+                    branch_in_window,route_seq.state == ROUTE_SEQ_WAIT_T2,
+                    route_seq.t2_blue_seen,route_seq.t2_black_seen,ROUTE_T2_ADAPT_BLUE,
+                    visible,recovery,route_yaw,ROUTE_T2_ADAPT_TARGET_DEG,
+                    ROUTE_T2_ADAPT_KP,ROUTE_T2_ADAPT_MAX_DPS);
+                route_t2_branch_bias = fminf(route_t2_branch_bias,correction);
+            }
+#endif
             if (route_partial) {
                 if (!visible || recovery || (uint32_t)(now_hrt-route_partial_start) >= ROUTE_PARTIAL_MAX_US ||
                     (normalized_left <= 45 && normalized_right <= 45)) {

@@ -35,11 +35,17 @@ BASE = {
 REJOIN = dict(BASE, ROUTE_RECOVERY_OPPOSITE_REJOIN="1", ROUTE_LAP_MIN_DEG="300.0f")
 YAW_ANCHOR = dict(BASE, ROUTE_LAP_ARM_ON_BLUE="1", ROUTE_LAP_MIN_DEG="280.0f",
                   ROUTE_LAP_MIN_MM="1400.0f")
+ADAPTIVE = dict(REJOIN, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f",
+                ROUTE_T2_ADAPTIVE_HEADING="1", ROUTE_T7_US="2500000U")
+ADAPTIVE_EXIT = dict(ADAPTIVE, ROUTE_LAP_ARM_ON_BLUE="1", ROUTE_LAP_MIN_DEG="250.0f",
+                     ROUTE_LAP_MIN_MM="1000.0f", ROUTE_LAP_EXIT_QUALIFY="1")
 CANDIDATES = {
     "branch_rejoin_encoder": REJOIN,
     "branch_rejoin_fused50": dict(REJOIN, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f"),
     "branch_yaw_anchor_encoder": YAW_ANCHOR,
     "branch_yaw_anchor_fused50": dict(YAW_ANCHOR, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f"),
+    "branch_adaptive_heading": ADAPTIVE,
+    "branch_adaptive_exit": ADAPTIVE_EXIT,
 }
 
 GEOMETRY = {
@@ -89,7 +95,9 @@ GYRO = {
                                "HOST_GYRO_DROPOUT_LENGTH_S": "0.3"},
     "gyro_uncalibrated": {"HOST_START_WAIT_US": "200000"},
 }
-MATRICES = {"geometry": GEOMETRY, "extra_geometry": HOLDOUT, "plant": PLANT, "gyro": GYRO}
+COMPOUND = json.loads((HOST / "route_compound_cases.json").read_text())
+MATRICES = {"geometry": GEOMETRY, "extra_geometry": HOLDOUT, "plant": PLANT, "gyro": GYRO,
+            "compound_recheck": COMPOUND["recheck"], "compound_holdout": COMPOUND["holdout"]}
 HOST_DEFAULTS = {"HOST_TEST_ROUTE": "right_route", "HOST_START_WAIT_US": "1500000",
                  "HOST_SENSOR_CENTER_SPACING_MM": "24", "HOST_SENSOR_FOOTPRINT_PX": "3",
                  "HOST_START_LATERAL_MM": "0", "HOST_START_HEADING_DEG": "0"}
@@ -130,10 +138,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         inc = Path(tmp)
         prepare_headers(inc)
-        unit = inc / "test_route_heading_fusion"
-        subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
-                        str(HOST / "test_route_heading_fusion.c"), "-lm", "-o", str(unit)], check=True)
-        subprocess.run([str(unit)], check=True)
+        for test in ("test_route_heading_fusion", "test_route_branch_assist", "test_route_lap_exit"):
+            unit = inc / test
+            subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                            str(HOST / (test + ".c")), "-lm", "-o", str(unit)], check=True)
+            subprocess.run([str(unit)], check=True)
         ppm, route_dir = inc / "course.ppm", inc / "ordered_route"
         subprocess.run([sys.executable, str(HOST / "prepare_course.py"), str(COURSE), str(ppm)], check=True)
         subprocess.run([sys.executable, str(HOST / "build_ordered_competition_route.py"),
@@ -202,6 +211,23 @@ def main():
         if name.startswith("gyro_dropout"):
             sources = improved[name]["heading_sources"]
             assert sources == ["imu_fused", "encoder", "imu_fused"], f"Fallback/reacquire regression: {name}"
+
+    # The new candidate is an opt-in simulator experiment, not a promotion.
+    best = "branch_adaptive_exit"
+    assert results[best]["nominal"]["strict_pass"]
+    assert summary[best]["geometry"]["passes"] >= 7
+    assert summary[best]["extra_geometry"]["passes"] >= 13
+    assert summary[best]["plant"]["passes"] == len(PLANT)
+    assert summary[best]["gyro"]["passes"] == len(GYRO)
+    assert summary[best]["compound_recheck"]["passes"] >= 12
+    assert not results[best]["gyro_uncalibrated"]["heading_sources"]
+    for name in scenarios:
+        if name != "gyro_uncalibrated":
+            assert "imu_fused" in results[best][name]["heading_sources"], f"Missing calibrated IMU: {best}/{name}"
+    for name in GYRO:
+        if name.startswith("gyro_dropout"):
+            assert results[best][name]["heading_sources"] == ["imu_fused", "encoder", "imu_fused"], name
+    # The holdout is reported without tuning or a pass-count threshold.
 
 if __name__ == "__main__":
     main()
