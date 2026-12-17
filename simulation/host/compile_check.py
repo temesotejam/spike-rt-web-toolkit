@@ -220,6 +220,26 @@ def main():
             for bias in (5,10,15,20,25,30):
                 for pulse in (100000,200000,350000,500000):
                     route_trial(90,4,1,3,90,(185,100,95,225),0,200000,1,bias,pulse)
+            # Refine the promising partial-steering region, then tune the
+            # exit timers only on candidates that actually traverse the loop.
+            refined = []
+            for bias in (22,24,25,26,28):
+                for pulse in (250000,300000,350000,400000,450000):
+                    refined.append(route_trial(90,4,1,3,90,(185,100,95,225),0,200000,1,bias,pulse))
+            loop_candidates = sorted((r for r in refined if
+                len(r['metrics']['ordered_marker_visits']) >= 6 and
+                0.85 <= r['metrics']['small_loop_revolutions'] <= 1.2),
+                key=rank, reverse=True)[:2]
+            for r in loop_candidates:
+                for t6 in (0.5,1,1.5,2,3):
+                    for t7 in (1,2,3,4,5):
+                        route_trial(90,4,t6,t7,90,(185,100,95,225),0,200000,1,r['bias'],r['pulse_us'])
+            finalists = sorted((r for r in trials if r.get('partial') and r['prefix'] >= 7
+                and len(r['metrics']['ordered_marker_visits']) >= 7), key=rank, reverse=True)[:2]
+            for r in finalists:
+                angle,t2,t6,t7,_ = r['params']
+                for angle8 in (75,80,85):
+                    route_trial(angle,t2,t6,t7,angle8,tuple(r['speed']),0,200000,1,r['bias'],r['pulse_us'])
             stable = [r for r in trials if r['valid'] and
                 r['metrics']['fraction_chassis_over_6px_from_line'] == 0]
             fastest = min(stable,key=lambda r:r['metrics']['duration_s']) if stable else None
