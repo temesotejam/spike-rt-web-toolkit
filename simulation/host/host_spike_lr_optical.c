@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <math.h>
+#include <string.h>
 static uint32_t clock_us;
 static bool menu_seen, run_mode, returned, control_active;
 static bool host_field_mode, host_manual_tone;
@@ -32,6 +33,12 @@ static int course_w,course_h;
  * with broad negative surround to probe edge overshoot sensitivity. */
 static int optical_model=0;
 static double optical_sigma_mm=3.0, optical_surround=0.25;
+/* Reflectance endpoints are actual prior calibration pairs (scale 0..100).
+ * Set separately for each sensor; keep the historical pair as defaults.
+ * Optical shape and endpoints are independent; RGB chromatic response is
+ * a provisional per-channel linear mapping, not measured spectral data. */
+static double sensor_b_white=82.4, sensor_b_black=26.4;
+static double sensor_d_white=72.1, sensor_d_black=21.1;
 static float *optical_rgb;
 static void prepare_optical(void);
 static double origin_x,origin_y;
@@ -106,7 +113,7 @@ static double optical_sample(double px,double py,int c){
 static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
     if(optical_model){
         double px=origin_x+sx/4,py=origin_y-sy/4;
-        double black=port==1?26.4:21.1,white=port==1?82.4:72.1;
+        double black=port==1?sensor_b_black:sensor_d_black,white=port==1?sensor_b_white:sensor_d_white;
         uint16_t rgb[3];
         for(int c=0;c<3;c++){
             double sample=optical_sample(px,py,c)/255.0;
@@ -123,7 +130,7 @@ static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
         int a=px+dx,b=py+dy;
         for(int c=0;c<3;c++)sum[c]+=(a>=0&&a<course_w&&b>=0&&b<course_h)?course_rgb[3*(b*course_w+a)+c]:255;
     }
-    double black=port==1?26.4:21.1,white=port==1?82.4:72.1;
+    double black=port==1?sensor_b_black:sensor_d_black,white=port==1?sensor_b_white:sensor_d_white;
     uint16_t rgb[3];
     double max_sum=255.0*sample_count;
     for(int c=0;c<3;c++)rgb[c]=(uint16_t)lround((black+(white-black)*sum[c]/max_sum)*10.24*rgb_gain);
@@ -195,7 +202,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
     else {
         double dist=line_distance(sx,sy);
         double norm=fmax(0,fmin(1,(dist-12)/10));
-        double black=d->port==1?26.4:21.1,white=d->port==1?82.4:72.1;
+        double black=d->port==1?sensor_b_black:sensor_d_black,white=d->port==1?sensor_b_white:sensor_d_white;
         uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
         value=(pup_color_rgb_t){rgb,rgb,rgb};
     }
@@ -226,6 +233,13 @@ int main(int argc,char **argv){(void)argv;
     optical_model=(int)read_env_signed("HOST_OPTICAL_MODEL",0,0,2);
     optical_sigma_mm=read_env_signed("HOST_OPTICAL_SIGMA_MM",3.0,1.0,10.0);
     optical_surround=read_env_signed("HOST_OPTICAL_SURROUND",0.25,0.0,0.7);
+    sensor_b_white=read_env_signed("HOST_SENSOR_B_WHITE",sensor_b_white,0,100);
+    sensor_b_black=read_env_signed("HOST_SENSOR_B_BLACK",sensor_b_black,0,100);
+    sensor_d_white=read_env_signed("HOST_SENSOR_D_WHITE",sensor_d_white,0,100);
+    sensor_d_black=read_env_signed("HOST_SENSOR_D_BLACK",sensor_d_black,0,100);
+    if(sensor_b_white<=sensor_b_black || sensor_d_white<=sensor_d_black){
+        fputs("Invalid sensor calibration endpoints\n",stderr);return 2;
+    }
     host_tau=read_env_signed("HOST_MOTOR_TAU",host_tau,0.005,1);
     wheel_scale_l=read_env_signed("HOST_WHEEL_SCALE_L",wheel_scale_l,0.5,1.5);
     wheel_scale_r=read_env_signed("HOST_WHEEL_SCALE_R",wheel_scale_r,0.5,1.5);
@@ -246,6 +260,19 @@ int main(int argc,char **argv){(void)argv;
     if(spacing_env && *spacing_env){double spacing=strtod(spacing_env,NULL);if(!isfinite(spacing)||spacing<=0){fputs("Invalid HOST_SENSOR_CENTER_SPACING_MM\\n",stderr);return 2;}sensor_half_spacing_mm=spacing/2.0;}
     const char *footprint_env=getenv("HOST_SENSOR_FOOTPRINT_PX");
     if(footprint_env && *footprint_env){int footprint=(int)strtol(footprint_env,NULL,10);if(footprint<1||footprint>9||footprint%2==0){fputs("Invalid HOST_SENSOR_FOOTPRINT_PX\\n",stderr);return 2;}sensor_footprint_px=footprint;}
+    /* Diagnostic: run the identical raster sampler over a straight, vertical,
+     * 20 mm synthetic line centered at column 529 (5 pixels at 4 mm/px). */
+    if(argc==3 && strcmp(argv[1],"--sensor-sweep")==0){
+        load_course(argv[2]);origin_x=529;origin_y=359;
+        puts("offset_mm,b_r,b_g,b_b,b_reflectance,d_r,d_g,d_b,d_reflectance");
+        for(int j=-70;j<=70;j++){
+            double mm=j*0.5;
+            pup_color_rgb_t b=raster_sensor(mm,0,1),d=raster_sensor(mm,0,3);
+            printf("%.1f,%u,%u,%u,%.6f,%u,%u,%u,%.6f\n",mm,b.r,b.g,b.b,
+                100.0*(b.r+b.g+b.b)/3072.0,d.r,d.g,d.b,100.0*(d.r+d.g+d.b)/3072.0);
+        }
+        free(optical_rgb);free(course_rgb);return 0;
+    }
     run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;if(argc>4){load_course(argv[4]);origin_x=570;origin_y=35;x=sensor_half_spacing_mm;y=0;heading=-3.141592653589793/2;
     if(argc==12){origin_x=strtod(argv[5],NULL);origin_y=strtod(argv[6],NULL);heading=-strtod(argv[7],NULL)*3.141592653589793/180;x=-sensor_half_spacing_mm*sin(heading);y=sensor_half_spacing_mm*cos(heading);goal_x=(strtod(argv[8],NULL)-origin_x)*4;goal_y=(origin_y-strtod(argv[9],NULL))*4;goal_radius=strtod(argv[10],NULL)*4;stop_us=(uint32_t)(strtod(argv[11],NULL)*1000000);}
     else if(argc!=5){fputs("Invalid scenario arguments\n",stderr);return 2;}}Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}

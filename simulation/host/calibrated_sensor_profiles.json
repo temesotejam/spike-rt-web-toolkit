@@ -1,0 +1,18 @@
+{
+  "source": "SPIKE_RT_PID_Line_Tracer_V2_handoff_2026-12-11.md, section 5; values were reported in prior real-device logs, not raw spatial sweeps",
+  "scale": "0..100 reflectance; logged x10 values divided by 10",
+  "profiles": {
+    "default_824_721": {"B": {"white": 82.4,"black": 26.4}, "D": {"white": 72.1,"black": 21.1}},
+    "bright_952_891": {"B": {"white": 95.2,"black": 27.0}, "D": {"white": 89.1,"black": 28.8}},
+    "bright_940_890": {"B": {"white": 94.0,"black": 29.7}, "D": {"white": 89.0,"black": 29.6}},
+    "bright_973_937": {"B": {"white": 97.3,"black": 26.8}, "D": {"white": 93.7,"black": 26.8}},
+    "asymmetric_953_838": {"B": {"white": 95.3,"black": 27.4}, "D": {"white": 83.8,"black": 24.3}},
+    "asymmetric_860_742": {"B": {"white": 86.0,"black": 27.2}, "D": {"white": 74.2,"black": 21.1}}
+  },
+  "illustration_only": {
+    "line_width_mm": 20,
+    "offset_mm": [0,3,6,10,13,16,20,25,30],
+    "blackness_relative": [1.0,0.98,0.86,0.43,0.17,0.03,-0.03,0.0,0.0],
+    "note": "Approximate symmetric reading of the user's illustrative plot, not measurements or an empirical fit. Ignore absolute y-axis values; the firmware's reflected light decreases over black."
+  }
+}
