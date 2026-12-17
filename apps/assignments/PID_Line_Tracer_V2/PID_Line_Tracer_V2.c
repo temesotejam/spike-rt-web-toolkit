@@ -2625,6 +2625,7 @@ void Main(intptr_t exinf)
                     } else {
                         edge_cross_start(&route_cross, route_active_right_boundary(true,event.edge), now_hrt, odometry.distance_mm);
                     }
+                    syslog(LOG_NOTICE,"ROUTE event_absolute_us=%lu",(unsigned long)now_hrt);
                     syslog(LOG_NOTICE,"ROUTE event=%u target_right=%d", (unsigned)event.event_number, route_cross.target_right);
                 }
             }
