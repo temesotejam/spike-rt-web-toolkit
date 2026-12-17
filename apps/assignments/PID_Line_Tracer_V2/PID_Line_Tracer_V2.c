@@ -68,6 +68,12 @@
 #ifndef ROUTE_CROSS_MAX_MM
 #define ROUTE_CROSS_MAX_MM 100.0f
 #endif
+#ifndef ROUTE_LAP_MIN_MM
+#define ROUTE_LAP_MIN_MM 500.0f
+#endif
+#ifndef ROUTE_LAP_MIN_DEG
+#define ROUTE_LAP_MIN_DEG 270.0f
+#endif
 #ifndef ROUTE_PARTIAL_34
 #define ROUTE_PARTIAL_34 0
 #endif
@@ -2221,6 +2227,11 @@ void Main(intptr_t exinf)
         uint32_t route_settle_start = 0;
         bool route_settling = false;
         bool route_partial = false;
+        float route_lap_start_mm = 0.0f;
+        float route_lap_last_deg = 0.0f;
+        float route_lap_yaw_deg = 0.0f;
+        bool route_lap_tracking = false;
+        bool route_lap_clear = false;
         uint32_t route_partial_start = 0;
         float route_partial_sign = 0.0f;
 #endif
@@ -2426,6 +2437,8 @@ void Main(intptr_t exinf)
                 route_cross = (edge_crossing_t){0};
                 route_settling = false;
                 route_partial = false;
+                route_lap_tracking = false;
+                route_lap_clear = false;
                 active_right_boundary = right_boundary;
 #endif
                 if (imu_available && loc_cpu() == E_OK) {
@@ -2618,14 +2631,38 @@ void Main(intptr_t exinf)
                     syslog(LOG_NOTICE,"ROUTE settled_ms=%lu",(unsigned long)((now_hrt-run_start_hrt)/1000U));
                 }
             }
+            const float route_yaw = odometry.heading_rad * ODOM_RAD_TO_DEG;
+            if (route_lap_tracking) {
+                float dy = route_yaw - route_lap_last_deg;
+                if (dy > 180.0f) dy -= 360.0f;
+                if (dy < -180.0f) dy += 360.0f;
+                if (!recovery) route_lap_yaw_deg += dy;
+                route_lap_last_deg = route_yaw;
+                if (!blue_left && !blue_right &&
+                    odometry.distance_mm - route_lap_start_mm >= ROUTE_LAP_MIN_MM &&
+                    fabsf(route_lap_yaw_deg) >= ROUTE_LAP_MIN_DEG) {
+                    if (!route_lap_clear) syslog(LOG_NOTICE,"ROUTE lap armed mm=%ld yaw=%ld",
+                        (long)(odometry.distance_mm-route_lap_start_mm),(long)route_lap_yaw_deg);
+                    route_lap_clear = true;
+                }
+            }
             /* Color transitions must remain observable during event 3 crossing.
              * Event 4 supersedes the old target without waiting for acquisition. */
             if (!recovery && visible &&
                 ((!route_settling && route_cross.status != EDGE_CROSSING) ||
                  route_seq.state == ROUTE_SEQ_FIRST_BLUE_ACTIVE)) {
                 route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, odometry.heading_rad * ODOM_RAD_TO_DEG, odometry.encoder_yaw_rate_deg_s, visible, recovery);
-                route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left, blue_right, color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
+                route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left && (!route_lap_tracking || route_lap_clear), blue_right && (!route_lap_tracking || route_lap_clear), color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
                 if (event.edge_changed) {
+                    if (event.event_number == 4) {
+                        route_lap_tracking = true;
+                        route_lap_clear = false;
+                        route_lap_start_mm = odometry.distance_mm;
+                        route_lap_last_deg = route_yaw;
+                        route_lap_yaw_deg = 0.0f;
+                    } else if (event.event_number == 5) {
+                        route_lap_tracking = false;
+                    }
                     const bool retarget = route_cross.status == EDGE_CROSSING;
                     syslog(LOG_NOTICE,"ROUTE event_time_ms=%lu retarget=%d B=%ld D=%ld",
                         (unsigned long)((now_hrt-run_start_hrt)/1000U), retarget ? 1 : 0,
