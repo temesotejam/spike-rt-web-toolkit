@@ -4,6 +4,12 @@
 #include <math.h>
 #include <stdint.h>
 #include "route_edge_sequence.h"
+#ifndef ROUTE_CORNER_1_TRIGGER_DEG
+#define ROUTE_CORNER_1_TRIGGER_DEG 90.0f
+#endif
+#ifndef ROUTE_CORNER_8_TRIGGER_DEG
+#define ROUTE_CORNER_8_TRIGGER_DEG 90.0f
+#endif
 
 /* R route: initial two corners and final corner are left turns.
  * Heading is continuous encoder yaw in degrees, positive left.
@@ -45,6 +51,23 @@ static inline route_corner_output_t route_corner_update(
     if (d->final_done || (state == ROUTE_SEQ_WAIT_SECOND_90 && d->initial_count >= 2)) return out;
     float delta = yaw_deg - d->reference_deg;
     if (yaw_rate_dps > 8.0f && delta > 15.0f) d->turning = true;
+    const float trigger = state == ROUTE_SEQ_WAIT_FINAL_90
+        ? ROUTE_CORNER_8_TRIGGER_DEG : ROUTE_CORNER_1_TRIGGER_DEG;
+    const bool early = trigger < 90.0f &&
+        (state == ROUTE_SEQ_WAIT_FINAL_90 || d->initial_count == 1);
+    if (early && d->turning && delta >= trigger && delta <= 105.0f &&
+        yaw_rate_dps > 0.0f) {
+        d->turning = false;
+        d->stable_ticks = 0;
+        if (state == ROUTE_SEQ_WAIT_FINAL_90) {
+            d->final_done = true;
+            out.final_90_complete = true;
+        } else {
+            ++d->initial_count;
+            out.second_90_complete = true;
+        }
+        return out;
+    }
     if (!d->turning || delta < 75.0f || delta > 105.0f || fabsf(yaw_rate_dps) > 5.0f) {
         d->stable_ticks = 0;
         return out;
