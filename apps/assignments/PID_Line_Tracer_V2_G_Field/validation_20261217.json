@@ -1,0 +1,101 @@
+{
+  "baseline_commit": "1aeb1f30d4735d171ee7c6f4b63f105006bc12ef",
+  "note": "Host simulation only; 20mm raster and optical model parameters are provisional. Original and 20mm raster cases reused for tuning; fresh matrix not used to tune individual settings, used to select asymmetric speed profile.",
+  "config": {
+    "LR_CROSS1_LATE_BIAS": "55.0f",
+    "LR_CROSS1_EXTRA_MM": "15.0f",
+    "LR_CROSS1_EXTRA_US": "250000U",
+    "LR_CROSS1_GAP": "150000U",
+    "LR_CROSS2_BIAS": "45.0f",
+    "ROUTE_CORNER_8_TRIGGER_DEG": "70.0f",
+    "LR_FIRST_BOOST": "180.0f",
+    "LR_FINAL_BLUE_BOOST": "180.0f"
+  },
+  "first_boost_R_only": true,
+  "main_matrix": {
+    "original/left_route": {
+      "before": 205,
+      "after": 203,
+      "cases": 218,
+      "common_pass_median_s_saved": 0.85,
+      "nominal_before_s": 118.302,
+      "nominal_after_s": 112.202,
+      "new_pass": 7,
+      "regressions": 9
+    },
+    "original/right_route": {
+      "before": 214,
+      "after": 214,
+      "cases": 218,
+      "common_pass_median_s_saved": 2.9,
+      "nominal_before_s": 121.102,
+      "nominal_after_s": 111.402,
+      "new_pass": 3,
+      "regressions": 3
+    },
+    "width20/left_route": {
+      "before": 187,
+      "after": 192,
+      "cases": 218,
+      "common_pass_median_s_saved": 1.4,
+      "nominal_before_s": 105.202,
+      "nominal_after_s": 102.802,
+      "new_pass": 17,
+      "regressions": 12
+    },
+    "width20/right_route": {
+      "before": 195,
+      "after": 208,
+      "cases": 218,
+      "common_pass_median_s_saved": 3.5,
+      "nominal_before_s": 109.402,
+      "nominal_after_s": 106.002,
+      "new_pass": 19,
+      "regressions": 6
+    }
+  },
+  "fresh_matrix": {
+    "original/left_route": {
+      "before": 36,
+      "after": 40,
+      "cases": 40
+    },
+    "original/right_route": {
+      "before": 40,
+      "after": 40,
+      "cases": 40
+    },
+    "width20/left_route": {
+      "before": 35,
+      "after": 38,
+      "cases": 40
+    },
+    "width20/right_route": {
+      "before": 39,
+      "after": 38,
+      "cases": 40
+    }
+  },
+  "optical_matrix": {
+    "original/left_route": {
+      "before": 18,
+      "after": 18,
+      "cases": 20
+    },
+    "original/right_route": {
+      "before": 17,
+      "after": 20,
+      "cases": 20
+    },
+    "width20/left_route": {
+      "before": 17,
+      "after": 19,
+      "cases": 20
+    },
+    "width20/right_route": {
+      "before": 20,
+      "after": 20,
+      "cases": 20
+    }
+  }
+}

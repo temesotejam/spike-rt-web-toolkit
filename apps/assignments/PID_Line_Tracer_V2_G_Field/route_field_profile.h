@@ -2,7 +2,8 @@
 #define ROUTE_FIELD_PROFILE_H
 
 /* Runtime L/R select mirrored competition courses.
- * R uses the same parameters as the 214/218 host candidate; L mirrors route-specific gates and steering.
+ * Both use bounded crossing qualification and final straight boost;
+ * R additionally enables the validated initial straight boost.
  * The 20 mm stripe is a participant-reported specification, not a verified
  * official course dimension. */
 #define ROUTE_FIELD_MODE 1
@@ -65,7 +66,7 @@
 #define ROUTE_CORNER_1_TRIGGER_DEG 90.0f
 #endif
 #ifndef ROUTE_CORNER_8_TRIGGER_DEG
-#define ROUTE_CORNER_8_TRIGGER_DEG 65.0f
+#define ROUTE_CORNER_8_TRIGGER_DEG 70.0f
 #endif
 #ifndef ROUTE_RECOVERY_OPPOSITE_REJOIN
 #define ROUTE_RECOVERY_OPPOSITE_REJOIN 1
@@ -126,5 +127,28 @@
 #endif
 #ifndef ROUTE_ARC_VISIBILITY_EXPERIMENT
 #define ROUTE_ARC_VISIBILITY_EXPERIMENT 1
+#endif
+
+/* 2026-12-17: selected L/R stability and speed profile. */
+#ifndef LR_CROSS1_LATE_BIAS
+#define LR_CROSS1_LATE_BIAS 55.0f
+#endif
+#ifndef LR_CROSS1_EXTRA_MM
+#define LR_CROSS1_EXTRA_MM 15.0f
+#endif
+#ifndef LR_CROSS1_EXTRA_US
+#define LR_CROSS1_EXTRA_US 250000U
+#endif
+#ifndef LR_CROSS1_GAP
+#define LR_CROSS1_GAP 150000U
+#endif
+#ifndef LR_CROSS2_BIAS
+#define LR_CROSS2_BIAS 45.0f
+#endif
+#ifndef LR_FIRST_BOOST
+#define LR_FIRST_BOOST 180.0f
+#endif
+#ifndef LR_FINAL_BLUE_BOOST
+#define LR_FINAL_BLUE_BOOST 180.0f
 #endif
 #endif

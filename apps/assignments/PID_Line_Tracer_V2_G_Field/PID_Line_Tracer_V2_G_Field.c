@@ -64,6 +64,82 @@
 #define ROUTE_FIELD_MODE 0
 #endif
 #include "route_field_feedback.h"
+/* Bounded per-stage crossing qualification and straight-speed scheduling.
+ * Defaults here preserve the previous behavior for A/B builds; the normal
+ * competition profile pins the validated parameters. */
+#ifndef LR_CROSS1_GAP
+#define LR_CROSS1_GAP ROUTE_CROSS_GAP_US
+#endif
+#ifndef LR_CROSS2_GAP
+#define LR_CROSS2_GAP ROUTE_CROSS_SECOND_GAP_US
+#endif
+#ifndef LR_CROSS8_GAP
+#define LR_CROSS8_GAP ROUTE_CROSS_FINAL_GAP_US
+#endif
+#ifndef LR_CROSS1_LATE_BIAS
+#define LR_CROSS1_LATE_BIAS LR_CROSS1_BIAS
+#endif
+#ifndef LR_CROSS2_LATE_BIAS
+#define LR_CROSS2_LATE_BIAS LR_CROSS2_BIAS
+#endif
+#ifndef LR_CROSS1_LATE_US
+#define LR_CROSS1_LATE_US 650000U
+#endif
+#ifndef LR_CROSS2_LATE_US
+#define LR_CROSS2_LATE_US 650000U
+#endif
+#ifndef LR_CROSS2_EXTRA_MM
+#define LR_CROSS2_EXTRA_MM 0.0f
+#endif
+#ifndef LR_CROSS2_EXTRA_US
+#define LR_CROSS2_EXTRA_US 0U
+#endif
+#ifndef LR_CROSS2_BIAS
+#define LR_CROSS2_BIAS 35.0f
+#endif
+#ifndef LR_CROSS1_EXTRA_MM
+#define LR_CROSS1_EXTRA_MM 0.0f
+#endif
+#ifndef LR_CROSS1_EXTRA_US
+#define LR_CROSS1_EXTRA_US 0U
+#endif
+#ifndef LR_CROSS1_BIAS
+#define LR_CROSS1_BIAS 35.0f
+#endif
+#ifndef LR_CROSS8_EXTRA_MM
+#define LR_CROSS8_EXTRA_MM 0.0f
+#endif
+#ifndef LR_CROSS8_EXTRA_US
+#define LR_CROSS8_EXTRA_US 0U
+#endif
+#ifndef LR_CROSS8_BIAS
+#define LR_CROSS8_BIAS 35.0f
+#endif
+#ifndef LR_FIRST_BOOST
+#define LR_FIRST_BOOST 0.0f
+#endif
+#ifndef LR_BOTTOM_BOOST
+#define LR_BOTTOM_BOOST 0.0f
+#endif
+#ifndef LR_FINAL_BOOST
+#define LR_FINAL_BOOST 0.0f
+#endif
+#ifndef LR_FINAL_BLUE_BOOST
+#define LR_FINAL_BLUE_BOOST 0.0f
+#endif
+#ifndef LR_BOOST_ERROR_LIMIT
+#define LR_BOOST_ERROR_LIMIT 18.0f
+#endif
+#ifndef LR_BOOST_CURVE_LIMIT
+#define LR_BOOST_CURVE_LIMIT 0.9f
+#endif
+#ifndef LR_BOOST_YAW_LIMIT
+#define LR_BOOST_YAW_LIMIT 16.0f
+#endif
+#ifndef LR_BOOST_RAMP
+#define LR_BOOST_RAMP 220.0f
+#endif
+
 #ifndef ROUTE_CROSS_TONE_US
 #define ROUTE_CROSS_TONE_US 70000U
 #endif
@@ -2456,6 +2532,11 @@ void Main(intptr_t exinf)
 #endif
         uint32_t route_partial_start = 0;
         float route_partial_sign = 0.0f;
+        float first_corner_mm = 0.0f, final_corner_mm = 0.0f;
+        float lr_straight_boost = 0.0f;
+        bool lr_final_blue_seen = false;
+        float lr_last_blue_mm = 0.0f;
+        unsigned lr_boost_ready_ticks = 0U;
 #endif
         bool exit_boundary_swapped = false;
         bool exit_boundary_swap_pending = false;
@@ -2671,6 +2752,11 @@ void Main(intptr_t exinf)
                 route_distance_switch_reset(&route_distance_switch);
 #endif
                 route_corner_init(&route_corner, 0.0f);
+                first_corner_mm = final_corner_mm = 0.0f;
+                lr_straight_boost = 0.0f;
+                lr_final_blue_seen = false;
+                lr_last_blue_mm = 0.0f;
+                lr_boost_ready_ticks = 0U;
 #if ROUTE_IMU_HEADING
                 route_heading_reset(&route_heading);
                 route_heading_was_gyro = false;
@@ -2998,7 +3084,11 @@ void Main(intptr_t exinf)
             if (!recovery && visible &&
                 ((!route_settling && route_cross.status != EDGE_CROSSING) ||
                  route_seq.state == ROUTE_SEQ_FIRST_BLUE_ACTIVE)) {
+                const unsigned corners_before = route_corner.initial_count;
                 route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, route_yaw, route_yaw_rate, visible, recovery);
+                if (corners_before == 0U && route_corner.initial_count == 1U)
+                    first_corner_mm = odometry.distance_mm;
+                if (corner.final_90_complete) final_corner_mm = odometry.distance_mm;
 #if ROUTE_T2_ADAPTIVE_HEADING
                 const bool branch_in_window = route_branch_assist_window(&route_branch_assist,
                     route_t2_branch_started,now_hrt,route_t2_branch_start_us,
@@ -3163,6 +3253,31 @@ void Main(intptr_t exinf)
                     ROUTE_CROSS_GAP_US, ROUTE_CROSS_SECOND_GAP_US, ROUTE_CROSS_FINAL_GAP_US);
                 uint32_t timeout_us=ROUTE_CROSS_TIMEOUT_US;
                 float limit_mm=ROUTE_CROSS_MAX_MM, cross_bias=ROUTE_CROSS_BIAS_DPS;
+                /* Retain line-visibility and timeout checks, and keep the
+                 * original three-sample target-edge acquisition. */
+                if (crossing_event == 1U) {
+                    limit_mm += LR_CROSS1_EXTRA_MM; timeout_us += LR_CROSS1_EXTRA_US;
+                    cross_bias = LR_CROSS1_BIAS;
+                    gap_us = LR_CROSS1_GAP;
+                } else if (crossing_event == 2U) {
+                    limit_mm += LR_CROSS2_EXTRA_MM; timeout_us += LR_CROSS2_EXTRA_US;
+                    cross_bias = LR_CROSS2_BIAS;
+                    gap_us = LR_CROSS2_GAP;
+                } else if (crossing_event == 8U) {
+                    limit_mm += LR_CROSS8_EXTRA_MM; timeout_us += LR_CROSS8_EXTRA_US;
+                    cross_bias = LR_CROSS8_BIAS;
+                    gap_us = LR_CROSS8_GAP;
+                }
+                if (visible && !recovery) {
+                    const bool source_edge = route_cross.target_right ?
+                        normalized_right <= 45 && normalized_left >= 70 :
+                        normalized_left <= 45 && normalized_right >= 70;
+                    const uint32_t elapsed = now_hrt-route_cross.start_us;
+                    if (source_edge && crossing_event == 1U && elapsed >= LR_CROSS1_LATE_US)
+                        cross_bias = LR_CROSS1_LATE_BIAS;
+                    if (source_edge && crossing_event == 2U && elapsed >= LR_CROSS2_LATE_US)
+                        cross_bias = LR_CROSS2_LATE_BIAS;
+                }
 #if ROUTE_ARC_VISIBILITY_EXPERIMENT
                 if (route_seq.state == ROUTE_SEQ_WAIT_FINAL_90) {
                     gap_us=ARC_CROSS7_GAP;
@@ -3787,6 +3902,52 @@ void Main(intptr_t exinf)
 
         left_speed = clamp_speed(left_speed);
         right_speed = clamp_speed(right_speed);
+#if ROUTE_SEQUENCE_EXPERIMENT
+        /* Add common-mode speed only in long, well-observed straight portions.
+         * No position map enters PID; an odometry window ends conservatively
+         * before a corner/goal. Steering, recovery and crossing caps remain intact. */
+        float boost_window = 0.0f;
+        if (route_enabled && route_seq.state == ROUTE_SEQ_WAIT_SECOND_90) {
+            if (route_corner.initial_count == 0U && odometry.distance_mm >= 180.0f)
+                boost_window = (right_boundary ? LR_FIRST_BOOST : 0.0f) * clamp_float((1600.0f-odometry.distance_mm)/300.0f,0.0f,1.0f);
+            else if (route_corner.initial_count == 1U && first_corner_mm > 0.0f &&
+                     odometry.distance_mm-first_corner_mm >= 180.0f)
+                boost_window = LR_BOTTOM_BOOST * clamp_float((900.0f-(odometry.distance_mm-first_corner_mm))/280.0f,0.0f,1.0f);
+        } else if (route_enabled && route_seq.state == ROUTE_SEQ_DONE &&
+                   final_corner_mm > 0.0f && odometry.distance_mm-final_corner_mm >= 480.0f &&
+                   route_cross.status == EDGE_ACQUIRED && !route_settling) {
+            boost_window = LR_FINAL_BOOST * clamp_float((1040.0f-(odometry.distance_mm-final_corner_mm))/260.0f,0.0f,1.0f);
+        }
+        if (route_enabled && route_seq.state == ROUTE_SEQ_DONE &&
+            route_cross.status == EDGE_ACQUIRED && !route_settling) {
+            if (blue_left || blue_right) {
+                lr_final_blue_seen = true;
+                lr_last_blue_mm = odometry.distance_mm;
+            }
+            const float after_blue = odometry.distance_mm-lr_last_blue_mm;
+            if (lr_final_blue_seen && after_blue >= 140.0f && after_blue <= 740.0f)
+                boost_window = fmaxf(boost_window,LR_FINAL_BLUE_BOOST *
+                    clamp_float((740.0f-after_blue)/220.0f,0.0f,1.0f));
+        }
+        const bool boost_visible = boost_window > 0.0f && matched && !recovery &&
+            recovery_resume_hrt == 0U && !blue_left && !blue_right &&
+            !blue_junction_override && !transition_uncertain && !boundary_lost &&
+            route_cross.status != EDGE_CROSSING && !route_settling && !route_partial &&
+            base_speed >= 150 && abs_error < LR_BOOST_ERROR_LIMIT &&
+            fabsf(derivative_filtered) < 300.0f &&
+            fabsf(odometry.curvature_per_m) < LR_BOOST_CURVE_LIMIT &&
+            fabsf(odometry.encoder_yaw_rate_deg_s) < LR_BOOST_YAW_LIMIT &&
+            fabsf(steering) < 40.0f;
+        if (boost_visible) {
+            if (lr_boost_ready_ticks < 20U) ++lr_boost_ready_ticks;
+        } else lr_boost_ready_ticks = 0U;
+        const float boost_demand = lr_boost_ready_ticks >= 20U ?
+            boost_window * clamp_float((LR_BOOST_ERROR_LIMIT-abs_error)/LR_BOOST_ERROR_LIMIT,0.0f,1.0f)
+                         * clamp_float((LR_BOOST_YAW_LIMIT-fabsf(odometry.encoder_yaw_rate_deg_s))/LR_BOOST_YAW_LIMIT,0.0f,1.0f) : 0.0f;
+        lr_straight_boost = fminf(boost_demand,lr_straight_boost+LR_BOOST_RAMP*dt);
+        const int32_t added_speed=clamp_int32((int32_t)(lr_straight_boost+0.5f),0,180);
+        left_speed += added_speed; right_speed += added_speed;
+#endif
 
         bool recovery_braking = false;
         uint8_t recovery_stage = 0U; /* 0 normal, 1 soft, 2 brake,
