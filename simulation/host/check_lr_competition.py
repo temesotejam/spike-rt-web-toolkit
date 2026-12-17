@@ -86,7 +86,29 @@ def run(exe,raster,route,name,case):
  initial_rgb=dict(B=int(idle[1]),D=int(idle[2])) if idle else None
  before_first=log.split('ROUTE event=1',1)[0]
  # Startup statistics relative to first route event, not a global count.
- startup=dict(idle=initial_rgb,pre_event1_recoveries=before_first.count('BOUNDARY recovery LS=')) 
+ startup=dict(idle=initial_rgb,pre_event1_recoveries=before_first.count('BOUNDARY recovery LS='))
+ # First three seconds: orientation relative to intended initial course
+ # tangent, not the misaligned initial pose. Coordinates are host truth,
+ # used for evaluation only, never read by the controller.
+ first=(tr[:,0]>=t0)&(tr[:,0]<=t0+3000000)
+ if first.any():
+    q=tr[first];xy0=actual[first]
+    course_angle=math.radians(float(start['heading_image_deg']))
+    yaw_error=(np.degrees(-q[:,3])-math.degrees(course_angle)+180)%360-180
+    # trace yaw is mathematical (y up); raster heading is y down.
+    perpendicular=np.array([-math.sin(course_angle),math.cos(course_angle)])
+    along=np.array([math.cos(course_angle),math.sin(course_angle)])
+    delta=(xy0-np.array(start['point_px']))*4
+    cross_mm=delta@perpendicular
+    desired=16.0 if route=='right_route' else -12.0
+    startup.update(max_heading_deg=round(float(np.abs(yaw_error).max()),2),
+        max_lateral_error_mm=round(float(np.abs(cross_mm-desired).max()),2),
+        first_marker_min_mm=round(float(np.min(np.linalg.norm(sensor[first]-np.array(markers[0]),axis=1))*4),2),
+        end_lateral_error_mm=round(float(cross_mm[-1]-desired),2),
+        lateral_span_mm=round(float(np.ptp(cross_mm)),2),
+        forward_travel_mm=round(float((xy0[-1]-xy0[0])@along*4),2),
+        max_line_edge_distance_mm=round(float(dt[my[first],mx[first]].max()*4),2))
+ 
  return dict(startup=startup,observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
 def go(cfg,out,cases,workers=8):
  routes=list(WP);rasters=list(RASTERS)

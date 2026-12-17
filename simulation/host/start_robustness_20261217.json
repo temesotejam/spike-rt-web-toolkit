@@ -1,0 +1,1265 @@
+{
+  "base_firmware_git_blob": "06e78f6db31a361d09b05da5d617afb1474e05eb",
+  "selected": "ref_temporal_safe",
+  "experiments": {
+    "grid_corrected": {
+      "baseline/right_route": {
+        "success": 42,
+        "total": 45,
+        "median_success_s": 102.202,
+        "pre_event1_recoveries": 207,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.552,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+4",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "temporal025/right_route": {
+        "success": 42,
+        "total": 45,
+        "median_success_s": 101.152,
+        "pre_event1_recoveries": 207,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.956,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+4",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      }
+    },
+    "tune": {
+      "launch110/right_route": {
+        "success": 19,
+        "total": 21,
+        "median_success_s": 101.602,
+        "pre_event1_recoveries": 96,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 42.168,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "launch110_gate/right_route": {
+        "success": 19,
+        "total": 21,
+        "median_success_s": 101.802,
+        "pre_event1_recoveries": 96,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 42.168,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "launch140/right_route": {
+        "success": 19,
+        "total": 21,
+        "median_success_s": 101.302,
+        "pre_event1_recoveries": 99,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 40.96,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "launch140_gate/right_route": {
+        "success": 19,
+        "total": 21,
+        "median_success_s": 101.202,
+        "pre_event1_recoveries": 102,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 40.136,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "temporal025/right_route": {
+        "success": 19,
+        "total": 21,
+        "median_success_s": 101.402,
+        "pre_event1_recoveries": 99,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.956,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      }
+    },
+    "holdout": {
+      "baseline/right_route": {
+        "success": 30,
+        "total": 42,
+        "median_success_s": 102.602,
+        "pre_event1_recoveries": 227,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.644,
+        "failed": [
+          {
+            "case": "compound0_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_2",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=794 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_0",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=794 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,962"
+          },
+          {
+            "case": "compound3_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_2",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_0",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=794 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "launch110/right_route": {
+        "success": 30,
+        "total": 42,
+        "median_success_s": 101.802,
+        "pre_event1_recoveries": 216,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 44.244,
+        "failed": [
+          {
+            "case": "compound0_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound0_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_2",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "compound2_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound3_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound3_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,978"
+          },
+          {
+            "case": "compound4_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_2",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "launch140/right_route": {
+        "success": 29,
+        "total": 42,
+        "median_success_s": 101.602,
+        "pre_event1_recoveries": 212,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.304,
+        "failed": [
+          {
+            "case": "compound0_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=767 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound0_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_2",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound3_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound3_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,978"
+          },
+          {
+            "case": "compound4_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_2",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=790 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_6",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "compound5_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "launch_heading/right_route": {
+        "success": 30,
+        "total": 42,
+        "median_success_s": 101.652,
+        "pre_event1_recoveries": 219,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.568,
+        "failed": [
+          {
+            "case": "compound0_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=767 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound0_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_2",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,965"
+          },
+          {
+            "case": "compound3_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound3_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,978"
+          },
+          {
+            "case": "compound4_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_2",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=790 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "launch_heading_strong/right_route": {
+        "success": 30,
+        "total": 42,
+        "median_success_s": 101.652,
+        "pre_event1_recoveries": 219,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.568,
+        "failed": [
+          {
+            "case": "compound0_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=767 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound0_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_2",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,965"
+          },
+          {
+            "case": "compound3_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound3_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,978"
+          },
+          {
+            "case": "compound4_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_2",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=790 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "temporal025/right_route": {
+        "success": 30,
+        "total": 42,
+        "median_success_s": 102.652,
+        "pre_event1_recoveries": 215,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.72,
+        "failed": [
+          {
+            "case": "compound0_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound0_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=767 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound1_2",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "ROUTE crossing failed; event_state=1 elapsed_ms=1750 travel_mm=113 B=95 D=41"
+          },
+          {
+            "case": "compound2_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound2_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,964"
+          },
+          {
+            "case": "compound3_0",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound3_5",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=771 LS=BOTH_WHITE NORMx10=1000,978"
+          },
+          {
+            "case": "compound4_1",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound4_2",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "compound5_3",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_4",
+            "markers": 3,
+            "events": [],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      }
+    },
+    "isolate": {
+      "baseline/right_route": {
+        "success": 42,
+        "total": 42,
+        "median_success_s": 101.752,
+        "pre_event1_recoveries": 172,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.376,
+        "failed": []
+      },
+      "temporal025/right_route": {
+        "success": 42,
+        "total": 42,
+        "median_success_s": 99.302,
+        "pre_event1_recoveries": 157,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 44.668,
+        "failed": []
+      }
+    },
+    "verify": {
+      "baseline/right_route": {
+        "success": 36,
+        "total": 36,
+        "median_success_s": 101.702,
+        "pre_event1_recoveries": 178,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.88,
+        "failed": []
+      },
+      "temporal025/right_route": {
+        "success": 36,
+        "total": 36,
+        "median_success_s": 101.352,
+        "pre_event1_recoveries": 165,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.896,
+        "failed": []
+      }
+    },
+    "ref_holdout": {
+      "ref_baseline/right_route": {
+        "success": 40,
+        "total": 42,
+        "median_success_s": 103.252,
+        "pre_event1_recoveries": 211,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.644,
+        "failed": [
+          {
+            "case": "compound2_0",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=794 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "compound5_0",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "goal": false,
+            "sound": true,
+            "failure": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=794 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "ref_temporal/right_route": {
+        "success": 42,
+        "total": 42,
+        "median_success_s": 102.002,
+        "pre_event1_recoveries": 188,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.72,
+        "failed": []
+      },
+      "ref_temporal_late/right_route": {
+        "success": 42,
+        "total": 42,
+        "median_success_s": 102.252,
+        "pre_event1_recoveries": 189,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.72,
+        "failed": []
+      }
+    },
+    "mixed_verify": {
+      "ref_temporal/left_route": {
+        "success": 24,
+        "total": 24,
+        "median_success_s": 104.702,
+        "pre_event1_recoveries": 117,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 35.04,
+        "failed": []
+      },
+      "ref_temporal/right_route": {
+        "success": 24,
+        "total": 24,
+        "median_success_s": 100.602,
+        "pre_event1_recoveries": 91,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 42.268,
+        "failed": []
+      },
+      "temporal025/left_route": {
+        "success": 24,
+        "total": 24,
+        "median_success_s": 104.702,
+        "pre_event1_recoveries": 115,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 35.04,
+        "failed": []
+      },
+      "temporal025/right_route": {
+        "success": 24,
+        "total": 24,
+        "median_success_s": 100.602,
+        "pre_event1_recoveries": 91,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 42.268,
+        "failed": []
+      }
+    },
+    "ref_safe_holdout": {
+      "ref_temporal_safe/right_route": {
+        "success": 42,
+        "total": 42,
+        "median_success_s": 102.002,
+        "pre_event1_recoveries": 188,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.72,
+        "failed": []
+      }
+    },
+    "ref_safe_mixed_verify": {
+      "ref_temporal_safe/left_route": {
+        "success": 24,
+        "total": 24,
+        "median_success_s": 104.702,
+        "pre_event1_recoveries": 117,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 35.04,
+        "failed": []
+      },
+      "ref_temporal_safe/right_route": {
+        "success": 24,
+        "total": 24,
+        "median_success_s": 100.602,
+        "pre_event1_recoveries": 91,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 42.268,
+        "failed": []
+      }
+    },
+    "ref_safe_grid": {
+      "ref_temporal_safe/right_route": {
+        "success": 42,
+        "total": 45,
+        "median_success_s": 101.152,
+        "pre_event1_recoveries": 207,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.956,
+        "failed": [
+          {
+            "case": "d+12_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+4",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "d+16_h+8",
+            "markers": 0,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "goal": true,
+            "sound": true,
+            "failure": "strict geometry/ordered marker criterion"
+          }
+        ]
+      }
+    }
+  }
+}

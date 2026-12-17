@@ -65,15 +65,26 @@ def main():
     only_route = os.environ.get("HOST_TEST_ROUTE")
     if only_route and only_route not in waypoints["routes"]:
         raise ValueError(f"Unknown HOST_TEST_ROUTE: {only_route}")
-    lateral_mm = float(os.environ.get("HOST_START_LATERAL_MM", "0"))
+    # Legacy is the historical common host origin. Course mode starts R
+    # with B on black and D on white for the provisional 20 mm raster.
+    # Explicit legacy lateral offsets remain absolute to reproduce old runs.
+    placement = os.environ.get("HOST_START_PLACEMENT", "legacy")
+    if placement not in ("legacy", "course"):
+        raise ValueError("HOST_START_PLACEMENT must be legacy or course")
+    if placement == "course" and "HOST_START_LATERAL_MM" in os.environ:
+        raise ValueError("Use HOST_START_ERROR_MM for perturbations in course placement")
+    lateral_error_mm = float(os.environ.get("HOST_START_ERROR_MM", "0"))
+    lateral_override = float(os.environ.get("HOST_START_LATERAL_MM", "0"))
     heading_delta = float(os.environ.get("HOST_START_HEADING_DEG", "0"))
     forward_mm = float(os.environ.get("HOST_START_FORWARD_MM", "0"))
-    if not math.isfinite(lateral_mm) or not math.isfinite(heading_delta) or not math.isfinite(forward_mm):
+    if not all(math.isfinite(v) for v in (lateral_error_mm, lateral_override, heading_delta, forward_mm)):
         raise ValueError("Non-finite host start perturbation")
     for route_name, items in waypoints["routes"].items():
         if only_route and route_name != only_route:
             continue
         start, goal = items[0], items[-1]
+        nominal_lateral = 28.0 if placement == "course" and route_name == "right_route" else lateral_override
+        lateral_mm = nominal_lateral + lateral_error_mm
         sx, sy = start["point_px"]
         gx, gy = goal["point_px"]
         heading = float(start.get("heading_image_deg", 90.0))
@@ -275,6 +286,12 @@ def main():
         boundary_mode = "RIGHT" if "boundary=RIGHT" in run.stderr else "LEFT" if "boundary=LEFT" in run.stderr else "UNKNOWN"
         duration = traces[-1][0] / 1e6 if traces else 0.0
         summary[route_name] = {
+            "start_placement": placement,
+            "start_origin_px": [sx, sy],
+            "start_lateral_from_legacy_mm": lateral_mm,
+            "start_lateral_error_mm": lateral_error_mm,
+            "start_forward_mm": forward_mm,
+            "start_heading_image_deg": heading,
             "boundary_mode_reported": boundary_mode,
             "checkpoint_reached": checkpoint,
             "ordered_marker_visits": visits,
