@@ -140,15 +140,21 @@
 #define DERIVATIVE_FILTER_TAU_S 0.025f
 
 /* 左右車輪の速度を適応調整する範囲 [deg/s] */
+#ifndef BASE_SPEED_STRAIGHT
 #define BASE_SPEED_STRAIGHT     185
+#endif
+#ifndef BASE_SPEED_TURN
 #define BASE_SPEED_TURN         100
+#endif
 #define SLOWDOWN_ERROR          55.0f
 #define ODOM_CURVATURE_FULL     2.5f
 #define ODOM_CURVATURE_KP_FULL  2.0f
 #define LINE_TURN_PREVIEW_FULL  900.0f
 #define LINE_TURN_PREVIEW_SLOWDOWN 15
 #define MIN_WHEEL_SPEED         30
+#ifndef MAX_WHEEL_SPEED
 #define MAX_WHEEL_SPEED         225
+#endif
 #define MAX_STEERING            100.0f
 
 /* 差動二輪オドメトリの機体寸法：M_S6の構成値 */
@@ -267,7 +273,9 @@
 #define RECOVERY_CONFIRM_TICKS   3U
 #define LINE_CENTER_DEADBAND     4.0f
 #define LINE_BOTH_DARK_MAX_SPEED 65
+#ifndef LINE_TRANSITION_MAX_SPEED
 #define LINE_TRANSITION_MAX_SPEED 95
+#endif
 
 typedef enum {
     MODE_LINE_TRACE = 0,
