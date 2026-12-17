@@ -272,15 +272,22 @@ on each of the fourth and fifth sets of 24), plus eight C unit suites.
 | Candidate | Previous 146 | Fourth 24 (recheck) | Known 170 | Independent 24 | Total 194 |
 |---|---:|---:|---:|---:|---:|
 | branch_late_rejoin | 139/146 | 22/24 | 161/170 | 23/24 | 184/194 |
-| branch_overlap_entry | 143/146 | 22/24 | 165/170 | 24/24 | **189/194** |
+| branch_overlap_entry | 143/146 | 22/24 | 165/170 | 23/24 | **188/194** |
 
-New passes: new_02, late_holdout_14/15/19, entry_holdout_05. All 184
-previous strict passes are retained. Nominal duration remains 119.903 s;
-passing chassis-center distance is at most 5 px (20 mm). The strict route
-criteria include correct winding/checkpoint/event order and distance,
-not a competitive time target. In the new set, entry_holdout_06 passes
-but takes 185.903 s versus the prior 125.103 s: recovery/time performance
-still needs improvement. Remaining five conditions: footprint1, fresh_15,
-new_05, stall_holdout_16/20. Hardware remains untested; this is a provisional
-simulator stress matrix, not a physical success probability. Main and the
-published application are not promoted.
+New passes: new_02, late_holdout_14/15/19, entry_holdout_05. One newly
+observed regression is entry_holdout_06: the initial legacy gate reported
+success at 185.903 s, but an extra large-course traversal caused ordered
+reference error 376.356 px. It is **not** a correct traversal. Strengthened
+R-course strict gate also requires maximum forward-only ordered reference
+cross-track error <=12 px (48 mm reference-path envelope accounting for
+model/reference offsets), in addition to the unchanged actual physical line
+mask limit <=6 px (24 mm). The old gate passed 189/194; the stronger gate
+passes 188/194, one fresh regression and five new passes versus 184/194.
+The stronger gate leaves all earlier strict-pass records for other candidates
+unchanged; its Python assertion explicitly tests the extra-lap false pass.
+Nominal duration remains 119.903 s; passing chassis-center distance is at
+most 5 px (20 mm). Remaining six conditions: footprint1, fresh_15, new_05,
+stall_holdout_16/20, entry_holdout_06. Hardware remains untested; this is a
+provisional simulator stress matrix, not a physical success probability.
+Main and the published application are not promoted. The candidate remains
+experimental and is not yet a no-regression promotion.

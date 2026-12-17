@@ -123,6 +123,35 @@ HOST_DEFAULTS = {"HOST_TEST_ROUTE": "right_route", "HOST_START_WAIT_US": "150000
                  "HOST_SENSOR_CENTER_SPACING_MM": "24", "HOST_SENSOR_FOOTPRINT_PX": "3",
                  "HOST_START_LATERAL_MM": "0", "HOST_START_HEADING_DEG": "0"}
 
+def strict_r_course_pass(m, events, log):
+    """Keep both the physical-line envelope and the ordered route envelope.
+
+    The physical black/blue line mask alone cannot reject an extra lap on
+    a different branch. The forward-only reference matcher must also remain
+    nearby (12 px tolerance includes reference edge/offset/model error).
+    Neither envelope feeds firmware; the original 6 px physical-line limit
+    remains authoritative.
+    """
+    line = m.get("max_distance_to_course_line_px")
+    ordered = m.get("max_chassis_cross_track_error_px")
+    return bool(m["competition_route_pass"] and events == list(range(1, 9)) and
+                "crossing failed" not in log and "distance switch failed" not in log and
+                m["host_exit_code"] == 0 and line is not None and 0 <= line <= 6.0 and
+                ordered is not None and 0 <= ordered <= 12.0)
+
+
+def test_strict_r_course_pass():
+    m = dict(competition_route_pass=True, host_exit_code=0,
+             max_distance_to_course_line_px=5.0, max_chassis_cross_track_error_px=8.0)
+    events = list(range(1, 9))
+    assert strict_r_course_pass(m, events, "")
+    assert not strict_r_course_pass(dict(m, max_chassis_cross_track_error_px=376.356), events, "")
+    assert not strict_r_course_pass(dict(m, max_chassis_cross_track_error_px=None), events, "")
+    assert not strict_r_course_pass(dict(m, max_distance_to_course_line_px=6.01), events, "")
+    assert not strict_r_course_pass(m, events[:-1], "")
+    assert not strict_r_course_pass(m, events, "distance switch failed")
+
+
 def prepare_headers(inc):
     for name in ("kernel.h", "kernel_cfg.h", "t_syslog.h", "syssvc/serial.h",
                  "serial/serial.h", *("spike/pup/" + x + ".h" for x in ("motor", "colorsensor", "forcesensor")),
@@ -142,6 +171,7 @@ def compile_candidate(inc, label, macros):
     return exe
 
 def main():
+    test_strict_r_course_pass()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "simulation/output/imu_validation")
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
@@ -185,10 +215,7 @@ def main():
             log = (out / "right_route_firmware.log").read_text()
             events = [int(x) for x in re.findall(r"ROUTE event=(\d+)", log)]
             sources = re.findall(r"ROUTE heading source=(\w+)", log)
-            strict = bool(m["competition_route_pass"] and events == list(range(1, 9)) and
-                          "crossing failed" not in log and "distance switch failed" not in log and m["host_exit_code"] == 0 and
-                          m["max_distance_to_course_line_px"] is not None and
-                          m["max_distance_to_course_line_px"] <= 6.0)
+            strict = strict_r_course_pass(m, events, log)
             return label, name, dict(strict_pass=strict, events=events, heading_sources=sources,
                                      perturbation=perturb, metrics=m)
 
