@@ -122,6 +122,22 @@ def main():
                 str(ordered_route_dir), str(baseline_output),
             ], check=True, timeout=420)
 
+            # First opt-in closed-loop trial; durations are provisional, not tuned.
+            route_obj = inc / 'firmware_route_sequence.o'
+            subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
+                '-DROUTE_SEQUENCE_EXPERIMENT=1', '-DROUTE_T2_US=4000000U',
+                '-DROUTE_T6_US=1000000U', '-DROUTE_T7_US=3000000U',
+                '-I', str(inc), '-I', str(HOST), '-I', str(APP),
+                '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(route_obj)], check=True)
+            route_exe = inc / 'host_route_sequence'
+            subprocess.run(['cc', '-std=c11', '-I', str(HOST),
+                str(HOST / 'host_spike.c'), str(route_obj), '-lm', '-o', str(route_exe)], check=True)
+            route_out = ROOT / 'simulation/output/ordered_route_sequence_trial'
+            subprocess.run([sys.executable, str(ordered_runner), str(route_exe),
+                str(ppm), str(course), str(ordered_route), str(ordered_route_dir),
+                str(route_out)], check=True, timeout=420)
+            print('ROUTE SEQUENCE TRIAL', (route_out / 'ordered_route_firmware_summary.json').read_text())
+
             # Sweep only the right-route event-5 assist distance. The ordinary
             # line feedback, blue polarity, PID gains, sensor model and route
             # are unchanged. The default 250 mm run above is the baseline.
