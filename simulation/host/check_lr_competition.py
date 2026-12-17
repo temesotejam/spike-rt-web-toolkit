@@ -115,7 +115,27 @@ def run(exe,raster,route,name,case):
     true_mm,enc_mm,true_yaw,enc_yaw=map(float,odom.groups())
     truth=dict(true_mm=true_mm,encoder_mm=enc_mm,travel_error_mm=round(enc_mm-true_mm,3),
         true_yaw_deg=true_yaw,encoder_yaw_deg=enc_yaw,yaw_error_deg=round(enc_yaw-true_yaw,3))
- return dict(odometry_truth=truth,startup=startup,observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
+ # Evaluation-only physical chassis speeds from true simulated XY samples.
+ # Motor commands and wheel-rate estimates need not equal speed during slip.
+ # Label intervals by observed path curvature, not by odometry.
+ q=tr[tr[:,0]>=t0]
+ speed_profile=None
+ if len(q)>1:
+    seconds=np.diff(q[:,0])*1e-6
+    delta=np.diff(q[:,1:3],axis=0)
+    headings=(q[1:,3]+q[:-1,3])/2
+    v=(delta[:,0]*np.cos(headings)+delta[:,1]*np.sin(headings))/seconds
+    w=np.abs(np.diff(np.unwrap(q[:,3])))/seconds
+    curve=1000*w/np.maximum(np.abs(v),1)
+    def speed_stats(mask):
+       vals=v[mask]
+       return dict(samples=int(len(vals)),median_mm_s=round(float(np.median(vals)),1),
+          p95_mm_s=round(float(np.percentile(vals,95)),1),max_mm_s=round(float(np.max(vals)),1)) if len(vals) else None
+    forward=v>5
+    speed_profile=dict(forward=speed_stats(forward),straight=speed_stats(forward&(curve<.6)),
+        curves=speed_stats(forward&(curve>=2)),distance_mm=round(float(np.sum(np.linalg.norm(delta,axis=1))),1),
+        fast_seconds=round(float(seconds[v>=200].sum()),2))
+ return dict(speed_profile=speed_profile,odometry_truth=truth,startup=startup,observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
 def go(cfg,out,cases,workers=8):
  routes=list(WP);rasters=list(RASTERS)
  results={k:{r:{s:{} for s in routes} for r in rasters} for k in cfg}

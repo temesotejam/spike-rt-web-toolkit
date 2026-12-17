@@ -1,0 +1,3084 @@
+{
+  "base_firmware_git_blob": "06e78f6db31a361d09b05da5d617afb1474e05eb",
+  "status": "host experiments only, not flashed or promoted",
+  "selected_for_further_test": "segment140_strict",
+  "experiments": {
+    "previous_subtle": {
+      "ref_temporal_safe/left_route": {
+        "passes": 30,
+        "total": 36,
+        "median_success_s": 102.052,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 33.524,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "subtle0_3",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.502,
+            "line_edge_mm": 20.788,
+            "ordered_mm": 30.16,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1700 travel_mm=115 B=85 D=58"
+          },
+          {
+            "case": "subtle1_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.502,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 849.276,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle3_3",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.302,
+            "line_edge_mm": 131.936,
+            "ordered_mm": 139.096,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1650 travel_mm=115 B=100 D=0"
+          },
+          {
+            "case": "subtle4_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.602,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 850.236,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle5_0",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 69.502,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 29.076,
+            "small_loop_laps": 0.98,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=150 travel_mm=9 B=92 D=87"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 39.702,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 25.412,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=2 elapsed_ms=1070 travel_mm=56 B=79 D=66"
+          }
+        ]
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 100.002,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.796,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": []
+      },
+      "shared_fast/left_route": {
+        "passes": 30,
+        "total": 36,
+        "median_success_s": 102.302,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 34.1,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "subtle0_3",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.502,
+            "line_edge_mm": 20.788,
+            "ordered_mm": 30.16,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1700 travel_mm=115 B=85 D=58"
+          },
+          {
+            "case": "subtle1_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.502,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 849.276,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle2_0",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 69.602,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 29.856,
+            "small_loop_laps": 0.982,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=160 travel_mm=10 B=93 D=87"
+          },
+          {
+            "case": "subtle3_3",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.302,
+            "line_edge_mm": 131.936,
+            "ordered_mm": 139.096,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1650 travel_mm=115 B=100 D=0"
+          },
+          {
+            "case": "subtle4_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.602,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 850.236,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 39.702,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 25.412,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=2 elapsed_ms=1070 travel_mm=56 B=79 D=66"
+          }
+        ]
+      },
+      "shared_fast/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 99.552,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 42.052,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": []
+      }
+    },
+    "previous_anchor_subtle": {
+      "shared_anchor/left_route": {
+        "passes": 31,
+        "total": 36,
+        "median_success_s": 102.002,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 33.308,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "subtle0_3",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.502,
+            "line_edge_mm": 20.788,
+            "ordered_mm": 30.16,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1700 travel_mm=115 B=85 D=58"
+          },
+          {
+            "case": "subtle1_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.502,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 849.276,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle3_3",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.302,
+            "line_edge_mm": 131.936,
+            "ordered_mm": 139.096,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1650 travel_mm=115 B=100 D=0"
+          },
+          {
+            "case": "subtle4_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.602,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 850.236,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 39.702,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 25.412,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=2 elapsed_ms=1070 travel_mm=56 B=79 D=66"
+          }
+        ]
+      },
+      "shared_anchor/right_route": {
+        "passes": 34,
+        "total": 36,
+        "median_success_s": 100.402,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.168,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "subtle3_2",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 71.302,
+            "line_edge_mm": 14.388,
+            "ordered_mm": 27.496,
+            "small_loop_laps": 1.192,
+            "reason": "ROUTE crossing failed; event_state=8 elapsed_ms=410 travel_mm=29 B=57 D=100"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 7,
+            "goal": false,
+            "sound": true,
+            "time_s": 89.302,
+            "line_edge_mm": 14.388,
+            "ordered_mm": 27.64,
+            "small_loop_laps": 1.194,
+            "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=240 travel_mm=15 B=100 D=100"
+          }
+        ]
+      }
+    },
+    "previous_start": {
+      "ref_temporal_safe/right_route": {
+        "passes": 42,
+        "total": 42,
+        "median_success_s": 102.002,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.72,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": []
+      }
+    },
+    "previous_mixed": {
+      "ref_temporal_safe/left_route": {
+        "passes": 24,
+        "total": 24,
+        "median_success_s": 104.702,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 35.04,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": []
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 24,
+        "total": 24,
+        "median_success_s": 100.602,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 42.268,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": []
+      }
+    },
+    "arcs": {
+      "anchor_arc10/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 102.902,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 34.792,
+        "median_straight_p95_mm_s": 175.2,
+        "median_curve_median_mm_s": 75.8,
+        "median_fast_seconds": 1.5,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.102,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 31.556,
+            "small_loop_laps": 1.167,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=93 B=0 D=100"
+          }
+        ]
+      },
+      "anchor_arc10/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.352,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 42.084,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.65,
+        "median_fast_seconds": 5.4,
+        "failures": []
+      },
+      "anchor_arc20/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 102.702,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 34.792,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.8,
+        "median_fast_seconds": 1.4,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.402,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 30.008,
+            "small_loop_laps": 1.163,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91"
+          }
+        ]
+      },
+      "anchor_arc20/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.802,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.9,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.35,
+        "failures": []
+      },
+      "anchor_arc30/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 102.102,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 34.804,
+        "median_straight_p95_mm_s": 175.2,
+        "median_curve_median_mm_s": 75.8,
+        "median_fast_seconds": 1.7,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 154.802,
+            "line_edge_mm": 19.988,
+            "ordered_mm": 1200.432,
+            "small_loop_laps": 2.19,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "anchor_arc30/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.802,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 40.452,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.6,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      },
+      "arc10/left_route": {
+        "passes": 10,
+        "total": 14,
+        "median_success_s": 102.002,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 32.328,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.85,
+        "median_fast_seconds": 1.65,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 228.664,
+            "ordered_mm": 606.844,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 1129.724,
+            "ordered_mm": 5040.228,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 104.402,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 39.06,
+            "small_loop_laps": 1.199,
+            "reason": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 73.602,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 31.556,
+            "small_loop_laps": 1.047,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=1500 travel_mm=91 B=0 D=91"
+          }
+        ]
+      },
+      "arc10/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 99.002,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.212,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.4,
+        "median_fast_seconds": 5.3,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 97.302,
+            "line_edge_mm": 36.0,
+            "ordered_mm": 44.164,
+            "small_loop_laps": 1.196,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "arc20/left_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 103.102,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 34.66,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 1.3,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 228.664,
+            "ordered_mm": 606.844,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 1129.724,
+            "ordered_mm": 5040.228,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 104.402,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 39.06,
+            "small_loop_laps": 1.199,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "arc20/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.602,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.212,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.3,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 97.302,
+            "line_edge_mm": 36.0,
+            "ordered_mm": 44.164,
+            "small_loop_laps": 1.196,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "arc30/left_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 102.702,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 32.652,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.6,
+        "median_fast_seconds": 1.2,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 228.664,
+            "ordered_mm": 606.844,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 1129.724,
+            "ordered_mm": 5040.228,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 104.402,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 39.06,
+            "small_loop_laps": 1.199,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "arc30/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.802,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.256,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.4,
+        "median_fast_seconds": 5.3,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 97.302,
+            "line_edge_mm": 36.0,
+            "ordered_mm": 44.164,
+            "small_loop_laps": 1.196,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      }
+    },
+    "checked_measured": {
+      "segment140_checked/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.102,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 34.464,
+        "median_straight_p95_mm_s": 247.35,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.15,
+        "failures": []
+      },
+      "segment140_checked/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 98.252,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.144,
+        "median_straight_p95_mm_s": 306.9,
+        "median_curve_median_mm_s": 75.5,
+        "median_fast_seconds": 5.7,
+        "failures": []
+      }
+    },
+    "checked_start": {
+      "segment140_checked/right_route": {
+        "passes": 41,
+        "total": 42,
+        "median_success_s": 101.402,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.716,
+        "median_straight_p95_mm_s": 296.8,
+        "median_curve_median_mm_s": 75.4,
+        "median_fast_seconds": 4.9,
+        "failures": [
+          {
+            "case": "compound4_3",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 123.002,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 540.524,
+            "small_loop_laps": 2.194,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      }
+    },
+    "checked_subtle": {
+      "segment140_checked/left_route": {
+        "passes": 34,
+        "total": 36,
+        "median_success_s": 101.252,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 34.316,
+        "median_straight_p95_mm_s": 249.2,
+        "median_curve_median_mm_s": 75.9,
+        "median_fast_seconds": 5.0,
+        "failures": [
+          {
+            "case": "subtle1_2",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 31.002,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 30.064,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=380 travel_mm=26 B=100 D=85"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 4,
+            "goal": false,
+            "sound": true,
+            "time_s": 98.302,
+            "line_edge_mm": 215.812,
+            "ordered_mm": 1318.804,
+            "small_loop_laps": 0.228,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=1500 travel_mm=98 B=36 D=58"
+          }
+        ]
+      },
+      "segment140_checked/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 99.202,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.492,
+        "median_straight_p95_mm_s": 306.5,
+        "median_curve_median_mm_s": 75.85,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      }
+    },
+    "cross": {
+      "cross75/left_route": {
+        "passes": 12,
+        "total": 14,
+        "median_success_s": 102.502,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 33.084,
+        "median_straight_p95_mm_s": 173.0,
+        "median_curve_median_mm_s": 75.8,
+        "median_fast_seconds": 1.45,
+        "failures": [
+          {
+            "case": "gyro_drift",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 70.102,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 32.252,
+            "small_loop_laps": 0.984,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=180 travel_mm=12 B=71 D=96"
+          },
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.302,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 31.556,
+            "small_loop_laps": 1.162,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "cross75/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.902,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.196,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.35,
+        "median_fast_seconds": 5.4,
+        "failures": []
+      },
+      "cross75_ref/left_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 102.002,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 34.564,
+        "median_straight_p95_mm_s": 173.2,
+        "median_curve_median_mm_s": 75.8,
+        "median_fast_seconds": 1.6,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 228.664,
+            "ordered_mm": 606.844,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 1129.724,
+            "ordered_mm": 5040.228,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 105.102,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 39.016,
+            "small_loop_laps": 1.196,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "cross75_ref/right_route": {
+        "passes": 12,
+        "total": 14,
+        "median_success_s": 98.602,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.776,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.65,
+        "median_fast_seconds": 5.35,
+        "failures": [
+          {
+            "case": "compound3",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 73.302,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 28.204,
+            "small_loop_laps": 1.195,
+            "reason": "ROUTE crossing failed; event_state=8 elapsed_ms=580 travel_mm=28 B=90 D=48"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 100.502,
+            "line_edge_mm": 36.0,
+            "ordered_mm": 44.164,
+            "small_loop_laps": 1.196,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "cross80/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 102.602,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 32.244,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.9,
+        "median_fast_seconds": 1.2,
+        "failures": [
+          {
+            "case": "tinted",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 120.602,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 522.168,
+            "small_loop_laps": 2.194,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "cross80/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 98.302,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.912,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.2,
+        "median_fast_seconds": 5.45,
+        "failures": []
+      },
+      "cross80_ref/left_route": {
+        "passes": 10,
+        "total": 14,
+        "median_success_s": 102.752,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 33.876,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.6,
+        "median_fast_seconds": 1.3,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.402,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 30.168,
+            "small_loop_laps": 1.162,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91"
+          },
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 228.664,
+            "ordered_mm": 606.844,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 1129.724,
+            "ordered_mm": 5040.228,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 103.002,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 39.032,
+            "small_loop_laps": 1.196,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "cross80_ref/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 99.702,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.172,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.6,
+        "median_fast_seconds": 5.4,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 98.202,
+            "line_edge_mm": 36.0,
+            "ordered_mm": 44.164,
+            "small_loop_laps": 1.201,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "cross90/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 104.102,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 32.028,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.6,
+        "median_fast_seconds": 1.3,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.002,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 31.556,
+            "small_loop_laps": 1.163,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "cross90/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.552,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 41.596,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.35,
+        "median_fast_seconds": 5.4,
+        "failures": []
+      }
+    },
+    "guarded_measured": {
+      "segment140_guarded/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.102,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 34.464,
+        "median_straight_p95_mm_s": 247.35,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.15,
+        "failures": []
+      },
+      "segment140_guarded/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 98.252,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.144,
+        "median_straight_p95_mm_s": 306.9,
+        "median_curve_median_mm_s": 75.5,
+        "median_fast_seconds": 5.7,
+        "failures": []
+      }
+    },
+    "guarded_nominal": {
+      "segment140_guarded/left_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 101.002,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 30.02,
+        "median_straight_p95_mm_s": 249.6,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      },
+      "segment140_guarded/right_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 96.702,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 38.916,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 76.2,
+        "median_fast_seconds": 5.9,
+        "failures": []
+      }
+    },
+    "guarded_start": {
+      "segment140_guarded/right_route": {
+        "passes": 41,
+        "total": 42,
+        "median_success_s": 101.302,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.716,
+        "median_straight_p95_mm_s": 298.7,
+        "median_curve_median_mm_s": 75.3,
+        "median_fast_seconds": 5.1,
+        "failures": [
+          {
+            "case": "compound4_3",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 123.002,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 540.524,
+            "small_loop_laps": 2.194,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      }
+    },
+    "guarded_subtle": {
+      "segment140_guarded/left_route": {
+        "passes": 34,
+        "total": 36,
+        "median_success_s": 101.252,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 34.316,
+        "median_straight_p95_mm_s": 249.2,
+        "median_curve_median_mm_s": 75.9,
+        "median_fast_seconds": 5.0,
+        "failures": [
+          {
+            "case": "subtle1_2",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 31.002,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 30.064,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=380 travel_mm=26 B=100 D=85"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 4,
+            "goal": false,
+            "sound": true,
+            "time_s": 98.302,
+            "line_edge_mm": 215.812,
+            "ordered_mm": 1318.804,
+            "small_loop_laps": 0.228,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=1500 travel_mm=98 B=36 D=58"
+          }
+        ]
+      },
+      "segment140_guarded/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 99.202,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.492,
+        "median_straight_p95_mm_s": 306.5,
+        "median_curve_median_mm_s": 75.85,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      }
+    },
+    "measured": {
+      "anchor_arc30/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.752,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 33.18,
+        "median_straight_p95_mm_s": 172.8,
+        "median_curve_median_mm_s": 75.65,
+        "median_fast_seconds": 1.35,
+        "failures": []
+      },
+      "anchor_arc30/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 97.902,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.42,
+        "median_straight_p95_mm_s": 278.5,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.4,
+        "failures": []
+      },
+      "anchor_segment100/left_route": {
+        "passes": 35,
+        "total": 36,
+        "median_success_s": 102.402,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 35.128,
+        "median_straight_p95_mm_s": 217.3,
+        "median_curve_median_mm_s": 75.4,
+        "median_fast_seconds": 5.2,
+        "failures": [
+          {
+            "case": "empirical2_2",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 71.002,
+            "line_edge_mm": 12.788,
+            "ordered_mm": 26.836,
+            "small_loop_laps": 0.983,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=160 travel_mm=10 B=85 D=86"
+          }
+        ]
+      },
+      "anchor_segment100/right_route": {
+        "passes": 35,
+        "total": 36,
+        "median_success_s": 98.602,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 40.72,
+        "median_straight_p95_mm_s": 304.0,
+        "median_curve_median_mm_s": 75.5,
+        "median_fast_seconds": 5.7,
+        "failures": [
+          {
+            "case": "empirical0_3",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 73.702,
+            "line_edge_mm": 14.388,
+            "ordered_mm": 28.504,
+            "small_loop_laps": 1.192,
+            "reason": "ROUTE crossing failed; event_state=8 elapsed_ms=320 travel_mm=22 B=79 D=100"
+          }
+        ]
+      },
+      "ref_temporal_safe/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.952,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 33.524,
+        "median_straight_p95_mm_s": 173.05,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 1.5,
+        "failures": []
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 35,
+        "total": 36,
+        "median_success_s": 99.302,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 40.976,
+        "median_straight_p95_mm_s": 274.1,
+        "median_curve_median_mm_s": 75.3,
+        "median_fast_seconds": 5.3,
+        "failures": [
+          {
+            "case": "empirical3_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 46.702,
+            "line_edge_mm": 107.152,
+            "ordered_mm": 850.512,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "segment140/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.102,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 34.464,
+        "median_straight_p95_mm_s": 247.35,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.15,
+        "failures": []
+      },
+      "segment140/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 98.252,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.144,
+        "median_straight_p95_mm_s": 306.9,
+        "median_curve_median_mm_s": 75.5,
+        "median_fast_seconds": 5.7,
+        "failures": []
+      },
+      "shared_anchor/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.802,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 35.5,
+        "median_straight_p95_mm_s": 176.9,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 1.6,
+        "failures": []
+      },
+      "shared_anchor/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 98.252,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.904,
+        "median_straight_p95_mm_s": 279.1,
+        "median_curve_median_mm_s": 75.6,
+        "median_fast_seconds": 5.4,
+        "failures": []
+      }
+    },
+    "nominal": {
+      "anchor_arc30/left_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 100.502,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 31.296,
+        "median_straight_p95_mm_s": 177.2,
+        "median_curve_median_mm_s": 76.1,
+        "median_fast_seconds": 1.8,
+        "failures": []
+      },
+      "anchor_arc30/right_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 99.202,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 37.972,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.2,
+        "median_fast_seconds": 4.8,
+        "failures": []
+      },
+      "ref_temporal_safe/left_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 100.302,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 31.12,
+        "median_straight_p95_mm_s": 173.8,
+        "median_curve_median_mm_s": 75.8,
+        "median_fast_seconds": 1.8,
+        "failures": []
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 100.402,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 39.248,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 74.4,
+        "median_fast_seconds": 4.9,
+        "failures": []
+      },
+      "segment140/left_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 101.002,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 30.02,
+        "median_straight_p95_mm_s": 249.6,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      },
+      "segment140/right_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 96.702,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 38.916,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 76.2,
+        "median_fast_seconds": 5.9,
+        "failures": []
+      },
+      "shared_anchor/left_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 100.902,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 31.296,
+        "median_straight_p95_mm_s": 187.6,
+        "median_curve_median_mm_s": 76.6,
+        "median_fast_seconds": 1.6,
+        "failures": []
+      },
+      "shared_anchor/right_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 96.902,
+        "max_pass_line_edge_mm": 14.388,
+        "max_pass_ordered_mm": 37.408,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 75.8,
+        "median_fast_seconds": 5.6,
+        "failures": []
+      }
+    },
+    "start": {
+      "anchor_arc30/right_route": {
+        "passes": 41,
+        "total": 42,
+        "median_success_s": 101.402,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 45.66,
+        "median_straight_p95_mm_s": 262.4,
+        "median_curve_median_mm_s": 75.4,
+        "median_fast_seconds": 4.8,
+        "failures": [
+          {
+            "case": "compound1_6",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 7,
+            "goal": false,
+            "sound": true,
+            "time_s": 87.502,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 29.8,
+            "small_loop_laps": 1.192,
+            "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=210 travel_mm=13 B=100 D=100"
+          }
+        ]
+      },
+      "segment140/right_route": {
+        "passes": 41,
+        "total": 42,
+        "median_success_s": 101.302,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.716,
+        "median_straight_p95_mm_s": 301.2,
+        "median_curve_median_mm_s": 75.4,
+        "median_fast_seconds": 5.2,
+        "failures": [
+          {
+            "case": "compound4_3",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 123.002,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 540.524,
+            "small_loop_laps": 2.194,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      }
+    },
+    "strict_measured": {
+      "segment140_strict/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.102,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 34.464,
+        "median_straight_p95_mm_s": 247.35,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.15,
+        "failures": []
+      },
+      "segment140_strict/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 98.252,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.144,
+        "median_straight_p95_mm_s": 306.9,
+        "median_curve_median_mm_s": 75.5,
+        "median_fast_seconds": 5.7,
+        "failures": []
+      }
+    },
+    "strict_mixed": {
+      "segment140_strict/left_route": {
+        "passes": 23,
+        "total": 24,
+        "median_success_s": 104.302,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 35.072,
+        "median_straight_p95_mm_s": 231.0,
+        "median_curve_median_mm_s": 75.4,
+        "median_fast_seconds": 3.2,
+        "failures": [
+          {
+            "case": "mixed3_0",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 32.403,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 30.52,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=320 travel_mm=22 B=100 D=91"
+          }
+        ]
+      },
+      "segment140_strict/right_route": {
+        "passes": 24,
+        "total": 24,
+        "median_success_s": 100.302,
+        "max_pass_line_edge_mm": 16.8,
+        "max_pass_ordered_mm": 42.268,
+        "median_straight_p95_mm_s": 296.1,
+        "median_curve_median_mm_s": 75.5,
+        "median_fast_seconds": 5.1,
+        "failures": []
+      }
+    },
+    "strict_nominal": {
+      "segment140_strict/left_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 101.002,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 30.02,
+        "median_straight_p95_mm_s": 249.6,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      },
+      "segment140_strict/right_route": {
+        "passes": 1,
+        "total": 1,
+        "median_success_s": 96.702,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 38.916,
+        "median_straight_p95_mm_s": 311.0,
+        "median_curve_median_mm_s": 76.2,
+        "median_fast_seconds": 5.9,
+        "failures": []
+      }
+    },
+    "strict_start": {
+      "segment140_strict/right_route": {
+        "passes": 42,
+        "total": 42,
+        "median_success_s": 101.752,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.716,
+        "median_straight_p95_mm_s": 295.75,
+        "median_curve_median_mm_s": 75.35,
+        "median_fast_seconds": 4.8,
+        "failures": []
+      }
+    },
+    "strict_subtle": {
+      "segment140_strict/left_route": {
+        "passes": 34,
+        "total": 36,
+        "median_success_s": 101.252,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 34.316,
+        "median_straight_p95_mm_s": 249.2,
+        "median_curve_median_mm_s": 75.9,
+        "median_fast_seconds": 5.0,
+        "failures": [
+          {
+            "case": "subtle1_2",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 31.002,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 30.064,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=380 travel_mm=26 B=100 D=85"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 4,
+            "goal": false,
+            "sound": true,
+            "time_s": 98.302,
+            "line_edge_mm": 215.812,
+            "ordered_mm": 1318.804,
+            "small_loop_laps": 0.228,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=1500 travel_mm=98 B=36 D=58"
+          }
+        ]
+      },
+      "segment140_strict/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 99.202,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.492,
+        "median_straight_p95_mm_s": 306.5,
+        "median_curve_median_mm_s": 75.85,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      }
+    },
+    "subtle": {
+      "anchor_arc30/left_route": {
+        "passes": 31,
+        "total": 36,
+        "median_success_s": 102.202,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 33.304,
+        "median_straight_p95_mm_s": 175.4,
+        "median_curve_median_mm_s": 76.0,
+        "median_fast_seconds": 1.4,
+        "failures": [
+          {
+            "case": "subtle0_3",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.502,
+            "line_edge_mm": 20.788,
+            "ordered_mm": 30.16,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1700 travel_mm=115 B=85 D=58"
+          },
+          {
+            "case": "subtle1_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.502,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 849.276,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle3_3",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.302,
+            "line_edge_mm": 131.936,
+            "ordered_mm": 139.096,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1650 travel_mm=115 B=100 D=0"
+          },
+          {
+            "case": "subtle4_2",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 51.602,
+            "line_edge_mm": 103.152,
+            "ordered_mm": 850.236,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 39.702,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 25.412,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=2 elapsed_ms=1070 travel_mm=56 B=79 D=66"
+          }
+        ]
+      },
+      "anchor_arc30/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 99.652,
+        "max_pass_line_edge_mm": 16.788,
+        "max_pass_ordered_mm": 41.676,
+        "median_straight_p95_mm_s": 296.9,
+        "median_curve_median_mm_s": 75.7,
+        "median_fast_seconds": 5.2,
+        "failures": []
+      },
+      "segment140/left_route": {
+        "passes": 34,
+        "total": 36,
+        "median_success_s": 101.252,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 34.316,
+        "median_straight_p95_mm_s": 249.2,
+        "median_curve_median_mm_s": 75.9,
+        "median_fast_seconds": 5.0,
+        "failures": [
+          {
+            "case": "subtle1_2",
+            "events": [
+              1
+            ],
+            "markers": 2,
+            "goal": false,
+            "sound": true,
+            "time_s": 31.002,
+            "line_edge_mm": 16.0,
+            "ordered_mm": 30.064,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=380 travel_mm=26 B=100 D=85"
+          },
+          {
+            "case": "subtle5_4",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "markers": 4,
+            "goal": false,
+            "sound": true,
+            "time_s": 98.302,
+            "line_edge_mm": 215.812,
+            "ordered_mm": 1318.804,
+            "small_loop_laps": 0.228,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=1500 travel_mm=98 B=36 D=58"
+          }
+        ]
+      },
+      "segment140/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 99.202,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.492,
+        "median_straight_p95_mm_s": 306.5,
+        "median_curve_median_mm_s": 75.85,
+        "median_fast_seconds": 5.3,
+        "failures": []
+      }
+    },
+    "tune": {
+      "anchor_segment100/left_route": {
+        "passes": 12,
+        "total": 14,
+        "median_success_s": 101.902,
+        "max_pass_line_edge_mm": 16.8,
+        "max_pass_ordered_mm": 32.676,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 74.302,
+            "line_edge_mm": 16.8,
+            "ordered_mm": 30.048,
+            "small_loop_laps": 1.162,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91"
+          },
+          {
+            "case": "offset_plus12",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 79.402,
+            "line_edge_mm": 12.0,
+            "ordered_mm": 30.156,
+            "small_loop_laps": 1.194,
+            "reason": "ROUTE crossing failed; event_state=8 elapsed_ms=510 travel_mm=29 B=55 D=100"
+          }
+        ]
+      },
+      "anchor_segment100/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.402,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 41.312,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "wheel_skew_rev",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 31.802,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 38.024,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1690 travel_mm=115 B=16 D=30"
+          }
+        ]
+      },
+      "ref_temporal_safe/left_route": {
+        "passes": 10,
+        "total": 14,
+        "median_success_s": 103.102,
+        "max_pass_line_edge_mm": 16.788,
+        "max_pass_ordered_mm": 31.888,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 228.664,
+            "ordered_mm": 606.844,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 1129.724,
+            "ordered_mm": 5040.228,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 103.602,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 39.06,
+            "small_loop_laps": 1.198,
+            "reason": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.102,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 31.556,
+            "small_loop_laps": 1.166,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.802,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.192,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 97.302,
+            "line_edge_mm": 36.0,
+            "ordered_mm": 44.164,
+            "small_loop_laps": 1.196,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "segment100/left_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 102.202,
+        "max_pass_line_edge_mm": 22.4,
+        "max_pass_ordered_mm": 34.04,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 74.302,
+            "line_edge_mm": 16.8,
+            "ordered_mm": 30.048,
+            "small_loop_laps": 1.162,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91"
+          },
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 224.0,
+            "ordered_mm": 712.58,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 73.802,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 30.608,
+            "small_loop_laps": 1.164,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=93 B=0 D=100"
+          }
+        ]
+      },
+      "segment100/right_route": {
+        "passes": 12,
+        "total": 14,
+        "median_success_s": 98.202,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 40.704,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 99.302,
+            "line_edge_mm": 24.788,
+            "ordered_mm": 34.468,
+            "small_loop_laps": 1.19,
+            "reason": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "wheel_skew_rev",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 31.802,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 38.024,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1690 travel_mm=115 B=16 D=30"
+          }
+        ]
+      },
+      "segment100_no_blue/left_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 102.402,
+        "max_pass_line_edge_mm": 22.4,
+        "max_pass_ordered_mm": 32.456,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 74.302,
+            "line_edge_mm": 16.8,
+            "ordered_mm": 30.048,
+            "small_loop_laps": 1.162,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91"
+          },
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 224.0,
+            "ordered_mm": 712.58,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 73.802,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 30.608,
+            "small_loop_laps": 1.164,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=93 B=0 D=100"
+          }
+        ]
+      },
+      "segment100_no_blue/right_route": {
+        "passes": 12,
+        "total": 14,
+        "median_success_s": 98.302,
+        "max_pass_line_edge_mm": 16.0,
+        "max_pass_ordered_mm": 42.5,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 99.402,
+            "line_edge_mm": 24.788,
+            "ordered_mm": 34.836,
+            "small_loop_laps": 1.19,
+            "reason": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "wheel_skew_rev",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 31.802,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 38.024,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1690 travel_mm=115 B=16 D=30"
+          }
+        ]
+      },
+      "segment140/left_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 101.402,
+        "max_pass_line_edge_mm": 22.4,
+        "max_pass_ordered_mm": 32.124,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 73.802,
+            "line_edge_mm": 16.8,
+            "ordered_mm": 29.384,
+            "small_loop_laps": 1.16,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=91 B=0 D=91"
+          },
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 224.724,
+            "ordered_mm": 817.7,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 73.502,
+            "line_edge_mm": 16.8,
+            "ordered_mm": 31.116,
+            "small_loop_laps": 1.163,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=100"
+          }
+        ]
+      },
+      "segment140/right_route": {
+        "passes": 12,
+        "total": 14,
+        "median_success_s": 98.152,
+        "max_pass_line_edge_mm": 16.788,
+        "max_pass_ordered_mm": 39.556,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 99.902,
+            "line_edge_mm": 36.0,
+            "ordered_mm": 43.56,
+            "small_loop_laps": 1.195,
+            "reason": "strict geometry/ordered marker criterion"
+          },
+          {
+            "case": "wheel_skew_rev",
+            "events": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "markers": 4,
+            "goal": false,
+            "sound": true,
+            "time_s": 238.402,
+            "line_edge_mm": 258.976,
+            "ordered_mm": 1220.624,
+            "small_loop_laps": 0.181,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "segment60/left_route": {
+        "passes": 9,
+        "total": 14,
+        "median_success_s": 102.602,
+        "max_pass_line_edge_mm": 16.8,
+        "max_pass_ordered_mm": 33.524,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "compound1",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 74.802,
+            "line_edge_mm": 16.8,
+            "ordered_mm": 31.44,
+            "small_loop_laps": 1.163,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=93 B=0 D=100"
+          },
+          {
+            "case": "gain_minus15",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 225.512,
+            "ordered_mm": 701.076,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "events": [],
+            "markers": 1,
+            "goal": false,
+            "sound": true,
+            "time_s": 117.7,
+            "line_edge_mm": 1132.136,
+            "ordered_mm": 5043.652,
+            "small_loop_laps": 0.0,
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "events": [
+              1
+            ],
+            "markers": 3,
+            "goal": false,
+            "sound": true,
+            "time_s": 35.502,
+            "line_edge_mm": 24.0,
+            "ordered_mm": 31.844,
+            "small_loop_laps": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1710 travel_mm=115 B=0 D=52"
+          },
+          {
+            "case": "tinted",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.902,
+            "line_edge_mm": 12.788,
+            "ordered_mm": 29.948,
+            "small_loop_laps": 1.19,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=78 B=0 D=100"
+          }
+        ]
+      },
+      "segment60/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.702,
+        "max_pass_line_edge_mm": 24.0,
+        "max_pass_ordered_mm": 40.556,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "shadow",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "markers": 9,
+            "goal": true,
+            "sound": true,
+            "time_s": 98.402,
+            "line_edge_mm": 32.0,
+            "ordered_mm": 40.136,
+            "small_loop_laps": 1.192,
+            "reason": "strict geometry/ordered marker criterion"
+          }
+        ]
+      },
+      "shared_anchor/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 102.202,
+        "max_pass_line_edge_mm": 17.576,
+        "max_pass_ordered_mm": 35.872,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "markers": 6,
+            "goal": false,
+            "sound": true,
+            "time_s": 75.102,
+            "line_edge_mm": 16.788,
+            "ordered_mm": 31.556,
+            "small_loop_laps": 1.166,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_anchor/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.602,
+        "max_pass_line_edge_mm": 20.0,
+        "max_pass_ordered_mm": 43.512,
+        "median_straight_p95_mm_s": null,
+        "median_curve_median_mm_s": null,
+        "median_fast_seconds": null,
+        "failures": []
+      }
+    }
+  },
+  "nominal_details": [
+    {
+      "config": "anchor_arc30",
+      "route": "left_route",
+      "time_s": 100.502,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 1005,
+          "median_mm_s": 89.8,
+          "p95_mm_s": 172.8,
+          "max_mm_s": 274.1
+        },
+        "straight": {
+          "samples": 420,
+          "median_mm_s": 139.8,
+          "p95_mm_s": 177.2,
+          "max_mm_s": 274.1
+        },
+        "curves": {
+          "samples": 442,
+          "median_mm_s": 76.1,
+          "p95_mm_s": 91.1,
+          "max_mm_s": 112.1
+        },
+        "distance_mm": 10476.3,
+        "fast_seconds": 1.8
+      }
+    },
+    {
+      "config": "anchor_arc30",
+      "route": "right_route",
+      "time_s": 99.202,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 992,
+          "median_mm_s": 86.1,
+          "p95_mm_s": 191.5,
+          "max_mm_s": 311.0
+        },
+        "straight": {
+          "samples": 383,
+          "median_mm_s": 138.2,
+          "p95_mm_s": 311.0,
+          "max_mm_s": 311.0
+        },
+        "curves": {
+          "samples": 446,
+          "median_mm_s": 75.2,
+          "p95_mm_s": 91.7,
+          "max_mm_s": 119.9
+        },
+        "distance_mm": 10478.8,
+        "fast_seconds": 4.8
+      }
+    },
+    {
+      "config": "ref_temporal_safe",
+      "route": "left_route",
+      "time_s": 100.302,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 1003,
+          "median_mm_s": 92.1,
+          "p95_mm_s": 172.8,
+          "max_mm_s": 274.1
+        },
+        "straight": {
+          "samples": 426,
+          "median_mm_s": 139.7,
+          "p95_mm_s": 173.8,
+          "max_mm_s": 274.1
+        },
+        "curves": {
+          "samples": 436,
+          "median_mm_s": 75.8,
+          "p95_mm_s": 93.7,
+          "max_mm_s": 113.0
+        },
+        "distance_mm": 10469.9,
+        "fast_seconds": 1.8
+      }
+    },
+    {
+      "config": "ref_temporal_safe",
+      "route": "right_route",
+      "time_s": 100.402,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 1004,
+          "median_mm_s": 82.5,
+          "p95_mm_s": 196.2,
+          "max_mm_s": 311.0
+        },
+        "straight": {
+          "samples": 375,
+          "median_mm_s": 138.2,
+          "p95_mm_s": 311.0,
+          "max_mm_s": 311.0
+        },
+        "curves": {
+          "samples": 458,
+          "median_mm_s": 74.4,
+          "p95_mm_s": 91.3,
+          "max_mm_s": 116.6
+        },
+        "distance_mm": 10484.9,
+        "fast_seconds": 4.9
+      }
+    },
+    {
+      "config": "segment140",
+      "route": "left_route",
+      "time_s": 101.002,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 1010,
+          "median_mm_s": 86.4,
+          "p95_mm_s": 203.9,
+          "max_mm_s": 299.6
+        },
+        "straight": {
+          "samples": 387,
+          "median_mm_s": 138.2,
+          "p95_mm_s": 249.6,
+          "max_mm_s": 299.6
+        },
+        "curves": {
+          "samples": 467,
+          "median_mm_s": 75.7,
+          "p95_mm_s": 93.2,
+          "max_mm_s": 116.6
+        },
+        "distance_mm": 10482.5,
+        "fast_seconds": 5.3
+      }
+    },
+    {
+      "config": "segment140",
+      "route": "right_route",
+      "time_s": 96.702,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 967,
+          "median_mm_s": 89.2,
+          "p95_mm_s": 225.7,
+          "max_mm_s": 311.0
+        },
+        "straight": {
+          "samples": 391,
+          "median_mm_s": 138.2,
+          "p95_mm_s": 311.0,
+          "max_mm_s": 311.0
+        },
+        "curves": {
+          "samples": 425,
+          "median_mm_s": 76.2,
+          "p95_mm_s": 92.0,
+          "max_mm_s": 114.5
+        },
+        "distance_mm": 10482.5,
+        "fast_seconds": 5.9
+      }
+    },
+    {
+      "config": "shared_anchor",
+      "route": "left_route",
+      "time_s": 100.902,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 1009,
+          "median_mm_s": 89.3,
+          "p95_mm_s": 172.8,
+          "max_mm_s": 272.3
+        },
+        "straight": {
+          "samples": 418,
+          "median_mm_s": 139.8,
+          "p95_mm_s": 187.6,
+          "max_mm_s": 272.3
+        },
+        "curves": {
+          "samples": 434,
+          "median_mm_s": 76.6,
+          "p95_mm_s": 91.3,
+          "max_mm_s": 119.7
+        },
+        "distance_mm": 10480.8,
+        "fast_seconds": 1.6
+      }
+    },
+    {
+      "config": "shared_anchor",
+      "route": "right_route",
+      "time_s": 96.902,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 969,
+          "median_mm_s": 87.9,
+          "p95_mm_s": 226.7,
+          "max_mm_s": 311.0
+        },
+        "straight": {
+          "samples": 383,
+          "median_mm_s": 138.2,
+          "p95_mm_s": 311.0,
+          "max_mm_s": 311.0
+        },
+        "curves": {
+          "samples": 421,
+          "median_mm_s": 75.8,
+          "p95_mm_s": 91.1,
+          "max_mm_s": 113.2
+        },
+        "distance_mm": 10481.7,
+        "fast_seconds": 5.6
+      }
+    },
+    {
+      "config": "segment140_strict",
+      "route": "left_route",
+      "time_s": 101.002,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 1010,
+          "median_mm_s": 86.4,
+          "p95_mm_s": 203.9,
+          "max_mm_s": 299.6
+        },
+        "straight": {
+          "samples": 387,
+          "median_mm_s": 138.2,
+          "p95_mm_s": 249.6,
+          "max_mm_s": 299.6
+        },
+        "curves": {
+          "samples": 467,
+          "median_mm_s": 75.7,
+          "p95_mm_s": 93.2,
+          "max_mm_s": 116.6
+        },
+        "distance_mm": 10482.5,
+        "fast_seconds": 5.3
+      }
+    },
+    {
+      "config": "segment140_strict",
+      "route": "right_route",
+      "time_s": 96.702,
+      "ok": true,
+      "speed": {
+        "forward": {
+          "samples": 967,
+          "median_mm_s": 89.2,
+          "p95_mm_s": 225.7,
+          "max_mm_s": 311.0
+        },
+        "straight": {
+          "samples": 391,
+          "median_mm_s": 138.2,
+          "p95_mm_s": 311.0,
+          "max_mm_s": 311.0
+        },
+        "curves": {
+          "samples": 425,
+          "median_mm_s": 76.2,
+          "p95_mm_s": 92.0,
+          "max_mm_s": 114.5
+        },
+        "distance_mm": 10482.5,
+        "fast_seconds": 5.9
+      }
+    }
+  ],
+  "paired_success_time_s": {
+    "measured/left_route": {
+      "n": 36,
+      "median_new_minus_old_s": -1.1
+    },
+    "measured/right_route": {
+      "n": 35,
+      "median_new_minus_old_s": -0.5
+    },
+    "subtle/left_route": {
+      "n": 30,
+      "median_new_minus_old_s": -1.15
+    },
+    "subtle/right_route": {
+      "n": 36,
+      "median_new_minus_old_s": -0.05
+    },
+    "start/right_route": {
+      "n": 42,
+      "median_new_minus_old_s": 0.0
+    },
+    "mixed/left_route": {
+      "n": 23,
+      "median_new_minus_old_s": 0.0
+    },
+    "mixed/right_route": {
+      "n": 24,
+      "median_new_minus_old_s": 0.0
+    }
+  }
+}
