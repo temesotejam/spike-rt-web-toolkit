@@ -16,6 +16,8 @@
  * Thresholds are provisional; no map coordinates are controller inputs. */
 typedef struct {
     float reference_deg;
+    float last_wrapped_deg;
+    float continuous_deg;
     uint8_t initial_count;
     uint8_t stable_ticks;
     bool final_armed;
@@ -29,6 +31,8 @@ static inline void route_corner_init(route_corner_detector_t *d, float yaw_deg)
 {
     *d = (route_corner_detector_t){0};
     d->reference_deg = yaw_deg;
+    d->last_wrapped_deg = yaw_deg;
+    d->continuous_deg = yaw_deg;
 }
 
 static inline route_corner_output_t route_corner_update(
@@ -36,6 +40,13 @@ static inline route_corner_output_t route_corner_update(
     float yaw_deg, float yaw_rate_dps, bool line_visible, bool recovery)
 {
     route_corner_output_t out = {false,false};
+    if (!isfinite(yaw_deg)) return out;
+    float step = yaw_deg - d->last_wrapped_deg;
+    while (step > 180.0f) step -= 360.0f;
+    while (step < -180.0f) step += 360.0f;
+    d->continuous_deg += step;
+    d->last_wrapped_deg = yaw_deg;
+    yaw_deg = d->continuous_deg;
     if (state != ROUTE_SEQ_WAIT_SECOND_90 &&
         state != ROUTE_SEQ_WAIT_FINAL_90) return out;
     if (state == ROUTE_SEQ_WAIT_FINAL_90 && !d->final_armed) {
