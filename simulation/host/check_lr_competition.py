@@ -80,7 +80,9 @@ def run(exe,raster,route,name,case):
  t0=int(abs_t[1])-1000*int(rel_t[1]) if abs_t and rel_t else tr[0,0]
  observer=re.search(r'DIST observer eligible=(\d+) valid=(\d+) near=(\d+) applied=(\d+) boost=(\d+)',log)
  observation=dict(zip(('eligible','valid','near','applied','boost'),map(int,observer.groups()))) if observer else None
- return dict(observer=observation,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
+ temporal_log=re.search(r'TEMP observer tracking=(\d+) valid=(\d+) borrowed=(\d+) restart=(\d+) gyro=(\d+) heading=(\d+)',log)
+ temporal=dict(zip(('tracking','valid','borrowed','restart','gyro','heading'),map(int,temporal_log.groups()))) if temporal_log else None
+ return dict(observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
 def go(cfg,out,cases,workers=8):
  routes=list(WP);rasters=list(RASTERS)
  results={k:{r:{s:{} for s in routes} for r in rasters} for k in cfg}

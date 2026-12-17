@@ -1,0 +1,12 @@
+# Time-extended line-distance observer (screen only)
+
+Main pinned to e7d70c86909f0ef0b026214d0fc62ec1e8077c19; production source undisturbed. Compare the previous blend050_speed40 experimental controller with a temporary firmware build that propagates local signed offset hypotheses using encoder travel and fused gyro/encoder yaw. No course coordinates enter this prediction. Model assumptions: 20 mm stripe, 24 mm sensor centers, 35 mm forward sensor offset, locally straight line. Positive offset right; positive yaw left. 13 initial angle hypotheses -12 to +12 degrees; shift each range by ds*sin(midpoint relative heading)+35*(sin(new relative heading)-sin(old relative heading)); add uncertainty, intersect with observed possible offsets. Reset on gate exit, side changes, inconsistent/no usable optical observation, implausible motion, 150 mm travel or 1.5 s. Do not modify crossing, lost line recovery, blue or junction logic. Only narrow time-derived ranges can supplement ambiguous instantaneous observations. Existing bounded boost is unchanged.
+
+Local unit test: stationary ambiguous observation does not invent position; consistent geometry propagation, reset and invalid input tests passed. Initial full-route screen (six candidates x ten conditions = 60 runs): all 60 passed using original strict route criteria. temporal025 median 100.102s vs previous blend050_speed40 100.702s (same ten conditions; nominal L 100.3025s, R 99.8025s); borrowed feedback on 257 ticks across ten trials. This is only a screening result. Synthetic trajectory study (independent fractional offsets, assumed noise 0,2,5 normalized-reflection units, assumed sensor-shape widths and small odometry perturbations) shows serious erroneous time-derived estimates at noise=5: single model only 149/342 borrowed estimates within 3mm; ensemble 325/577. These are not hardware error rates. Do not promote either to main; require recent reliable observation/anchor and additional verification before hardware. No empirical spatial sweep yet.
+
+Reproduce:
+```sh
+cc -std=c11 -O2 -I simulation/host simulation/host/test_route_temporal_observer.c -lm -o /tmp/test_temporal && /tmp/test_temporal
+python simulation/host/test_temporal_observer_trajectory.py --output output/temporal_trajectory.json
+python simulation/host/test_temporal_distance_control.py --app /path/to/main/apps/assignments/PID_Line_Tracer_V2_G_Field --output output/temporal_screen.json --mode screen --configs blend050_speed40 temporal025 temporal050 temporal_ensemble025 temporal_ensemble050 temporal_heading025
+```

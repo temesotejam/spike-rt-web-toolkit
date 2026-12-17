@@ -1,0 +1,822 @@
+{
+  "base_main": "e7d70c86909f0ef0b026214d0fc62ec1e8077c19",
+  "baseline_simulation": "77e4487523fae284b6e11926eddb6e8933648b09",
+  "stage": "screen only; not promoted to hardware",
+  "screen": {
+    "blend050_speed40": {
+      "pass": 10,
+      "total": 10,
+      "median_s": 100.702,
+      "nominal": [
+        {
+          "config": "blend050_speed40",
+          "profile": "default_824_721",
+          "route": "left_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 4135,
+            "valid": 60,
+            "near": 3924,
+            "applied": 60,
+            "boost": 855
+          },
+          "temporal": null,
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 100.702,
+          "line": 4.0,
+          "ordered": 7.824,
+          "hits": 9,
+          "lap": 1.198,
+          "reason": "",
+          "max_motor": 357.924,
+          "progress": 1.0
+        },
+        {
+          "config": "blend050_speed40",
+          "profile": "default_824_721",
+          "route": "right_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 3795,
+            "valid": 50,
+            "near": 3579,
+            "applied": 50,
+            "boost": 588
+          },
+          "temporal": null,
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 99.602,
+          "line": 4.0,
+          "ordered": 9.149,
+          "hits": 9,
+          "lap": 1.193,
+          "reason": "",
+          "max_motor": 405.0,
+          "progress": 1.0
+        }
+      ],
+      "temporal_counts": null,
+      "failures": []
+    },
+    "temporal025": {
+      "pass": 10,
+      "total": 10,
+      "median_s": 100.102,
+      "nominal": [
+        {
+          "config": "temporal025",
+          "profile": "default_824_721",
+          "route": "left_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 4227,
+            "valid": 60,
+            "near": 4013,
+            "applied": 60,
+            "boost": 852
+          },
+          "temporal": {
+            "tracking": 4033,
+            "valid": 28,
+            "borrowed": 24,
+            "restart": 78,
+            "gyro": 4225,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 100.302,
+          "line": 4.0,
+          "ordered": 7.78,
+          "hits": 9,
+          "lap": 1.199,
+          "reason": "",
+          "max_motor": 357.931,
+          "progress": 1.0
+        },
+        {
+          "config": "temporal025",
+          "profile": "default_824_721",
+          "route": "right_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 3885,
+            "valid": 61,
+            "near": 3689,
+            "applied": 61,
+            "boost": 562
+          },
+          "temporal": {
+            "tracking": 3698,
+            "valid": 36,
+            "borrowed": 32,
+            "restart": 83,
+            "gyro": 3885,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 99.802,
+          "line": 4.0,
+          "ordered": 9.942,
+          "hits": 9,
+          "lap": 1.196,
+          "reason": "",
+          "max_motor": 405.0,
+          "progress": 1.0
+        }
+      ],
+      "temporal_counts": {
+        "tracking": 38098,
+        "valid": 293,
+        "borrowed": 257,
+        "restart": 827,
+        "gyro": 40055,
+        "heading": 0
+      },
+      "failures": []
+    },
+    "temporal050": {
+      "pass": 10,
+      "total": 10,
+      "median_s": 100.702,
+      "nominal": [
+        {
+          "config": "temporal050",
+          "profile": "default_824_721",
+          "route": "left_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 4135,
+            "valid": 29,
+            "near": 3968,
+            "applied": 29,
+            "boost": 851
+          },
+          "temporal": {
+            "tracking": 3975,
+            "valid": 60,
+            "borrowed": 60,
+            "restart": 76,
+            "gyro": 4133,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 103.902,
+          "line": 4.0,
+          "ordered": 6.909,
+          "hits": 9,
+          "lap": 1.197,
+          "reason": "",
+          "max_motor": 352.507,
+          "progress": 1.0
+        },
+        {
+          "config": "temporal050",
+          "profile": "default_824_721",
+          "route": "right_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 3805,
+            "valid": 48,
+            "near": 3597,
+            "applied": 48,
+            "boost": 566
+          },
+          "temporal": {
+            "tracking": 3611,
+            "valid": 35,
+            "borrowed": 28,
+            "restart": 82,
+            "gyro": 3805,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 99.602,
+          "line": 4.0,
+          "ordered": 10.364,
+          "hits": 9,
+          "lap": 1.196,
+          "reason": "",
+          "max_motor": 405.0,
+          "progress": 1.0
+        }
+      ],
+      "temporal_counts": {
+        "tracking": 37990,
+        "valid": 344,
+        "borrowed": 296,
+        "restart": 826,
+        "gyro": 39755,
+        "heading": 0
+      },
+      "failures": []
+    },
+    "temporal_ensemble025": {
+      "pass": 10,
+      "total": 10,
+      "median_s": 100.75200000000001,
+      "nominal": [
+        {
+          "config": "temporal_ensemble025",
+          "profile": "default_824_721",
+          "route": "left_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 4200,
+            "valid": 52,
+            "near": 3973,
+            "applied": 52,
+            "boost": 856
+          },
+          "temporal": {
+            "tracking": 4005,
+            "valid": 26,
+            "borrowed": 22,
+            "restart": 82,
+            "gyro": 4198,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 101.202,
+          "line": 4.0,
+          "ordered": 7.819,
+          "hits": 9,
+          "lap": 1.198,
+          "reason": "",
+          "max_motor": 357.941,
+          "progress": 1.0
+        },
+        {
+          "config": "temporal_ensemble025",
+          "profile": "default_824_721",
+          "route": "right_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 3740,
+            "valid": 67,
+            "near": 3512,
+            "applied": 67,
+            "boost": 580
+          },
+          "temporal": {
+            "tracking": 3554,
+            "valid": 32,
+            "borrowed": 15,
+            "restart": 81,
+            "gyro": 3740,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 100.002,
+          "line": 4.0,
+          "ordered": 9.414,
+          "hits": 9,
+          "lap": 1.194,
+          "reason": "",
+          "max_motor": 405.0,
+          "progress": 1.0
+        }
+      ],
+      "temporal_counts": {
+        "tracking": 37774,
+        "valid": 212,
+        "borrowed": 103,
+        "restart": 796,
+        "gyro": 39519,
+        "heading": 0
+      },
+      "failures": []
+    },
+    "temporal_ensemble050": {
+      "pass": 10,
+      "total": 10,
+      "median_s": 102.30199999999999,
+      "nominal": [
+        {
+          "config": "temporal_ensemble050",
+          "profile": "default_824_721",
+          "route": "left_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 4083,
+            "valid": 46,
+            "near": 3895,
+            "applied": 46,
+            "boost": 854
+          },
+          "temporal": {
+            "tracking": 3922,
+            "valid": 15,
+            "borrowed": 12,
+            "restart": 86,
+            "gyro": 4081,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 105.102,
+          "line": 4.0,
+          "ordered": 8.36,
+          "hits": 9,
+          "lap": 1.197,
+          "reason": "",
+          "max_motor": 345.023,
+          "progress": 1.0
+        },
+        {
+          "config": "temporal_ensemble050",
+          "profile": "default_824_721",
+          "route": "right_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 3759,
+            "valid": 50,
+            "near": 3564,
+            "applied": 50,
+            "boost": 572
+          },
+          "temporal": {
+            "tracking": 3586,
+            "valid": 25,
+            "borrowed": 13,
+            "restart": 78,
+            "gyro": 3759,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 99.902,
+          "line": 4.0,
+          "ordered": 9.054,
+          "hits": 9,
+          "lap": 1.193,
+          "reason": "",
+          "max_motor": 405.0,
+          "progress": 1.0
+        }
+      ],
+      "temporal_counts": {
+        "tracking": 37705,
+        "valid": 179,
+        "borrowed": 75,
+        "restart": 799,
+        "gyro": 39481,
+        "heading": 0
+      },
+      "failures": []
+    },
+    "temporal_heading025": {
+      "pass": 10,
+      "total": 10,
+      "median_s": 100.452,
+      "nominal": [
+        {
+          "config": "temporal_heading025",
+          "profile": "default_824_721",
+          "route": "left_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 4227,
+            "valid": 60,
+            "near": 4013,
+            "applied": 60,
+            "boost": 852
+          },
+          "temporal": {
+            "tracking": 4033,
+            "valid": 28,
+            "borrowed": 24,
+            "restart": 78,
+            "gyro": 4225,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 100.302,
+          "line": 4.0,
+          "ordered": 7.78,
+          "hits": 9,
+          "lap": 1.199,
+          "reason": "",
+          "max_motor": 357.931,
+          "progress": 1.0
+        },
+        {
+          "config": "temporal_heading025",
+          "profile": "default_824_721",
+          "route": "right_route",
+          "start": "nominal",
+          "observer": {
+            "eligible": 3885,
+            "valid": 61,
+            "near": 3689,
+            "applied": 61,
+            "boost": 562
+          },
+          "temporal": {
+            "tracking": 3698,
+            "valid": 36,
+            "borrowed": 32,
+            "restart": 83,
+            "gyro": 3885,
+            "heading": 0
+          },
+          "ok": true,
+          "events": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "sound": true,
+          "goal": true,
+          "time": 99.802,
+          "line": 4.0,
+          "ordered": 9.942,
+          "hits": 9,
+          "lap": 1.196,
+          "reason": "",
+          "max_motor": 405.0,
+          "progress": 1.0
+        }
+      ],
+      "temporal_counts": {
+        "tracking": 38194,
+        "valid": 273,
+        "borrowed": 237,
+        "restart": 818,
+        "gyro": 40096,
+        "heading": 5
+      },
+      "failures": []
+    }
+  },
+  "trajectory_synthetic": [
+    {
+      "optics_sigma_mm": 2.5,
+      "noise_std": 0,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 72,
+      "tracking": 4131,
+      "valid": 60,
+      "borrowed": 0,
+      "borrowed_within3": 0,
+      "borrowed_interval_contains": 0,
+      "borrowed_mae_mm": null
+    },
+    {
+      "optics_sigma_mm": 2.5,
+      "noise_std": 0,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 72,
+      "tracking": 4131,
+      "valid": 75,
+      "borrowed": 17,
+      "borrowed_within3": 17,
+      "borrowed_interval_contains": 17,
+      "borrowed_mae_mm": 0.367
+    },
+    {
+      "optics_sigma_mm": 2.5,
+      "noise_std": 2,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 91,
+      "tracking": 4376,
+      "valid": 94,
+      "borrowed": 14,
+      "borrowed_within3": 13,
+      "borrowed_interval_contains": 13,
+      "borrowed_mae_mm": 1.935
+    },
+    {
+      "optics_sigma_mm": 2.5,
+      "noise_std": 2,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 91,
+      "tracking": 4376,
+      "valid": 65,
+      "borrowed": 11,
+      "borrowed_within3": 11,
+      "borrowed_interval_contains": 11,
+      "borrowed_mae_mm": 0.36
+    },
+    {
+      "optics_sigma_mm": 2.5,
+      "noise_std": 5,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 219,
+      "tracking": 4036,
+      "valid": 176,
+      "borrowed": 114,
+      "borrowed_within3": 34,
+      "borrowed_interval_contains": 31,
+      "borrowed_mae_mm": 12.646
+    },
+    {
+      "optics_sigma_mm": 2.5,
+      "noise_std": 5,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 219,
+      "tracking": 4057,
+      "valid": 204,
+      "borrowed": 125,
+      "borrowed_within3": 81,
+      "borrowed_interval_contains": 81,
+      "borrowed_mae_mm": 6.679
+    },
+    {
+      "optics_sigma_mm": 3.5,
+      "noise_std": 0,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 244,
+      "tracking": 4272,
+      "valid": 210,
+      "borrowed": 0,
+      "borrowed_within3": 0,
+      "borrowed_interval_contains": 0,
+      "borrowed_mae_mm": null
+    },
+    {
+      "optics_sigma_mm": 3.5,
+      "noise_std": 0,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 244,
+      "tracking": 4272,
+      "valid": 213,
+      "borrowed": 11,
+      "borrowed_within3": 11,
+      "borrowed_interval_contains": 11,
+      "borrowed_mae_mm": 0.142
+    },
+    {
+      "optics_sigma_mm": 3.5,
+      "noise_std": 2,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 212,
+      "tracking": 4364,
+      "valid": 180,
+      "borrowed": 4,
+      "borrowed_within3": 4,
+      "borrowed_interval_contains": 4,
+      "borrowed_mae_mm": 0.302
+    },
+    {
+      "optics_sigma_mm": 3.5,
+      "noise_std": 2,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 212,
+      "tracking": 4355,
+      "valid": 127,
+      "borrowed": 8,
+      "borrowed_within3": 8,
+      "borrowed_interval_contains": 8,
+      "borrowed_mae_mm": 0.166
+    },
+    {
+      "optics_sigma_mm": 3.5,
+      "noise_std": 5,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 168,
+      "tracking": 3914,
+      "valid": 200,
+      "borrowed": 131,
+      "borrowed_within3": 26,
+      "borrowed_interval_contains": 25,
+      "borrowed_mae_mm": 13.44
+    },
+    {
+      "optics_sigma_mm": 3.5,
+      "noise_std": 5,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 168,
+      "tracking": 3938,
+      "valid": 280,
+      "borrowed": 204,
+      "borrowed_within3": 75,
+      "borrowed_interval_contains": 75,
+      "borrowed_mae_mm": 10.274
+    },
+    {
+      "optics_sigma_mm": 4.5,
+      "noise_std": 0,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 507,
+      "tracking": 4288,
+      "valid": 514,
+      "borrowed": 44,
+      "borrowed_within3": 44,
+      "borrowed_interval_contains": 44,
+      "borrowed_mae_mm": 0.71
+    },
+    {
+      "optics_sigma_mm": 4.5,
+      "noise_std": 0,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 507,
+      "tracking": 4290,
+      "valid": 472,
+      "borrowed": 47,
+      "borrowed_within3": 47,
+      "borrowed_interval_contains": 47,
+      "borrowed_mae_mm": 0.388
+    },
+    {
+      "optics_sigma_mm": 4.5,
+      "noise_std": 2,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 388,
+      "tracking": 4258,
+      "valid": 393,
+      "borrowed": 79,
+      "borrowed_within3": 79,
+      "borrowed_interval_contains": 79,
+      "borrowed_mae_mm": 0.43
+    },
+    {
+      "optics_sigma_mm": 4.5,
+      "noise_std": 2,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 388,
+      "tracking": 4259,
+      "valid": 318,
+      "borrowed": 78,
+      "borrowed_within3": 78,
+      "borrowed_interval_contains": 78,
+      "borrowed_mae_mm": 0.329
+    },
+    {
+      "optics_sigma_mm": 4.5,
+      "noise_std": 5,
+      "temporal_model": "single",
+      "ticks": 4800,
+      "instant": 357,
+      "tracking": 4031,
+      "valid": 214,
+      "borrowed": 97,
+      "borrowed_within3": 89,
+      "borrowed_interval_contains": 83,
+      "borrowed_mae_mm": 1.926
+    },
+    {
+      "optics_sigma_mm": 4.5,
+      "noise_std": 5,
+      "temporal_model": "ensemble",
+      "ticks": 4800,
+      "instant": 357,
+      "tracking": 4084,
+      "valid": 406,
+      "borrowed": 248,
+      "borrowed_within3": 169,
+      "borrowed_interval_contains": 169,
+      "borrowed_mae_mm": 4.231
+    }
+  ]
+}
