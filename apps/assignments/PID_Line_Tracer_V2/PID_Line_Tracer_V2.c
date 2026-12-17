@@ -127,6 +127,16 @@
 #endif
 #include "route_edge_mapping.h"
 #include "route_edge_crossing.h"
+#include "route_cross_reacquire.h"
+#ifndef ROUTE_CROSS_SECOND_GAP_US
+#define ROUTE_CROSS_SECOND_GAP_US ROUTE_CROSS_GAP_US
+#endif
+#ifndef ROUTE_CROSS_FINAL_GAP_US
+#define ROUTE_CROSS_FINAL_GAP_US ROUTE_CROSS_GAP_US
+#endif
+#ifndef ROUTE_PARTIAL_MIN_HOLD_US
+#define ROUTE_PARTIAL_MIN_HOLD_US 0U
+#endif
 #ifndef ROUTE_CROSS_BIAS_DPS
 #define ROUTE_CROSS_BIAS_DPS 35.0f
 #endif
@@ -2865,9 +2875,14 @@ void Main(intptr_t exinf)
                         (unsigned long)((now_hrt-run_start_hrt)/1000U), retarget ? 1 : 0,
                         (long)normalized_left, (long)normalized_right);
                     if (ROUTE_PARTIAL_34 && (event.event_number == 3 || event.event_number == 4)) {
-                        route_partial = event.event_number == 3;
-                        route_partial_start = now_hrt;
-                        route_partial_sign = route_active_right_boundary(true,event.edge) ? 1.0f : -1.0f;
+                        if (event.event_number == 3) {
+                            route_partial = true;
+                            route_partial_start = now_hrt;
+                            route_partial_sign = route_active_right_boundary(true,event.edge) ? 1.0f : -1.0f;
+                        } else {
+                            route_partial = route_partial_continue(route_partial, now_hrt,
+                                route_partial_start, ROUTE_PARTIAL_MIN_HOLD_US);
+                        }
                         syslog(LOG_NOTICE,"ROUTE partial event=%u",(unsigned)event.event_number);
                     } else if (ROUTE_MERGE_34 && (event.event_number == 3 || event.event_number == 4)) {
                         /* Keep the acquired edge; the two logical toggles cancel.
@@ -2920,7 +2935,11 @@ void Main(intptr_t exinf)
                 }
             }
             if (route_cross.status == EDGE_CROSSING) {
-                route_bias = edge_cross_update(&route_cross, now_hrt, odometry.distance_mm, normalized_left, normalized_right, visible && !recovery, ROUTE_CROSS_TIMEOUT_US, ROUTE_CROSS_MAX_MM, ROUTE_CROSS_BIAS_DPS);
+                const uint32_t gap_us = route_cross_gap_for_state(route_seq.state,
+                    ROUTE_CROSS_GAP_US, ROUTE_CROSS_SECOND_GAP_US, ROUTE_CROSS_FINAL_GAP_US);
+                route_bias = edge_cross_update_gap(&route_cross, now_hrt, odometry.distance_mm,
+                    normalized_left, normalized_right, visible && !recovery, ROUTE_CROSS_TIMEOUT_US,
+                    ROUTE_CROSS_MAX_MM, ROUTE_CROSS_BIAS_DPS, gap_us);
                 if (route_cross.status == EDGE_ACQUIRED) {
                     active_right_boundary = route_cross.target_right;
                     route_settling = true;

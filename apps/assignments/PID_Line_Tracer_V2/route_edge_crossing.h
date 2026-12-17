@@ -13,7 +13,7 @@ static inline void edge_cross_start(edge_crossing_t *c,bool target_right,uint32_
 }
 /* Positive steering turns right. Moving to the right edge requires rightward motion.
  * Caller retains line feedback and recovery; this is only a bounded assist. */
-static inline float edge_cross_update(edge_crossing_t *c,uint32_t now,float distance_mm,float b,float d,bool line_visible,uint32_t timeout_us,float max_mm,float bias_dps){
+static inline float edge_cross_update_gap(edge_crossing_t *c,uint32_t now,float distance_mm,float b,float d,bool line_visible,uint32_t timeout_us,float max_mm,float bias_dps,uint32_t gap_us){
  if(c->status!=EDGE_CROSSING)return 0;
  if(!isfinite(b)||!isfinite(d)||!isfinite(distance_mm)||!isfinite(c->start_mm)||!isfinite(bias_dps)||!isfinite(max_mm)||(uint32_t)(now-c->start_us)>=timeout_us||fabsf(distance_mm-c->start_mm)>=max_mm){c->status=EDGE_FAILED;return 0;}
  if (!line_visible) {
@@ -22,12 +22,8 @@ static inline float edge_cross_update(edge_crossing_t *c,uint32_t now,float dist
     /* Release the crossing assist while the line is unobservable.
      * The caller's ordinary line-loss logic remains active, and the
      * original total crossing time/travel limits are never restarted. */
-#if ROUTE_CROSS_GAP_US > 0
-    if ((uint32_t)(now-c->gap_start_us)>=ROUTE_CROSS_GAP_US)
+    if ((uint32_t)(now-c->gap_start_us)>=gap_us)
         c->status=EDGE_FAILED;
-#else
-    c->status=EDGE_FAILED;
-#endif
     return 0;
  }
  c->in_gap=false;
@@ -37,5 +33,9 @@ static inline float edge_cross_update(edge_crossing_t *c,uint32_t now,float dist
  float contrast=c->target_right?d-b:b-d;
  float scale=fmaxf(0.2f,fminf(1.0f,(100.0f-contrast)/100.0f));
  return (c->target_right?1.0f:-1.0f)*fabsf(bias_dps)*scale;
+}
+/* Compatibility wrapper for the ordinary fixed-gap caller and tests. */
+static inline float edge_cross_update(edge_crossing_t *c,uint32_t now,float distance_mm,float b,float d,bool line_visible,uint32_t timeout_us,float max_mm,float bias_dps){
+ return edge_cross_update_gap(c,now,distance_mm,b,d,line_visible,timeout_us,max_mm,bias_dps,ROUTE_CROSS_GAP_US);
 }
 #endif

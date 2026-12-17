@@ -155,3 +155,47 @@ and fresh_18 regress, and fresh_15/21 still fail. The new gate parameters
 have not been tuned against these fresh outcomes. This is provisional
 simulated robustness, not a measured hardware success probability.
 Do not select a candidate based on known scenario or promote to main.
+
+## R-course scoped crossing reacquisition and minimum entry pulse (2026-12-17)
+
+The opt-in `branch_reacquire` candidate retains `branch_distance_exit` and adds:
+
+- `ROUTE_CROSS_SECOND_GAP_US=300000U` after event 2 and
+  `ROUTE_CROSS_FINAL_GAP_US=200000U` after event 8 (ordinary first and other
+  crossings remain at 100 ms in this candidate). The gap is only a finite
+  wait for a fresh visible observation: crossing bias is zero while the
+  line is invisible/recovery active, the ordinary recovery controller
+  remains active, the three-sample edge confirmation is unchanged, and
+  the original 1.5 s / 100 mm crossing bounds are never restarted.
+- `ROUTE_PARTIAL_MIN_HOLD_US=60000U`: if event 4 arrives less than 60 ms
+  after event 3, retain an **already active** event-3 pulse in its original
+  direction. Do not restart its timer or revive a stopped pulse. The existing
+  maximum 350 ms, visibility, recovery and both-dark gates still terminate
+  steering. This addresses the very short blue-to-black transition.
+- Default macros retain the old behavior; the ordinary crossing API is
+  preserved. New unit tests cover state-dependent gaps, timer wrap,
+  confirmation reset, original crossing limits and non-restarting pulse.
+  The validation summary now includes the earlier 24-case recheck and the
+  new 24-case holdout explicitly.
+
+Parameters were pinned using the previous 98 scenarios. The new separate
+24-case set (seed 20261220, `route_reacquire_holdout.json`) was generated before
+evaluating this fixed configuration, and is reported without a pass-count
+gate. Nine builds run the original 74 cases, four run the 24 earlier combined
+recheck cases, and three run the new 24 scenarios: 834 closed-loop runs plus
+seven C unit tests.
+
+| Candidate | Original 74 | Earlier 24 | Known 98 | New 24 | Total 122 |
+|---|---:|---:|---:|---:|---:|
+| branch_adaptive_exit | 65/74 | 21/24 | 86/98 | 18/24 | 104/122 |
+| branch_distance_exit | 70/74 | 20/24 | 90/98 | 18/24 | 108/122 |
+| branch_reacquire | 72/74 | 22/24 | 94/98 | 20/24 | **114/122** |
+
+Compared to the distance-exit candidate, all 108 previously passing
+conditions are retained, including all 18 previously passing new scenarios.
+New passes: combined_01, combined_11, fresh_16, fresh_18, new_16, new_20.
+Nominal duration stays 119.903 s. Remaining known failures: footprint1,
+fresh_15, unseen_07 and fresh_21. New-set failures: new_02, new_05, new_13,
+new_21. This establishes observed simulator robustness, not a measured
+hardware success probability. No map coordinates enter the firmware.
+Do not promote to main or assume physical robot readiness.

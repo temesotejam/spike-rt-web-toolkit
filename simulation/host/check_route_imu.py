@@ -42,6 +42,8 @@ ADAPTIVE_EXIT = dict(ADAPTIVE, ROUTE_LAP_ARM_ON_BLUE="1", ROUTE_LAP_MIN_DEG="250
 PARTIAL = dict(ADAPTIVE_EXIT, ROUTE_PARTIAL_FINAL_REJOIN="1")
 DISTANCE_EXIT = dict(PARTIAL, ROUTE_DISTANCE_SWITCH="1", ROUTE_LAP_EXIT_LEFT_GATE="1",
                      ROUTE_CORNER_FIRST_REF_MIN_DEG="80.0f")
+REACQUIRE = dict(DISTANCE_EXIT, ROUTE_CROSS_SECOND_GAP_US="300000U",
+                 ROUTE_CROSS_FINAL_GAP_US="200000U", ROUTE_PARTIAL_MIN_HOLD_US="60000U")
 CANDIDATES = {
     "branch_rejoin_encoder": REJOIN,
     "branch_rejoin_fused50": dict(REJOIN, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f"),
@@ -51,6 +53,7 @@ CANDIDATES = {
     "branch_adaptive_exit": ADAPTIVE_EXIT,
     "branch_partial_rejoin": PARTIAL,
     "branch_distance_exit": DISTANCE_EXIT,
+    "branch_reacquire": REACQUIRE,
 }
 
 GEOMETRY = {
@@ -104,7 +107,9 @@ COMPOUND = json.loads((HOST / "route_compound_cases.json").read_text())
 MATRICES = {"geometry": GEOMETRY, "extra_geometry": HOLDOUT, "plant": PLANT, "gyro": GYRO,
             "compound_recheck": COMPOUND["recheck"], "compound_holdout": COMPOUND["holdout"]}
 FRESH_HOLDOUT = json.loads((HOST / "route_followup_holdout.json").read_text())["cases"]
-FRESH_CANDIDATES = ("branch_adaptive_exit", "branch_partial_rejoin", "branch_distance_exit")
+FRESH_CANDIDATES = ("branch_adaptive_exit", "branch_partial_rejoin", "branch_distance_exit", "branch_reacquire")
+NEW_HOLDOUT = json.loads((HOST / "route_reacquire_holdout.json").read_text())["cases"]
+NEW_CANDIDATES = ("branch_adaptive_exit", "branch_distance_exit", "branch_reacquire")
 HOST_DEFAULTS = {"HOST_TEST_ROUTE": "right_route", "HOST_START_WAIT_US": "1500000",
                  "HOST_SENSOR_CENTER_SPACING_MM": "24", "HOST_SENSOR_FOOTPRINT_PX": "3",
                  "HOST_START_LATERAL_MM": "0", "HOST_START_HEADING_DEG": "0"}
@@ -146,7 +151,8 @@ def main():
         inc = Path(tmp)
         prepare_headers(inc)
         for test in ("test_route_heading_fusion", "test_route_branch_assist", "test_route_lap_exit",
-                     "test_route_partial_rejoin", "test_route_distance_switch", "test_route_corner_reference"):
+                     "test_route_partial_rejoin", "test_route_distance_switch", "test_route_corner_reference",
+                     "test_route_cross_reacquire"):
             unit = inc / test
             subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
                             str(HOST / (test + ".c")), "-lm", "-o", str(unit)], check=True)
@@ -181,6 +187,8 @@ def main():
         jobs = [(label, name, perturb) for label in CANDIDATES for name, perturb in scenarios.items()]
         assert not (scenarios.keys() & FRESH_HOLDOUT.keys())
         jobs += [(label, name, perturb) for label in FRESH_CANDIDATES for name, perturb in FRESH_HOLDOUT.items()]
+        assert not ((scenarios.keys() | FRESH_HOLDOUT.keys()) & NEW_HOLDOUT.keys())
+        jobs += [(label, name, perturb) for label in NEW_CANDIDATES for name, perturb in NEW_HOLDOUT.items()]
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
             for label, name, row in pool.map(run, jobs):
                 results[label][name] = row
@@ -196,6 +204,14 @@ def main():
                 "failures": [name for name in matrix if not rows[name]["strict_pass"]],
             } for matrix_name, matrix in MATRICES.items()
         }
+        for matrix_name, matrix in (("followup_recheck", FRESH_HOLDOUT),
+                                    ("reacquire_new_holdout", NEW_HOLDOUT)):
+            if matrix.keys() <= rows.keys():
+                summary[label][matrix_name] = {
+                    "passes": sum(rows[name]["strict_pass"] for name in matrix),
+                    "cases": len(matrix),
+                    "failures": [name for name in matrix if not rows[name]["strict_pass"]],
+                }
     report = dict(host_defaults=HOST_DEFAULTS, candidates=CANDIDATES, summary=summary, results=results)
     (output / "r_course_imu_validation.json").write_text(json.dumps(report, indent=2) + "\n")
     print("R COURSE IMU VALIDATION", json.dumps(summary, indent=2))
@@ -253,8 +269,16 @@ def main():
     for name in GYRO:
         if name.startswith("gyro_dropout"):
             assert distance[name]["heading_sources"] == ["imu_fused", "encoder", "imu_fused"], name
-    # The new 24 scenarios are observed only after candidate parameters
-    # are pinned; report without imposing a pass-count threshold.
+    # Prior fresh observations are now recheck cases. No pass threshold on
+    # new seed 20261220: disclose both improvements and regressions.
+    reacquire = results["branch_reacquire"]
+    known = scenarios.keys() | FRESH_HOLDOUT.keys()
+    for name in known:
+        assert not distance[name]["strict_pass"] or reacquire[name]["strict_pass"], name
+    assert sum(reacquire[name]["strict_pass"] for name in known) >= 94
+    assert all(reacquire[name]["strict_pass"] for name in
+               ("combined_01", "combined_11", "fresh_16", "fresh_18"))
+    assert reacquire["nominal"]["metrics"]["duration_s"] <= distance["nominal"]["metrics"]["duration_s"]
 
 if __name__ == "__main__":
     main()
