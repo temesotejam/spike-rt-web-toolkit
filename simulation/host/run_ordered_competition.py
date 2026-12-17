@@ -105,6 +105,30 @@ def main():
             (sx + row[1] / MM_PER_PX, sy - row[2] / MM_PER_PX)
             for row in traces
         ]
+        # Host trace clock is absolute; route event clock is relative to RUN.
+        # Record exact absolute timestamps in firmware before mapping events.
+        import re
+        event_positions = []
+        event_image = Image.open(image_path).convert("RGB")
+        ed = ImageDraw.Draw(event_image)
+        if len(actual) > 1:
+            ed.line(actual, fill=(0,190,210), width=3)
+        pending = None
+        for line in run.stderr.splitlines():
+            m = re.search(r'ROUTE event_absolute_us=(\d+)', line)
+            if m:
+                pending = int(m.group(1))
+            m = re.search(r'ROUTE event=(\d+)', line)
+            if m and pending is not None and traces:
+                idx = min(range(len(traces)), key=lambda i: abs(traces[i][0]-pending))
+                x,y = actual[idx]
+                event_positions.append(dict(event=int(m.group(1)), time_us=pending,
+                    x_px=x,y_px=y, trace_delta_us=traces[idx][0]-pending))
+                ed.ellipse((x-7,y-7,x+7,y+7),fill=(255,220,0),outline=(0,0,0))
+                ed.text((x+9,y-10),m.group(1),fill=(180,0,0),stroke_width=1,stroke_fill=(255,255,255))
+                pending = None
+        event_image.save(output_dir / f"{route_name}_event_positions.png")
+        (output_dir / f"{route_name}_event_positions.json").write_text(json.dumps(event_positions,indent=2))
         errors = []
         progresses = []
         line_distances = []
