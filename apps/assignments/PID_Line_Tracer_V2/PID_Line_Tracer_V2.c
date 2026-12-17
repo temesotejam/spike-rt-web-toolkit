@@ -2607,10 +2607,12 @@ void Main(intptr_t exinf)
             if (route_cross.status == EDGE_FAILED) {
                 latest_run_end_reason = RUN_END_LINE_LOST;
                 latest_run_end_hrt = now_hrt;
-                syslog(LOG_WARNING,"ROUTE crossing failed; event_state=%d elapsed_ms=%lu travel_mm=%ld B=%ld D=%ld visible=%d recovery=%d colors=%d,%d",
+                syslog(LOG_WARNING,"ROUTE crossing failed; event_state=%d elapsed_ms=%lu travel_mm=%ld B=%ld D=%ld",
                     (int)route_seq.state, (unsigned long)((now_hrt-route_cross.start_us)/1000U),
                     (long)(odometry.distance_mm-route_cross.start_mm), (long)normalized_left,
-                    (long)normalized_right, visible ? 1 : 0, recovery ? 1 : 0,
+                    (long)normalized_right);
+                syslog(LOG_WARNING,"ROUTE failure sensors visible=%d recovery=%d colors=%d,%d",
+                    visible ? 1 : 0, recovery ? 1 : 0,
                     (int)color_left.color, (int)color_right.color);
                 break;
             }
