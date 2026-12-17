@@ -13,6 +13,9 @@
 #include <stdint.h>
 
 #define ROUTE_EDGE_CONFIRM_TICKS 3U
+#ifndef ROUTE_T2_COLOR_ANCHOR
+#define ROUTE_T2_COLOR_ANCHOR 0
+#endif
 
 typedef enum {
     ROUTE_EDGE_OUTER = 0,
@@ -41,6 +44,9 @@ typedef struct {
     uint32_t t7_us;
     uint8_t blue_ticks;
     uint8_t black_ticks;
+    bool t2_blue_seen;
+    bool t2_black_seen;
+    uint32_t t2_black_start_us;
 } route_edge_sequence_t;
 
 typedef struct {
@@ -64,6 +70,9 @@ static inline void route_edge_sequence_init(
     sequence->t7_us = t7_us;
     sequence->blue_ticks = 0U;
     sequence->black_ticks = 0U;
+    sequence->t2_blue_seen = false;
+    sequence->t2_black_seen = false;
+    sequence->t2_black_start_us = 0U;
 }
 
 static inline void route_edge_sequence_toggle(
@@ -107,7 +116,8 @@ static inline bool route_edge_sequence_confirm(
  *
  * Event order:
  * 1: second initial 90-degree curve complete -> OUTER to INNER
- * 2: T2 elapsed from event 1 -> INNER to OUTER
+ * 2: T2 elapsed from event 1 (or qualified blue-to-black + T2 in
+ *    the opt-in color-anchor experiment) -> INNER to OUTER
  * 3: first blue confirmed -> OUTER to INNER
  * 4: first blue cleared and black reacquired -> INNER to OUTER
  * 5: second blue cleared and black reacquired -> OUTER to INNER
@@ -142,7 +152,22 @@ static inline route_edge_sequence_output_t route_edge_sequence_update(
         break;
 
     case ROUTE_SEQ_WAIT_T2:
+#if ROUTE_T2_COLOR_ANCHOR
+        /* Event 2 occurs at the large-loop entry junction, not at a
+         * fixed interval from the preceding corner. Qualify blue then
+         * black; t2_us becomes the bounded post-clear delay. */
+        if (!sequence->t2_blue_seen) {
+            sequence->t2_blue_seen = route_edge_sequence_confirm(&sequence->blue_ticks, blue_present);
+        } else if (!sequence->t2_black_seen &&
+                 route_edge_sequence_confirm(&sequence->black_ticks, black_reacquired)) {
+            sequence->t2_black_seen = true;
+            sequence->t2_black_start_us = now_us;
+        }
+        if (sequence->t2_black_seen && black_reacquired &&
+            (uint32_t)(now_us - sequence->t2_black_start_us) >= sequence->t2_us) {
+#else
         if ((uint32_t)(now_us - sequence->state_start_us) >= sequence->t2_us) {
+#endif
             route_edge_sequence_toggle(sequence, &output, 2U);
             sequence->state = ROUTE_SEQ_WAIT_FIRST_BLUE;
             sequence->blue_ticks = 0U;

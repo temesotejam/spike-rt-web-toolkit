@@ -26,6 +26,11 @@ def main():
                         "-c", str(APP / "PID_Line_Tracer_V2.c"),
                         "-o", str(inc / "firmware.o")], check=True)
         print("HOST FIRMWARE COMPILE OK (object only)")
+        anchor_test = inc / "test_route_t2_color_anchor"
+        subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                        "-DROUTE_T2_COLOR_ANCHOR=1", str(HOST / "test_route_t2_color_anchor.c"),
+                        "-o", str(anchor_test)], check=True)
+        subprocess.run([str(anchor_test)], check=True, timeout=10)
         exe = inc / "host_smoke"
         subprocess.run(["cc", "-std=c11", "-I", str(HOST), str(HOST / "host_spike.c"),
                         str(inc / "firmware.o"), "-lm", "-o", str(exe)], check=True)
@@ -147,12 +152,14 @@ def main():
             # Stage-wise joint optimization. Never tune unreachable events
             # against a failed prefix. Preserve all traces and event logs.
             trials = []
-            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000, partial=0, bias=15, pulse_us=350000):
+            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000, partial=0, bias=15, pulse_us=350000, anchor=0, case=None, perturbation=None):
                 key = f'{angle}_{t2}_{t6}_{t7}_{angle8}_m{merge34}_s{settle_us}_p{partial}_b{bias}_u{pulse_us}_' + '_'.join(map(str,speed))
+                if case is not None:
+                    key += f'_anchor{anchor}_{case}'
                 obj = inc / f'route_opt_{key}.o'
                 trial = inc / f'route_opt_{key}'
                 subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
-                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_MERGE_34={merge34}', f'-DROUTE_SETTLE_US={settle_us}U',
+                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_T2_COLOR_ANCHOR={anchor}', f'-DROUTE_MERGE_34={merge34}', f'-DROUTE_SETTLE_US={settle_us}U',
                     f'-DROUTE_PARTIAL_34={partial}', f'-DROUTE_PARTIAL_BIAS_DPS={bias}.0f', f'-DROUTE_PARTIAL_MAX_US={pulse_us}U',
                     *[f'-D{k}={v}' for k,v in zip(('BASE_SPEED_STRAIGHT','BASE_SPEED_TURN','LINE_TRANSITION_MAX_SPEED','MAX_WHEEL_SPEED'),speed)],
                     f'-DROUTE_T2_US={int(t2*1000000)}U',
@@ -164,9 +171,15 @@ def main():
                 subprocess.run(['cc', '-std=c11', '-I', str(HOST),
                     str(HOST / 'host_spike.c'), str(obj), '-lm', '-o', str(trial)], check=True)
                 out = ROOT / f'simulation/output/route_opt_{key}'
+                env = os.environ.copy()
+                if case is not None:
+                    env.update(HOST_TEST_ROUTE='right_route', HOST_START_LATERAL_MM='0',
+                               HOST_START_HEADING_DEG='0', HOST_SENSOR_CENTER_SPACING_MM='24',
+                               HOST_SENSOR_FOOTPRINT_PX='3')
+                    env.update(perturbation or {})
                 subprocess.run([sys.executable, str(ordered_runner), str(trial),
                     str(ppm), str(course), str(ordered_route), str(ordered_route_dir),
-                    str(out)], check=True, timeout=420)
+                    str(out)], check=True, timeout=420, env=env)
                 m = json.loads((out / 'ordered_route_firmware_summary.json').read_text())['right_route']
                 events = [line for line in (out / 'right_route_firmware.log').read_text().splitlines() if 'ROUTE ' in line]
                 import re
@@ -178,8 +191,24 @@ def main():
                 valid = m['competition_route_pass'] and prefix == 8 and not failed
                 row = dict(params=[angle,t2,t6,t7,angle8], speed=speed, merge34=merge34, settle_us=settle_us, partial=partial, bias=bias, pulse_us=pulse_us, events=events, prefix=prefix,
                     failed=failed, valid=valid, metrics=m)
-                trials.append(row)
-                print('ROUTE OPT', json.dumps(row))
+                if case is None:
+                    trials.append(row)
+                    print('ROUTE OPT', json.dumps(row))
+                else:
+                    # Exact event order and a maximum-distance gate,
+                    # not merely a rounded zero fraction of off-line samples.
+                    row.update(anchor=anchor, case=case, perturbation=perturbation or {},
+                               strict_pass=bool(valid and numbers == list(range(1, 9))
+                               and m['host_exit_code'] == 0
+                               and m['max_distance_to_course_line_px'] is not None
+                               and m['max_distance_to_course_line_px'] <= 6.0))
+                    print('ROUTE ROBUSTNESS', json.dumps({
+                        'anchor': anchor, 'case': case, 'params': row['params'],
+                        'bias': bias, 'pulse_us': pulse_us, 'pass': row['strict_pass'],
+                        'events': numbers, 'markers': len(m['ordered_marker_visits']),
+                        'lap': m['small_loop_revolutions'],
+                        'max_line_distance_px': m['max_distance_to_course_line_px'],
+                        'duration_s': m['duration_s']}))
                 return row
             def rank(r):
                 m = r['metrics']
@@ -261,6 +290,55 @@ def main():
                       'full_passes': sum(r['valid'] for r in trials)}
             (ROOT / 'simulation/output/route_timing_optimization.json').write_text(json.dumps(report,indent=2))
             print('ROUTE OPT BEST', json.dumps(report['best']))
+
+            # Fixed, independently reproducible R-course stress matrix. No
+            # scenario-specific tuning: every candidate uses one firmware build
+            # configuration across all perturbations. Keep the successful
+            # timer-only baseline even when an experimental anchor is faster.
+            cases = {
+                'nominal': {},
+                'lateral_m4': {'HOST_START_LATERAL_MM': '-4'},
+                'lateral_p4': {'HOST_START_LATERAL_MM': '4'},
+                'heading_m3': {'HOST_START_HEADING_DEG': '-3'},
+                'heading_p3': {'HOST_START_HEADING_DEG': '3'},
+                'spacing22': {'HOST_SENSOR_CENTER_SPACING_MM': '22'},
+                'spacing26': {'HOST_SENSOR_CENTER_SPACING_MM': '26'},
+                'footprint1': {'HOST_SENSOR_FOOTPRINT_PX': '1'},
+                'footprint5': {'HOST_SENSOR_FOOTPRINT_PX': '5'},
+            }
+            # These are pinned replay candidates, not settings selected on a
+            # particular test condition at runtime. New color anchors use T2
+            # as a delay from qualified blue-to-black, not from event 1.
+            candidates = [
+                ('timer_fastest', 0, (90,4,3,3,80), 25, 350000),
+                ('timer_footprint', 0, (90,4,3,5,80), 25, 350000),
+                ('timer_low_bias', 0, (90,4,2,1,85), 10, 350000),
+                ('color_heading', 1, (90,0.3,2,4,75), 25, 350000),
+                ('color_footprint', 1, (90,0.5,3,2,80), 25, 350000),
+                ('color_spacing', 1, (90,0.1,2,4,75), 25, 350000),
+                ('color_lateral', 1, (90,0.5,4,5,80), 25, 350000),
+            ]
+            robustness = []
+            for label, anchor, params, bias, pulse in candidates:
+                case_rows = {}
+                for name, perturbation in cases.items():
+                    row = route_trial(*params, partial=1, bias=bias, pulse_us=pulse,
+                                      anchor=anchor, case=name, perturbation=perturbation)
+                    case_rows[name] = row
+                failures = [name for name, row in case_rows.items() if not row['strict_pass']]
+                robustness.append(dict(candidate=label, anchor=anchor, params=params,
+                                       bias=bias, pulse_us=pulse, passes=len(cases)-len(failures),
+                                       cases=len(cases), failures=failures,
+                                       nominal_pass=case_rows['nominal']['strict_pass'],
+                                       robust_pass=not failures, results=case_rows))
+            robust_report = ROOT / 'simulation/output/r_course_robustness.json'
+            robust_report.write_text(json.dumps(robustness, indent=2) + chr(10))
+            print('R COURSE ROBUSTNESS SUMMARY', json.dumps([
+                {k:v for k,v in result.items() if k != 'results'} for result in robustness]))
+            assert robustness[0]['nominal_pass'], 'Known successful R-course baseline regressed'
+            # Robustness failures remain reportable evidence, not CI success
+            # claims for the physical robot. Keep a baseline regression gate.
+
 
             # Sweep only the right-route event-5 assist distance. The ordinary
             # line feedback, blue polarity, PID gains, sensor model and route
