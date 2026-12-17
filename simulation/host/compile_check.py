@@ -157,10 +157,12 @@ def main():
             # Stage-wise joint optimization. Never tune unreachable events
             # against a failed prefix. Preserve all traces and event logs.
             trials = []
-            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000, partial=0, bias=15, pulse_us=350000, anchor=0, case=None, perturbation=None, gap_us=0):
+            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000, partial=0, bias=15, pulse_us=350000, anchor=0, case=None, perturbation=None, gap_us=0, options=None, variant=None):
                 key = f'{angle}_{t2}_{t6}_{t7}_{angle8}_m{merge34}_s{settle_us}_p{partial}_b{bias}_u{pulse_us}_' + '_'.join(map(str,speed))
                 if case is not None:
                     key += f'_anchor{anchor}_gap{gap_us}_{case}'
+                    if variant is not None:
+                        key += f'_{variant}'
                 obj = inc / f'route_opt_{key}.o'
                 trial = inc / f'route_opt_{key}'
                 subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
@@ -171,6 +173,7 @@ def main():
                     f'-DROUTE_T6_US={int(t6*1000000)}U', f'-DROUTE_T7_US={int(t7*1000000)}U',
                     f'-DROUTE_CORNER_1_TRIGGER_DEG={angle}.0f',
                     f'-DROUTE_CORNER_8_TRIGGER_DEG={angle8}.0f',
+                    *[f'-D{k}={v}' for k, v in (options or {}).items()],
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj)], check=True)
                 subprocess.run(['cc', '-std=c11', '-I', str(HOST),
@@ -203,12 +206,13 @@ def main():
                     # Exact event order and a maximum-distance gate,
                     # not merely a rounded zero fraction of off-line samples.
                     row.update(anchor=anchor, gap_us=gap_us, case=case, perturbation=perturbation or {},
+                               options=options or {}, variant=variant,
                                strict_pass=bool(valid and numbers == list(range(1, 9))
                                and m['host_exit_code'] == 0
                                and m['max_distance_to_course_line_px'] is not None
                                and m['max_distance_to_course_line_px'] <= 6.0))
                     print('ROUTE ROBUSTNESS', json.dumps({
-                        'anchor': anchor, 'gap_us': gap_us, 'case': case, 'params': row['params'],
+                        'anchor': anchor, 'gap_us': gap_us, 'case': case, 'params': row['params'], 'variant': variant,
                         'bias': bias, 'pulse_us': pulse_us, 'pass': row['strict_pass'],
                         'events': numbers, 'markers': len(m['ordered_marker_visits']),
                         'lap': m['small_loop_revolutions'],
@@ -325,27 +329,70 @@ def main():
                 ('color_footprint_gap100ms', 1, (90,0.5,3,2,80), 25, 350000, 100000),
                 ('color_lateral_gap100ms', 1, (90,0.5,4,5,80), 25, 350000, 100000),
             ]
-            robustness = []
-            for label, anchor, params, bias, pulse, gap_us in candidates:
-                case_rows = {}
-                for name, perturbation in cases.items():
-                    row = route_trial(*params, partial=1, bias=bias, pulse_us=pulse,
-                                      anchor=anchor, case=name, perturbation=perturbation, gap_us=gap_us)
-                    case_rows[name] = row
-                failures = [name for name, row in case_rows.items() if not row['strict_pass']]
-                robustness.append(dict(candidate=label, anchor=anchor, params=params,
-                                       bias=bias, pulse_us=pulse, gap_us=gap_us, passes=len(cases)-len(failures),
-                                       cases=len(cases), failures=failures,
-                                       nominal_pass=case_rows['nominal']['strict_pass'],
-                                       robust_pass=not failures, results=case_rows))
-            robust_report = ROOT / 'simulation/output/r_course_robustness.json'
-            robust_report.write_text(json.dumps(robustness, indent=2) + chr(10))
-            print('R COURSE ROBUSTNESS SUMMARY', json.dumps([
-                {k:v for k,v in result.items() if k != 'results'} for result in robustness]))
-            assert robustness[0]['nominal_pass'], 'Known successful R-course baseline regressed'
-            # Robustness failures remain reportable evidence, not CI success
-            # claims for the physical robot. Keep a baseline regression gate.
+            common_branch = {
+                'ROUTE_CROSS_BASE_CAP_DPS': '85',
+                'ROUTE_T2_BRANCH_BIAS_DPS': '-20.0f',
+                'ROUTE_T2_BRANCH_MAX_US': '350000U',
+            }
+            candidate_options = {
+                'branch_rejoin': dict(common_branch, ROUTE_RECOVERY_OPPOSITE_REJOIN='1',
+                                      ROUTE_LAP_MIN_DEG='300.0f'),
+                'branch_yaw_anchor': dict(common_branch, ROUTE_LAP_ARM_ON_BLUE='1',
+                                         ROUTE_LAP_MIN_DEG='280.0f', ROUTE_LAP_MIN_MM='1400.0f'),
+            }
+            candidates += [
+                ('branch_rejoin', 1, (90,0.3,3,2,65), 25, 350000, 100000),
+                ('branch_yaw_anchor', 1, (90,0.3,3,2,65), 25, 350000, 100000),
+            ]
 
+            def stress_matrix(candidate_list, scenario_list):
+                results = []
+                for label, anchor, params, bias, pulse, gap_us in candidate_list:
+                    options = candidate_options.get(label, {})
+                    case_rows = {}
+                    for name, perturbation in scenario_list.items():
+                        row = route_trial(*params, partial=1, bias=bias, pulse_us=pulse,
+                                          anchor=anchor, case=name, perturbation=perturbation,
+                                          gap_us=gap_us, options=options,
+                                          variant=label if options else None)
+                        case_rows[name] = row
+                    failures = [name for name, row in case_rows.items() if not row['strict_pass']]
+                    results.append(dict(candidate=label, anchor=anchor, params=params,
+                                        bias=bias, pulse_us=pulse, gap_us=gap_us, options=options,
+                                        passes=len(scenario_list)-len(failures), cases=len(scenario_list),
+                                        failures=failures, robust_pass=not failures,
+                                        nominal_pass=case_rows['nominal']['strict_pass'] if 'nominal' in case_rows else None,
+                                        results=case_rows))
+                return results
+
+            def write_stress_report(filename, results):
+                (ROOT / 'simulation/output' / filename).write_text(json.dumps(results, indent=2) + chr(10))
+                print(filename, json.dumps([
+                    {k:v for k,v in result.items() if k != 'results'} for result in results]))
+
+            robustness = stress_matrix(candidates, cases)
+            write_stress_report('r_course_robustness.json', robustness)
+            assert robustness[0]['nominal_pass'], 'Known successful R-course baseline regressed'
+            improved = next(r for r in robustness if r['candidate'] == 'branch_rejoin')
+            assert improved['nominal_pass'] and improved['passes'] >= 7, 'Branch/rejoin stress regression'
+
+            # Untuned extra perturbations, including paired start errors.
+            # Report independently; not a gate or a real-world tolerance guarantee.
+            holdout_cases = {}
+            for name, value in [('m2', '-2'), ('p2', '2'), ('m6', '-6'), ('p6', '6')]:
+                holdout_cases['lateral_' + name] = {'HOST_START_LATERAL_MM': value}
+            for name, value in [('m1_5', '-1.5'), ('p1_5', '1.5'), ('m5', '-5'), ('p5', '5')]:
+                holdout_cases['heading_' + name] = {'HOST_START_HEADING_DEG': value}
+            for value in (23, 25):
+                holdout_cases[f'spacing{value}'] = {'HOST_SENSOR_CENTER_SPACING_MM': str(value)}
+            for lateral in (-4, 4):
+                for heading in (-3, 3):
+                    name = f"combined_{'m4' if lateral < 0 else 'p4'}_{'m3' if heading < 0 else 'p3'}"
+                    holdout_cases[name] = {'HOST_START_LATERAL_MM': str(lateral),
+                                           'HOST_START_HEADING_DEG': str(heading)}
+            holdout_candidates = [c for c in candidates if c[0] in
+                                  ('color_footprint_gap100ms', 'branch_rejoin', 'branch_yaw_anchor')]
+            write_stress_report('r_course_holdout.json', stress_matrix(holdout_candidates, holdout_cases))
 
             # Sweep only the right-route event-5 assist distance. The ordinary
             # line feedback, blue polarity, PID gains, sensor model and route

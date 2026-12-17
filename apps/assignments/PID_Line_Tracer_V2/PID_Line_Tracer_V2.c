@@ -62,11 +62,34 @@
 #ifndef ROUTE_CROSS_BIAS_DPS
 #define ROUTE_CROSS_BIAS_DPS 35.0f
 #endif
+/* Optional route-only branch/crossing settings. Zero cap leaves the
+ * original adaptive base speed unchanged; default steering mix is unchanged. */
+#ifndef ROUTE_CROSS_BASE_CAP_DPS
+#define ROUTE_CROSS_BASE_CAP_DPS 0
+#endif
+#ifndef ROUTE_CROSS_PID_BLEND
+#define ROUTE_CROSS_PID_BLEND 0.25f
+#endif
+#ifndef ROUTE_T2_BRANCH_BIAS_DPS
+#define ROUTE_T2_BRANCH_BIAS_DPS 0.0f
+#endif
+#ifndef ROUTE_T2_BRANCH_MAX_US
+#define ROUTE_T2_BRANCH_MAX_US 600000U
+#endif
+#ifndef ROUTE_T2_BRANCH_MAX_MM
+#define ROUTE_T2_BRANCH_MAX_MM 80.0f
+#endif
+#ifndef ROUTE_RECOVERY_OPPOSITE_REJOIN
+#define ROUTE_RECOVERY_OPPOSITE_REJOIN 0
+#endif
 #ifndef ROUTE_CROSS_TIMEOUT_US
 #define ROUTE_CROSS_TIMEOUT_US 1500000U
 #endif
 #ifndef ROUTE_CROSS_MAX_MM
 #define ROUTE_CROSS_MAX_MM 100.0f
+#endif
+#ifndef ROUTE_LAP_ARM_ON_BLUE
+#define ROUTE_LAP_ARM_ON_BLUE 0
 #endif
 #ifndef ROUTE_LAP_MIN_MM
 #define ROUTE_LAP_MIN_MM 500.0f
@@ -2227,6 +2250,9 @@ void Main(intptr_t exinf)
         uint32_t route_settle_start = 0;
         bool route_settling = false;
         bool route_partial = false;
+        bool route_t2_branch_started = false;
+        uint32_t route_t2_branch_start_us = 0;
+        float route_t2_branch_start_mm = 0.0f;
         float route_lap_start_mm = 0.0f;
         float route_lap_last_deg = 0.0f;
         float route_lap_yaw_deg = 0.0f;
@@ -2437,6 +2463,7 @@ void Main(intptr_t exinf)
                 route_cross = (edge_crossing_t){0};
                 route_settling = false;
                 route_partial = false;
+                route_t2_branch_started = false;
                 route_lap_tracking = false;
                 route_lap_clear = false;
                 active_right_boundary = right_boundary;
@@ -2619,6 +2646,7 @@ void Main(intptr_t exinf)
         const bool blue_right = color_right.color == COLOR_CLASS_BLUE;
 #if ROUTE_SEQUENCE_EXPERIMENT
         float route_bias = 0.0f;
+        float route_t2_branch_bias = 0.0f;
         if (right_boundary) {
             const bool visible = normalized_left < LINE_WHITE_THRESHOLD || normalized_right < LINE_WHITE_THRESHOLD || blue_left || blue_right;
             if (route_settling) {
@@ -2638,7 +2666,7 @@ void Main(intptr_t exinf)
                 if (dy < -180.0f) dy += 360.0f;
                 if (!recovery) route_lap_yaw_deg += dy;
                 route_lap_last_deg = route_yaw;
-                if (!blue_left && !blue_right &&
+                if ((ROUTE_LAP_ARM_ON_BLUE || (!blue_left && !blue_right)) &&
                     odometry.distance_mm - route_lap_start_mm >= ROUTE_LAP_MIN_MM &&
                     fabsf(route_lap_yaw_deg) >= ROUTE_LAP_MIN_DEG) {
                     if (!route_lap_clear) syslog(LOG_NOTICE,"ROUTE lap armed mm=%ld yaw=%ld",
@@ -2682,6 +2710,22 @@ void Main(intptr_t exinf)
                     }
                     syslog(LOG_NOTICE,"ROUTE event_absolute_us=%lu",(unsigned long)now_hrt);
                     syslog(LOG_NOTICE,"ROUTE event=%u target_right=%d", (unsigned)event.event_number, route_cross.target_right);
+                }
+            }
+            /* First blue junction: only while the qualified entry is visible
+             * and before the black-clear anchor. Never re-arm on a later mark. */
+            if (ROUTE_T2_COLOR_ANCHOR && ROUTE_T2_BRANCH_BIAS_DPS != 0.0f &&
+                route_seq.state == ROUTE_SEQ_WAIT_T2 && route_seq.t2_blue_seen &&
+                !route_seq.t2_black_seen) {
+                if (!route_t2_branch_started) {
+                    route_t2_branch_started = true;
+                    route_t2_branch_start_us = now_hrt;
+                    route_t2_branch_start_mm = odometry.distance_mm;
+                }
+                if ((blue_left || blue_right) && visible && !recovery &&
+                    (uint32_t)(now_hrt - route_t2_branch_start_us) < ROUTE_T2_BRANCH_MAX_US &&
+                    fabsf(odometry.distance_mm - route_t2_branch_start_mm) < ROUTE_T2_BRANCH_MAX_MM) {
+                    route_t2_branch_bias = ROUTE_T2_BRANCH_BIAS_DPS;
                 }
             }
             if (route_partial) {
@@ -2954,20 +2998,29 @@ void Main(intptr_t exinf)
             side_confidence >= LINE_SIDE_SOFT_CONFIDENCE;
         if (matched) {
             if (boundary_ticks < RECOVERY_CONFIRM_TICKS) ++boundary_ticks;
-            if (boundary_ticks >= RECOVERY_CONFIRM_TICKS && recovery) {
-                recovery = false;
-                recovery_soft = false;
-                recovery_resume_hrt = now_hrt;
-                recovery_back_started = false;
-                previous_steering = 0.0f;
-                pid_initialized = false;
-                integral = 0.0f;
-                derivative_filtered = 0.0f;
-                loss_confirm_ticks = 0U;
-                syslog(LOG_NOTICE, "BOUNDARY reacquired");
-            }
         } else {
             boundary_ticks = 0;
+        }
+        bool can_rejoin = matched && boundary_ticks >= RECOVERY_CONFIRM_TICKS;
+#if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_RECOVERY_OPPOSITE_REJOIN
+        if (right_boundary && recovery && opposite &&
+            pending_side_ticks >= LINE_SIDE_OBSERVE_TICKS) {
+            /* Reacquire the line, not necessarily the requested edge. The
+             * normal signed opposite-edge error then restores the target. */
+            can_rejoin = true;
+        }
+#endif
+        if (can_rejoin && recovery) {
+            recovery = false;
+            recovery_soft = false;
+            recovery_resume_hrt = now_hrt;
+            recovery_back_started = false;
+            previous_steering = 0.0f;
+            pid_initialized = false;
+            integral = 0.0f;
+            derivative_filtered = 0.0f;
+            loss_confirm_ticks = 0U;
+            syslog(LOG_NOTICE, "BOUNDARY reacquired");
         }
         /* Brief lighting disturbances should not instantly start recovery.
          * Require several consecutive invalid boundary observations. */
@@ -3127,6 +3180,12 @@ void Main(intptr_t exinf)
             base_speed = UNCERTAIN_BASE_SPEED;
         }
 
+#if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_CROSS_BASE_CAP_DPS > 0
+        if (right_boundary && route_cross.status == EDGE_CROSSING &&
+            base_speed > ROUTE_CROSS_BASE_CAP_DPS) {
+            base_speed = ROUTE_CROSS_BASE_CAP_DPS;
+        }
+#endif
         float steering_limit = MAX_STEERING;
         const float limit_from_min =
             (float)base_speed - (float)MIN_WHEEL_SPEED;
@@ -3214,8 +3273,9 @@ void Main(intptr_t exinf)
             } else {
                 steering = pid_steering + blue_branch_steering;
 #if ROUTE_SEQUENCE_EXPERIMENT
-                if (right_boundary && route_cross.status == EDGE_CROSSING) steering = 0.25f * pid_steering + route_bias;
+                if (right_boundary && route_cross.status == EDGE_CROSSING) steering = ROUTE_CROSS_PID_BLEND * pid_steering + route_bias;
                 else if (right_boundary && route_partial) steering = pid_steering + route_bias;
+                else if (right_boundary) steering += route_t2_branch_bias;
 #endif
             }
         }
