@@ -1,0 +1,1467 @@
+{
+  "selected": "global_lr_guarded",
+  "previous": "lr_r_only_odo16_l80",
+  "main_blob": "06e78f6db31a361d09b05da5d617afb1474e05eb",
+  "main_commit": "e7d70c86909f0ef0b026214d0fc62ec1e8077c19",
+  "matrices": {
+    "lr_r_only_odo16_l80": {
+      "nominal": {
+        "left_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 96.002,
+          "curve_median_mm_s": 76.3,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 94.502,
+          "curve_median_mm_s": 74.1,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "measured_envelope": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 98.252,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 95.302,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 308.75,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "subtle": {
+        "left_route": {
+          "passed": 35,
+          "total": 36,
+          "median_s": 97.302,
+          "curve_median_mm_s": 76.0,
+          "median_straight_p95_mm_s": 306.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": [
+            {
+              "label": "subtle0_0",
+              "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=95 B=21 D=100",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 1.164,
+              "line": 4.2,
+              "ordered": 6.951,
+              "time": 70.502
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.202,
+          "curve_median_mm_s": 75.85,
+          "median_straight_p95_mm_s": 297.3,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "mixed": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 104.502,
+          "curve_median_mm_s": 75.65,
+          "median_straight_p95_mm_s": 193.15,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.652,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 283.15,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "start": {
+        "right_route": {
+          "passed": 42,
+          "total": 42,
+          "median_s": 101.652,
+          "curve_median_mm_s": 75.35,
+          "median_straight_p95_mm_s": 272.25,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "fresh": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 101.502,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 299.25,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 98.802,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.3,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": [
+            {
+              "label": "fresh_combo1_2",
+              "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000",
+              "events": [],
+              "hits": 3,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 26.788,
+              "ordered": 212.239,
+              "time": 47.1
+            }
+          ]
+        }
+      },
+      "unseen": {
+        "left_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 101.502,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 290.1,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": [
+            {
+              "label": "unseen2_2",
+              "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=320 travel_mm=22 B=100 D=80",
+              "events": [
+                1
+              ],
+              "hits": 2,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 4.0,
+              "ordered": 6.747,
+              "time": 30.202
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 99.702,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 291.5,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": [
+            {
+              "label": "unseen5_2",
+              "reason": "",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 9,
+              "goal": true,
+              "sound": true,
+              "lap": 2.192,
+              "line": 3.597,
+              "ordered": 135.442,
+              "time": 118.802
+            }
+          ]
+        }
+      }
+    },
+    "global_lr_balanced": {
+      "fresh": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 100.702,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.15,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.002,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "measured_envelope": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.852,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.6,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 94.852,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 308.7,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "mixed": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 104.102,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 193.15,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.652,
+          "curve_median_mm_s": 75.65,
+          "median_straight_p95_mm_s": 283.55,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "nominal": {
+        "left_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 95.602,
+          "curve_median_mm_s": 76.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 91.502,
+          "curve_median_mm_s": 76.0,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "start": {
+        "right_route": {
+          "passed": 42,
+          "total": 42,
+          "median_s": 101.752,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 272.25,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "subtle": {
+        "left_route": {
+          "passed": 35,
+          "total": 36,
+          "median_s": 96.502,
+          "curve_median_mm_s": 76.0,
+          "median_straight_p95_mm_s": 310.9,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": [
+            {
+              "label": "subtle1_2",
+              "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=430 travel_mm=22 B=100 D=96",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 7,
+              "goal": false,
+              "sound": true,
+              "lap": 1.197,
+              "line": 4.0,
+              "ordered": 7.237,
+              "time": 84.002
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 94.902,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 299.65,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "unseen": {
+        "left_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 100.702,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 292.1,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": [
+            {
+              "label": "unseen2_2",
+              "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=320 travel_mm=22 B=100 D=80",
+              "events": [
+                1
+              ],
+              "hits": 2,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 4.0,
+              "ordered": 6.747,
+              "time": 30.202
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 99.702,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 291.5,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": [
+            {
+              "label": "unseen5_2",
+              "reason": "",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 9,
+              "goal": true,
+              "sound": true,
+              "lap": 2.192,
+              "line": 3.597,
+              "ordered": 135.442,
+              "time": 118.802
+            }
+          ]
+        }
+      }
+    },
+    "global_lr_safe": {
+      "fresh": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 100.702,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.15,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.002,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "measured_envelope": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.852,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.6,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 95.302,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 308.75,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "mixed": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 104.102,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 193.15,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.652,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 283.15,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "nominal": {
+        "left_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 95.602,
+          "curve_median_mm_s": 76.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 94.502,
+          "curve_median_mm_s": 74.1,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "start": {
+        "right_route": {
+          "passed": 42,
+          "total": 42,
+          "median_s": 101.752,
+          "curve_median_mm_s": 75.35,
+          "median_straight_p95_mm_s": 272.25,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "subtle": {
+        "left_route": {
+          "passed": 35,
+          "total": 36,
+          "median_s": 96.502,
+          "curve_median_mm_s": 76.0,
+          "median_straight_p95_mm_s": 310.9,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": [
+            {
+              "label": "subtle1_2",
+              "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=430 travel_mm=22 B=100 D=96",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 7,
+              "goal": false,
+              "sound": true,
+              "lap": 1.197,
+              "line": 4.0,
+              "ordered": 7.237,
+              "time": 84.002
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.202,
+          "curve_median_mm_s": 75.85,
+          "median_straight_p95_mm_s": 297.3,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "unseen": {
+        "left_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 100.702,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 292.1,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": [
+            {
+              "label": "unseen2_2",
+              "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=320 travel_mm=22 B=100 D=80",
+              "events": [
+                1
+              ],
+              "hits": 2,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 4.0,
+              "ordered": 6.747,
+              "time": 30.202
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 99.702,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 291.5,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": [
+            {
+              "label": "unseen5_2",
+              "reason": "",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 9,
+              "goal": true,
+              "sound": true,
+              "lap": 2.192,
+              "line": 3.597,
+              "ordered": 135.442,
+              "time": 118.802
+            }
+          ]
+        }
+      }
+    },
+    "global_lr_guarded": {
+      "fresh": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 101.402,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 302.2,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.002,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "measured_envelope": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.852,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.6,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 94.852,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 308.7,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "mixed": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 104.102,
+          "curve_median_mm_s": 75.65,
+          "median_straight_p95_mm_s": 193.15,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.652,
+          "curve_median_mm_s": 75.65,
+          "median_straight_p95_mm_s": 283.55,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "nominal": {
+        "left_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 95.602,
+          "curve_median_mm_s": 76.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 91.502,
+          "curve_median_mm_s": 76.0,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "start": {
+        "right_route": {
+          "passed": 42,
+          "total": 42,
+          "median_s": 101.752,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 272.25,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "subtle": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.652,
+          "curve_median_mm_s": 76.05,
+          "median_straight_p95_mm_s": 308.9,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 94.902,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 299.65,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "unseen": {
+        "left_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 101.302,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 300.7,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": [
+            {
+              "label": "unseen2_2",
+              "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=320 travel_mm=22 B=100 D=80",
+              "events": [
+                1
+              ],
+              "hits": 2,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 4.0,
+              "ordered": 6.747,
+              "time": 30.202
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 99.702,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 291.5,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": [
+            {
+              "label": "unseen5_2",
+              "reason": "",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 9,
+              "goal": true,
+              "sound": true,
+              "lap": 2.192,
+              "line": 3.597,
+              "ordered": 135.442,
+              "time": 118.802
+            }
+          ]
+        }
+      }
+    }
+  },
+  "screening": {
+    "tune": {
+      "global_arc_all20": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 95.202,
+          "curve_median_mm_s": 75.25,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 19.99,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 94.002,
+          "curve_median_mm_s": 75.35,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_arc_all35": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 94.502,
+          "curve_median_mm_s": 75.25,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 94.052,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_arc_outer30": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 96.352,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 94.502,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_arc_small20": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 98.002,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 95.752,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_arc_small35": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 98.002,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 22.4,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 95.352,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_final1150": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 97.902,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 17.58,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 94.902,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_final1300": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 97.702,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 17.58,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 94.802,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_final1300_small20": {
+        "left_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 97.602,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 95.452,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      }
+    },
+    "quick_tune": {
+      "global_quick25": {
+        "left_route": {
+          "passed": 13,
+          "total": 14,
+          "median_s": 94.902,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": [
+            {
+              "label": "compound1",
+              "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=46 D=50",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 1.157,
+              "line": 4.2,
+              "ordered": 7.741,
+              "time": 66.402
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 94.452,
+          "curve_median_mm_s": 75.35,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_quick40": {
+        "left_route": {
+          "passed": 12,
+          "total": 14,
+          "median_s": 94.002,
+          "curve_median_mm_s": 75.25,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": [
+            {
+              "label": "compound1",
+              "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 1.163,
+              "line": 4.2,
+              "ordered": 7.412,
+              "time": 66.202
+            },
+            {
+              "label": "wheel_skew_rev",
+              "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=210 travel_mm=13 B=71 D=96",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 0.984,
+              "line": 3.597,
+              "ordered": 8.105,
+              "time": 69.402
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 92.952,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_quick40_final": {
+        "left_route": {
+          "passed": 12,
+          "total": 14,
+          "median_s": 93.652,
+          "curve_median_mm_s": 75.25,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.79,
+          "failures": [
+            {
+              "label": "compound1",
+              "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 1.163,
+              "line": 4.2,
+              "ordered": 7.412,
+              "time": 66.202
+            },
+            {
+              "label": "wheel_skew_rev",
+              "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=210 travel_mm=13 B=71 D=96",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 0.984,
+              "line": 3.597,
+              "ordered": 8.105,
+              "time": 69.402
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 92.902,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      },
+      "global_quick55": {
+        "left_route": {
+          "passed": 13,
+          "total": 14,
+          "median_s": 94.102,
+          "curve_median_mm_s": 75.0,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": [
+            {
+              "label": "gyro_drift",
+              "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=420 travel_mm=21 B=100 D=95",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 7,
+              "goal": false,
+              "sound": true,
+              "lap": 1.2,
+              "line": 4.0,
+              "ordered": 7.381,
+              "time": 79.902
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 14,
+          "total": 14,
+          "median_s": 93.702,
+          "curve_median_mm_s": 75.2,
+          "median_straight_p95_mm_s": 311.0,
+          "max_chassis_to_line_edge_mm": 20.0,
+          "failures": []
+        }
+      }
+    },
+    "measured": {
+      "global_arc_all20": {
+        "left_route": {
+          "passed": 35,
+          "total": 36,
+          "median_s": 95.702,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 298.4,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": [
+            {
+              "label": "empirical4_4",
+              "reason": "",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 9,
+              "goal": true,
+              "sound": true,
+              "lap": 2.197,
+              "line": 4.0,
+              "ordered": 130.757,
+              "time": 113.202
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 95.452,
+          "curve_median_mm_s": 75.3,
+          "median_straight_p95_mm_s": 308.75,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "global_arc_all35": {
+        "left_route": {
+          "passed": 35,
+          "total": 36,
+          "median_s": 96.002,
+          "curve_median_mm_s": 75.2,
+          "median_straight_p95_mm_s": 302.2,
+          "max_chassis_to_line_edge_mm": 19.99,
+          "failures": [
+            {
+              "label": "empirical2_0",
+              "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=400 travel_mm=20 B=100 D=92",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 7,
+              "goal": false,
+              "sound": true,
+              "lap": 1.195,
+              "line": 4.0,
+              "ordered": 6.746,
+              "time": 81.802
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 95.352,
+          "curve_median_mm_s": 75.2,
+          "median_straight_p95_mm_s": 308.7,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      }
+    },
+    "r_fresh": {
+      "global_r_arc20": {
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 98.802,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.3,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": [
+            {
+              "label": "fresh_combo1_2",
+              "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000",
+              "events": [],
+              "hits": 3,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 26.788,
+              "ordered": 212.239,
+              "time": 47.1
+            }
+          ]
+        }
+      },
+      "global_r_cap65": {
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 98.802,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.0,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": [
+            {
+              "label": "fresh_combo1_2",
+              "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=790 LS=BOTH_WHITE NORMx10=1000,1000",
+              "events": [],
+              "hits": 3,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 26.788,
+              "ordered": 212.566,
+              "time": 47.4
+            }
+          ]
+        }
+      },
+      "global_r_cap85": {
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 98.802,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.3,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": [
+            {
+              "label": "fresh_combo1_2",
+              "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000",
+              "events": [],
+              "hits": 3,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 26.591,
+              "ordered": 212.064,
+              "time": 47.1
+            }
+          ]
+        }
+      },
+      "global_r_quick40": {
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 98.802,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.3,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": [
+            {
+              "label": "fresh_combo1_2",
+              "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000",
+              "events": [],
+              "hits": 3,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 26.788,
+              "ordered": 212.239,
+              "time": 47.1
+            }
+          ]
+        }
+      },
+      "global_r_ref": {
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.002,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "global_r_ref_cap85": {
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.202,
+          "curve_median_mm_s": 75.6,
+          "median_straight_p95_mm_s": 295.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      }
+    },
+    "l_focus": {
+      "global_arc_outer30": {
+        "left_route": {
+          "passed": 7,
+          "total": 8,
+          "median_s": 97.302,
+          "curve_median_mm_s": 75.5,
+          "median_straight_p95_mm_s": 305.0,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": [
+            {
+              "label": "subtle0_0",
+              "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=95 B=21 D=100",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 1.164,
+              "line": 4.2,
+              "ordered": 6.951,
+              "time": 70.502
+            }
+          ]
+        }
+      },
+      "global_final1300": {
+        "left_route": {
+          "passed": 7,
+          "total": 8,
+          "median_s": 97.802,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.3,
+          "max_chassis_to_line_edge_mm": 17.58,
+          "failures": [
+            {
+              "label": "subtle0_0",
+              "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=95 B=21 D=100",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "hits": 6,
+              "goal": false,
+              "sound": true,
+              "lap": 1.164,
+              "line": 4.2,
+              "ordered": 6.951,
+              "time": 70.502
+            }
+          ]
+        }
+      },
+      "global_l_final_t6": {
+        "left_route": {
+          "passed": 8,
+          "total": 8,
+          "median_s": 98.702,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 305.5,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": []
+        }
+      },
+      "global_l_t6_230": {
+        "left_route": {
+          "passed": 8,
+          "total": 8,
+          "median_s": 98.952,
+          "curve_median_mm_s": 75.4,
+          "median_straight_p95_mm_s": 305.4,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": []
+        }
+      },
+      "global_l_t6_240": {
+        "left_route": {
+          "passed": 8,
+          "total": 8,
+          "median_s": 98.402,
+          "curve_median_mm_s": 75.1,
+          "median_straight_p95_mm_s": 305.4,
+          "max_chassis_to_line_edge_mm": 16.8,
+          "failures": []
+        }
+      }
+    },
+    "l_measured": {
+      "global_l_final_t6": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 98.052,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 307.9,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "global_l_outer_t6": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.852,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.6,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      },
+      "global_l_t6_230": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 98.252,
+          "curve_median_mm_s": 75.7,
+          "median_straight_p95_mm_s": 305.2,
+          "max_chassis_to_line_edge_mm": 16.0,
+          "failures": []
+        }
+      }
+    }
+  }
+}
