@@ -147,12 +147,14 @@ def main():
             # Stage-wise joint optimization. Never tune unreachable events
             # against a failed prefix. Preserve all traces and event logs.
             trials = []
-            def route_trial(angle, t2, t6, t7, angle8):
-                key = f'{angle}_{t2}_{t6}_{t7}_{angle8}'
+            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225)):
+                key = f'{angle}_{t2}_{t6}_{t7}_{angle8}_' + '_'.join(map(str,speed))
                 obj = inc / f'route_opt_{key}.o'
                 trial = inc / f'route_opt_{key}'
                 subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
-                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_T2_US={int(t2*1000000)}U',
+                    '-DROUTE_SEQUENCE_EXPERIMENT=1',
+                    *[f'-D{k}={v}' for k,v in zip(('BASE_SPEED_STRAIGHT','BASE_SPEED_TURN','LINE_TRANSITION_MAX_SPEED','MAX_WHEEL_SPEED'),speed)],
+                    f'-DROUTE_T2_US={int(t2*1000000)}U',
                     f'-DROUTE_T6_US={int(t6*1000000)}U', f'-DROUTE_T7_US={int(t7*1000000)}U',
                     f'-DROUTE_CORNER_1_TRIGGER_DEG={angle}.0f',
                     f'-DROUTE_CORNER_8_TRIGGER_DEG={angle8}.0f',
@@ -173,7 +175,7 @@ def main():
                     if n == prefix + 1: prefix = n
                 failed = any('crossing failed' in line for line in events)
                 valid = m['competition_route_pass'] and prefix == 8 and not failed
-                row = dict(params=[angle,t2,t6,t7,angle8], events=events, prefix=prefix,
+                row = dict(params=[angle,t2,t6,t7,angle8], speed=speed, events=events, prefix=prefix,
                     failed=failed, valid=valid, metrics=m)
                 trials.append(row)
                 print('ROUTE OPT', json.dumps(row))
@@ -198,7 +200,20 @@ def main():
                 angle,t2,t6,t7,_ = r['params']
                 for angle8 in (70,75,80,85):
                     route_trial(angle,t2,t6,t7,angle8)
-            report = {'best': max(trials,key=rank), 'trials': trials,
+            seeds = sorted(trials, key=rank, reverse=True)[:2]
+            for r in seeds:
+                angle,t2,t6,t7,angle8 = r['params']
+                for speed in ((220,100,95,270),(260,120,105,320),
+                              (300,140,115,360),(340,160,125,400),
+                              (220,85,75,270),(160,85,75,225)):
+                    ratio = 100 / speed[1]
+                    for scale in (0.85,1.0,1.15):
+                        route_trial(angle,round(t2*ratio*scale,2),
+                            round(t6*ratio*scale,2),round(t7*ratio*scale,2),angle8,speed)
+            stable = [r for r in trials if r['valid'] and
+                r['metrics']['fraction_chassis_over_6px_from_line'] == 0]
+            fastest = min(stable,key=lambda r:r['metrics']['duration_s']) if stable else None
+            report = {'fastest_stable': fastest, 'best': max(trials,key=rank), 'trials': trials,
                       'full_passes': sum(r['valid'] for r in trials)}
             (ROOT / 'simulation/output/route_timing_optimization.json').write_text(json.dumps(report,indent=2))
             print('ROUTE OPT BEST', json.dumps(report['best']))
