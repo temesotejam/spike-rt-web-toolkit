@@ -2578,10 +2578,18 @@ void Main(intptr_t exinf)
         float route_bias = 0.0f;
         if (right_boundary) {
             const bool visible = normalized_left < LINE_WHITE_THRESHOLD || normalized_right < LINE_WHITE_THRESHOLD || blue_left || blue_right;
-            if (route_cross.status != EDGE_CROSSING && !recovery && visible) {
+            /* Color transitions must remain observable during event 3 crossing.
+             * Event 4 supersedes the old target without waiting for acquisition. */
+            if (!recovery && visible &&
+                (route_cross.status != EDGE_CROSSING ||
+                 route_seq.state == ROUTE_SEQ_FIRST_BLUE_ACTIVE)) {
                 route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, odometry.heading_rad * ODOM_RAD_TO_DEG, odometry.encoder_yaw_rate_deg_s, visible, recovery);
                 route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left, blue_right, color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
                 if (event.edge_changed) {
+                    const bool retarget = route_cross.status == EDGE_CROSSING;
+                    syslog(LOG_NOTICE,"ROUTE event_time_ms=%lu retarget=%d B=%ld D=%ld",
+                        (unsigned long)((now_hrt-run_start_hrt)/1000U), retarget ? 1 : 0,
+                        (long)normalized_left, (long)normalized_right);
                     edge_cross_start(&route_cross, route_active_right_boundary(true,event.edge), now_hrt, odometry.distance_mm);
                     syslog(LOG_NOTICE,"ROUTE event=%u target_right=%d", (unsigned)event.event_number, route_cross.target_right);
                 }
