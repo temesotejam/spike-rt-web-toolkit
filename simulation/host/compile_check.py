@@ -147,12 +147,13 @@ def main():
             # Stage-wise joint optimization. Never tune unreachable events
             # against a failed prefix. Preserve all traces and event logs.
             trials = []
-            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000):
-                key = f'{angle}_{t2}_{t6}_{t7}_{angle8}_m{merge34}_s{settle_us}_' + '_'.join(map(str,speed))
+            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000, partial=0, bias=15, pulse_us=350000):
+                key = f'{angle}_{t2}_{t6}_{t7}_{angle8}_m{merge34}_s{settle_us}_p{partial}_b{bias}_u{pulse_us}_' + '_'.join(map(str,speed))
                 obj = inc / f'route_opt_{key}.o'
                 trial = inc / f'route_opt_{key}'
                 subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
                     '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_MERGE_34={merge34}', f'-DROUTE_SETTLE_US={settle_us}U',
+                    f'-DROUTE_PARTIAL_34={partial}', f'-DROUTE_PARTIAL_BIAS_DPS={bias}.0f', f'-DROUTE_PARTIAL_MAX_US={pulse_us}U',
                     *[f'-D{k}={v}' for k,v in zip(('BASE_SPEED_STRAIGHT','BASE_SPEED_TURN','LINE_TRANSITION_MAX_SPEED','MAX_WHEEL_SPEED'),speed)],
                     f'-DROUTE_T2_US={int(t2*1000000)}U',
                     f'-DROUTE_T6_US={int(t6*1000000)}U', f'-DROUTE_T7_US={int(t7*1000000)}U',
@@ -175,7 +176,7 @@ def main():
                     if n == prefix + 1: prefix = n
                 failed = any('crossing failed' in line for line in events)
                 valid = m['competition_route_pass'] and prefix == 8 and not failed
-                row = dict(params=[angle,t2,t6,t7,angle8], speed=speed, merge34=merge34, settle_us=settle_us, events=events, prefix=prefix,
+                row = dict(params=[angle,t2,t6,t7,angle8], speed=speed, merge34=merge34, settle_us=settle_us, partial=partial, bias=bias, pulse_us=pulse_us, events=events, prefix=prefix,
                     failed=failed, valid=valid, metrics=m)
                 trials.append(row)
                 print('ROUTE OPT', json.dumps(row))
@@ -214,6 +215,11 @@ def main():
             for angle,t2,speed in ((86,3,(220,85,75,270)),(80,2,(185,100,95,225)),(90,4,(185,100,95,225))):
                 for merge,settle in ((0,0),(0,200000),(1,0),(1,200000)):
                     route_trial(angle,t2,1,3,90,speed,merge,settle)
+            # Partial steering comparison on the same baseline as the
+            # complete and omitted crossing variants. Preserve every trace.
+            for bias in (5,10,15,20,25,30):
+                for pulse in (100000,200000,350000,500000):
+                    route_trial(90,4,1,3,90,(185,100,95,225),0,200000,1,bias,pulse)
             stable = [r for r in trials if r['valid'] and
                 r['metrics']['fraction_chassis_over_6px_from_line'] == 0]
             fastest = min(stable,key=lambda r:r['metrics']['duration_s']) if stable else None
