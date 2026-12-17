@@ -40,7 +40,7 @@ def run(exe,raster,route,name,case):
  env={k:v for k,v in os.environ.items() if not k.startswith('HOST_')}
  env.update(HOST_DEFAULTS,HOST_FIELD_MODE='1',HOST_TEST_ROUTE=route,HOST_BOUNDARY_MODE='RIGHT' if route=='right_route' else 'LEFT')
  env.update(case)
- lateral=float(env['HOST_START_LATERAL_MM']);a=math.radians(heading);sx-=math.sin(a)*lateral/4;sy+=math.cos(a)*lateral/4
+ lateral=float(env['HOST_START_LATERAL_MM']);forward=float(env.get('HOST_START_FORWARD_MM','0'));a=math.radians(heading);sx+=(-math.sin(a)*lateral+math.cos(a)*forward)/4;sy+=(math.cos(a)*lateral+math.sin(a)*forward)/4
  heading+=float(env['HOST_START_HEADING_DEG'])
  args=[str(Path(exe).resolve()),'run','plant','long',str(Path(RASTERS[raster][0]).resolve()),str(sx),str(sy),str(heading),*map(str,goal['point_px']),str(goal.get('goal_radius_px',12.0)),str(goal.get('max_duration_s',100.0))]
  p=subprocess.run(args,env=env,capture_output=True,text=True,timeout=90)
@@ -82,7 +82,12 @@ def run(exe,raster,route,name,case):
  observation=dict(zip(('eligible','valid','near','applied','boost'),map(int,observer.groups()))) if observer else None
  temporal_log=re.search(r'TEMP observer tracking=(\d+) valid=(\d+) borrowed=(\d+) restart=(\d+) gyro=(\d+) heading=(\d+)',log)
  temporal=dict(zip(('tracking','valid','borrowed','restart','gyro','heading'),map(int,temporal_log.groups()))) if temporal_log else None
- return dict(observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
+ idle=re.search(r'IDLE B=(\d+) D=(\d+)',log)
+ initial_rgb=dict(B=int(idle[1]),D=int(idle[2])) if idle else None
+ before_first=log.split('ROUTE event=1',1)[0]
+ # Startup statistics relative to first route event, not a global count.
+ startup=dict(idle=initial_rgb,pre_event1_recoveries=before_first.count('BOUNDARY recovery LS=')) 
+ return dict(startup=startup,observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
 def go(cfg,out,cases,workers=8):
  routes=list(WP);rasters=list(RASTERS)
  results={k:{r:{s:{} for s in routes} for r in rasters} for k in cfg}

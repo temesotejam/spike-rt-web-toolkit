@@ -1,0 +1,899 @@
+{
+  "main_commit": "e7d70c86909f0ef0b026214d0fc62ec1e8077c19",
+  "trial_commit": "e5f6cd7525499195cce6ae8f892d485b30a6e0d1",
+  "recommended_host_start_lateral_mm": 28,
+  "recommended_physical": "R: B on black, D on white, axle center ~12 mm right of actual stripe center if sensor spacing 24 mm. Keep fore/aft position at designated start. 28 mm is a change from historical host origin, NOT the physical center offset. Raster center x569, waypoint x570, host axle x573 at default.",
+  "total_runs": 400,
+  "screen": {
+    "baseline": {
+      "summary": {
+        "pass": 30,
+        "total": 38,
+        "median_pass_time_s": 100.102,
+        "pre_event1_recoveries_all": 149,
+        "failures": [
+          {
+            "lateral_mm": 0,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 20,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 24,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 28,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 32,
+            "forward_mm": 10,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 32,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 36,
+            "forward_mm": 10,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 36,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          }
+        ]
+      },
+      "transverse": [
+        {
+          "lateral_mm": -8,
+          "ok": true,
+          "time": 103.502,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 59
+            },
+            "pre_event1_recoveries": 4
+          }
+        },
+        {
+          "lateral_mm": -4,
+          "ok": true,
+          "time": 100.102,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 33
+            },
+            "pre_event1_recoveries": 4
+          }
+        },
+        {
+          "lateral_mm": 0,
+          "ok": true,
+          "time": 101.502,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 20
+            },
+            "pre_event1_recoveries": 4
+          }
+        },
+        {
+          "lateral_mm": 4,
+          "ok": true,
+          "time": 103.302,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 18
+            },
+            "pre_event1_recoveries": 5
+          }
+        },
+        {
+          "lateral_mm": 8,
+          "ok": true,
+          "time": 102.702,
+          "startup": {
+            "idle": {
+              "B": 83,
+              "D": 20
+            },
+            "pre_event1_recoveries": 2
+          }
+        },
+        {
+          "lateral_mm": 12,
+          "ok": true,
+          "time": 101.402,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 33
+            },
+            "pre_event1_recoveries": 5
+          }
+        },
+        {
+          "lateral_mm": 16,
+          "ok": true,
+          "time": 101.902,
+          "startup": {
+            "idle": {
+              "B": 68,
+              "D": 59
+            },
+            "pre_event1_recoveries": 6
+          }
+        },
+        {
+          "lateral_mm": 20,
+          "ok": true,
+          "time": 106.602,
+          "startup": {
+            "idle": {
+              "B": 39,
+              "D": 72
+            },
+            "pre_event1_recoveries": 6
+          }
+        },
+        {
+          "lateral_mm": 24,
+          "ok": true,
+          "time": 101.502,
+          "startup": {
+            "idle": {
+              "B": 25,
+              "D": 73
+            },
+            "pre_event1_recoveries": 4
+          }
+        },
+        {
+          "lateral_mm": 28,
+          "ok": true,
+          "time": 98.602,
+          "startup": {
+            "idle": {
+              "B": 24,
+              "D": 72
+            },
+            "pre_event1_recoveries": 3
+          }
+        },
+        {
+          "lateral_mm": 32,
+          "ok": true,
+          "time": 99.502,
+          "startup": {
+            "idle": {
+              "B": 25,
+              "D": 72
+            },
+            "pre_event1_recoveries": 3
+          }
+        },
+        {
+          "lateral_mm": 36,
+          "ok": true,
+          "time": 103.602,
+          "startup": {
+            "idle": {
+              "B": 39,
+              "D": 72
+            },
+            "pre_event1_recoveries": 4
+          }
+        },
+        {
+          "lateral_mm": 40,
+          "ok": true,
+          "time": 105.302,
+          "startup": {
+            "idle": {
+              "B": 68,
+              "D": 72
+            },
+            "pre_event1_recoveries": 6
+          }
+        },
+        {
+          "lateral_mm": 44,
+          "ok": true,
+          "time": 102.702,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 72
+            },
+            "pre_event1_recoveries": 7
+          }
+        }
+      ],
+      "forward": [
+        {
+          "lateral_mm": 0,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 100.102,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 0,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 100.102,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 0,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 99.702,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 0,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 101.602,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 103.902,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 105.302,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 106.802,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 103.802,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 98.102,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 98.902,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 99.802,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 99.702,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 100.102,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 99.402,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 100.102,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 97.302,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 98.202,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 98.702,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": 10,
+          "ok": false,
+          "time": 97.402,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 101.502,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 99.802,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 99.702,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": 10,
+          "ok": false,
+          "time": 101.402,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 100.502,
+          "hits": 0
+        }
+      ]
+    },
+    "temporal025": {
+      "summary": {
+        "pass": 30,
+        "total": 38,
+        "median_pass_time_s": 100.102,
+        "pre_event1_recoveries_all": 146,
+        "failures": [
+          {
+            "lateral_mm": 0,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 20,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 24,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 28,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 32,
+            "forward_mm": 10,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 32,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 36,
+            "forward_mm": 10,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          },
+          {
+            "lateral_mm": 36,
+            "forward_mm": 20,
+            "heading_deg": 0,
+            "profile": "default_824_721",
+            "hits": 0,
+            "reason": ""
+          }
+        ]
+      },
+      "transverse": [
+        {
+          "lateral_mm": -8,
+          "ok": true,
+          "time": 102.302,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 59
+            },
+            "pre_event1_recoveries": 6
+          }
+        },
+        {
+          "lateral_mm": -4,
+          "ok": true,
+          "time": 99.102,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 33
+            },
+            "pre_event1_recoveries": 5
+          }
+        },
+        {
+          "lateral_mm": 0,
+          "ok": true,
+          "time": 99.802,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 20
+            },
+            "pre_event1_recoveries": 5
+          }
+        },
+        {
+          "lateral_mm": 4,
+          "ok": true,
+          "time": 99.902,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 18
+            },
+            "pre_event1_recoveries": 6
+          }
+        },
+        {
+          "lateral_mm": 8,
+          "ok": true,
+          "time": 102.302,
+          "startup": {
+            "idle": {
+              "B": 83,
+              "D": 20
+            },
+            "pre_event1_recoveries": 5
+          }
+        },
+        {
+          "lateral_mm": 12,
+          "ok": true,
+          "time": 100.602,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 33
+            },
+            "pre_event1_recoveries": 3
+          }
+        },
+        {
+          "lateral_mm": 16,
+          "ok": true,
+          "time": 101.902,
+          "startup": {
+            "idle": {
+              "B": 68,
+              "D": 59
+            },
+            "pre_event1_recoveries": 6
+          }
+        },
+        {
+          "lateral_mm": 20,
+          "ok": true,
+          "time": 99.902,
+          "startup": {
+            "idle": {
+              "B": 39,
+              "D": 72
+            },
+            "pre_event1_recoveries": 7
+          }
+        },
+        {
+          "lateral_mm": 24,
+          "ok": true,
+          "time": 98.302,
+          "startup": {
+            "idle": {
+              "B": 25,
+              "D": 73
+            },
+            "pre_event1_recoveries": 3
+          }
+        },
+        {
+          "lateral_mm": 28,
+          "ok": true,
+          "time": 100.402,
+          "startup": {
+            "idle": {
+              "B": 24,
+              "D": 72
+            },
+            "pre_event1_recoveries": 2
+          }
+        },
+        {
+          "lateral_mm": 32,
+          "ok": true,
+          "time": 98.202,
+          "startup": {
+            "idle": {
+              "B": 25,
+              "D": 72
+            },
+            "pre_event1_recoveries": 2
+          }
+        },
+        {
+          "lateral_mm": 36,
+          "ok": true,
+          "time": 102.002,
+          "startup": {
+            "idle": {
+              "B": 39,
+              "D": 72
+            },
+            "pre_event1_recoveries": 4
+          }
+        },
+        {
+          "lateral_mm": 40,
+          "ok": true,
+          "time": 104.402,
+          "startup": {
+            "idle": {
+              "B": 68,
+              "D": 72
+            },
+            "pre_event1_recoveries": 6
+          }
+        },
+        {
+          "lateral_mm": 44,
+          "ok": true,
+          "time": 104.102,
+          "startup": {
+            "idle": {
+              "B": 82,
+              "D": 72
+            },
+            "pre_event1_recoveries": 4
+          }
+        }
+      ],
+      "forward": [
+        {
+          "lateral_mm": 0,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 98.702,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 0,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 98.402,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 0,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 100.202,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 0,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 101.802,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 103.702,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 102.402,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 101.702,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 20,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 101.502,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 100.002,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 97.002,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 100.402,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 24,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 98.202,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 97.202,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 97.302,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": 10,
+          "ok": true,
+          "time": 96.002,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 28,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 98.002,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 97.402,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 97.602,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": 10,
+          "ok": false,
+          "time": 96.302,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 32,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 97.202,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": -30,
+          "ok": true,
+          "time": 101.202,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": -15,
+          "ok": true,
+          "time": 100.702,
+          "hits": 9
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": 10,
+          "ok": false,
+          "time": 99.302,
+          "hits": 0
+        },
+        {
+          "lateral_mm": 36,
+          "forward_mm": 20,
+          "ok": false,
+          "time": 100.202,
+          "hits": 0
+        }
+      ]
+    }
+  },
+  "validation": {
+    "baseline": {
+      "0": {
+        "pass": 54,
+        "total": 54,
+        "median_pass_time_s": 101.202,
+        "pre_event1_recoveries_all": 227,
+        "failures": []
+      },
+      "28": {
+        "pass": 54,
+        "total": 54,
+        "median_pass_time_s": 99.952,
+        "pre_event1_recoveries_all": 170,
+        "failures": []
+      },
+      "32": {
+        "pass": 54,
+        "total": 54,
+        "median_pass_time_s": 100.602,
+        "pre_event1_recoveries_all": 180,
+        "failures": []
+      }
+    },
+    "temporal025": {
+      "0": {
+        "pass": 54,
+        "total": 54,
+        "median_pass_time_s": 99.252,
+        "pre_event1_recoveries_all": 225,
+        "failures": []
+      },
+      "28": {
+        "pass": 54,
+        "total": 54,
+        "median_pass_time_s": 98.402,
+        "pre_event1_recoveries_all": 143,
+        "failures": []
+      },
+      "32": {
+        "pass": 54,
+        "total": 54,
+        "median_pass_time_s": 98.852,
+        "pre_event1_recoveries_all": 164,
+        "failures": []
+      }
+    }
+  },
+  "replay_first_3s": {
+    "old": {
+      "max_yaw_deg": 20.46,
+      "lateral_span_mm": 34.65
+    },
+    "28": {
+      "max_yaw_deg": 0.0,
+      "lateral_span_mm": 0.0
+    },
+    "32": {
+      "max_yaw_deg": 0.0,
+      "lateral_span_mm": 0.0
+    }
+  }
+}

@@ -67,7 +67,8 @@ def main():
         raise ValueError(f"Unknown HOST_TEST_ROUTE: {only_route}")
     lateral_mm = float(os.environ.get("HOST_START_LATERAL_MM", "0"))
     heading_delta = float(os.environ.get("HOST_START_HEADING_DEG", "0"))
-    if not math.isfinite(lateral_mm) or not math.isfinite(heading_delta):
+    forward_mm = float(os.environ.get("HOST_START_FORWARD_MM", "0"))
+    if not math.isfinite(lateral_mm) or not math.isfinite(heading_delta) or not math.isfinite(forward_mm):
         raise ValueError("Non-finite host start perturbation")
     for route_name, items in waypoints["routes"].items():
         if only_route and route_name != only_route:
@@ -77,8 +78,8 @@ def main():
         gx, gy = goal["point_px"]
         heading = float(start.get("heading_image_deg", 90.0))
         base_heading = math.radians(heading)
-        sx -= math.sin(base_heading) * lateral_mm / MM_PER_PX
-        sy += math.cos(base_heading) * lateral_mm / MM_PER_PX
+        sx += (-math.sin(base_heading) * lateral_mm + math.cos(base_heading) * forward_mm) / MM_PER_PX
+        sy += (math.cos(base_heading) * lateral_mm + math.sin(base_heading) * forward_mm) / MM_PER_PX
         heading += heading_delta
         radius = float(goal.get("goal_radius_px", 12.0))
         max_duration = float(goal.get("max_duration_s", 100.0))
