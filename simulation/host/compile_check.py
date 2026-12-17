@@ -137,6 +137,12 @@ def main():
                 str(ppm), str(course), str(ordered_route), str(ordered_route_dir),
                 str(route_out)], check=True, timeout=420)
             print('ROUTE SEQUENCE TRIAL', (route_out / 'ordered_route_firmware_summary.json').read_text())
+            route_log = (route_out / 'right_route_firmware.log').read_text().splitlines()
+            print('ROUTE EVENT DIAGNOSTICS')
+            for idx, line in enumerate(route_log):
+                if 'ROUTE event=' in line or 'ROUTE crossing failed' in line:
+                    print('\n'.join(route_log[max(0,idx-5):idx+6]))
+
 
             # Sweep only the right-route event-5 assist distance. The ordinary
             # line feedback, blue polarity, PID gains, sensor model and route
