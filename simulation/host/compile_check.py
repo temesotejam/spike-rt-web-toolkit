@@ -31,6 +31,11 @@ def main():
                         "-DROUTE_T2_COLOR_ANCHOR=1", str(HOST / "test_route_t2_color_anchor.c"),
                         "-o", str(anchor_test)], check=True)
         subprocess.run([str(anchor_test)], check=True, timeout=10)
+        gap_test = inc / "test_route_edge_crossing_gap"
+        subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                        "-DROUTE_CROSS_GAP_US=100000U", str(HOST / "test_route_edge_crossing.c"),
+                        "-lm", "-o", str(gap_test)], check=True)
+        subprocess.run([str(gap_test)], check=True, timeout=10)
         exe = inc / "host_smoke"
         subprocess.run(["cc", "-std=c11", "-I", str(HOST), str(HOST / "host_spike.c"),
                         str(inc / "firmware.o"), "-lm", "-o", str(exe)], check=True)
@@ -152,14 +157,14 @@ def main():
             # Stage-wise joint optimization. Never tune unreachable events
             # against a failed prefix. Preserve all traces and event logs.
             trials = []
-            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000, partial=0, bias=15, pulse_us=350000, anchor=0, case=None, perturbation=None):
+            def route_trial(angle, t2, t6, t7, angle8, speed=(185,100,95,225), merge34=0, settle_us=200000, partial=0, bias=15, pulse_us=350000, anchor=0, case=None, perturbation=None, gap_us=0):
                 key = f'{angle}_{t2}_{t6}_{t7}_{angle8}_m{merge34}_s{settle_us}_p{partial}_b{bias}_u{pulse_us}_' + '_'.join(map(str,speed))
                 if case is not None:
-                    key += f'_anchor{anchor}_{case}'
+                    key += f'_anchor{anchor}_gap{gap_us}_{case}'
                 obj = inc / f'route_opt_{key}.o'
                 trial = inc / f'route_opt_{key}'
                 subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
-                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_T2_COLOR_ANCHOR={anchor}', f'-DROUTE_MERGE_34={merge34}', f'-DROUTE_SETTLE_US={settle_us}U',
+                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_T2_COLOR_ANCHOR={anchor}', f'-DROUTE_CROSS_GAP_US={gap_us}U', f'-DROUTE_MERGE_34={merge34}', f'-DROUTE_SETTLE_US={settle_us}U',
                     f'-DROUTE_PARTIAL_34={partial}', f'-DROUTE_PARTIAL_BIAS_DPS={bias}.0f', f'-DROUTE_PARTIAL_MAX_US={pulse_us}U',
                     *[f'-D{k}={v}' for k,v in zip(('BASE_SPEED_STRAIGHT','BASE_SPEED_TURN','LINE_TRANSITION_MAX_SPEED','MAX_WHEEL_SPEED'),speed)],
                     f'-DROUTE_T2_US={int(t2*1000000)}U',
@@ -197,13 +202,13 @@ def main():
                 else:
                     # Exact event order and a maximum-distance gate,
                     # not merely a rounded zero fraction of off-line samples.
-                    row.update(anchor=anchor, case=case, perturbation=perturbation or {},
+                    row.update(anchor=anchor, gap_us=gap_us, case=case, perturbation=perturbation or {},
                                strict_pass=bool(valid and numbers == list(range(1, 9))
                                and m['host_exit_code'] == 0
                                and m['max_distance_to_course_line_px'] is not None
                                and m['max_distance_to_course_line_px'] <= 6.0))
                     print('ROUTE ROBUSTNESS', json.dumps({
-                        'anchor': anchor, 'case': case, 'params': row['params'],
+                        'anchor': anchor, 'gap_us': gap_us, 'case': case, 'params': row['params'],
                         'bias': bias, 'pulse_us': pulse_us, 'pass': row['strict_pass'],
                         'events': numbers, 'markers': len(m['ordered_marker_visits']),
                         'lap': m['small_loop_revolutions'],
@@ -310,24 +315,26 @@ def main():
             # particular test condition at runtime. New color anchors use T2
             # as a delay from qualified blue-to-black, not from event 1.
             candidates = [
-                ('timer_fastest', 0, (90,4,3,3,80), 25, 350000),
-                ('timer_footprint', 0, (90,4,3,5,80), 25, 350000),
-                ('timer_low_bias', 0, (90,4,2,1,85), 10, 350000),
-                ('color_heading', 1, (90,0.3,2,4,75), 25, 350000),
-                ('color_footprint', 1, (90,0.5,3,2,80), 25, 350000),
-                ('color_spacing', 1, (90,0.1,2,4,75), 25, 350000),
-                ('color_lateral', 1, (90,0.5,4,5,80), 25, 350000),
+                ('timer_fastest', 0, (90,4,3,3,80), 25, 350000, 0),
+                ('timer_footprint', 0, (90,4,3,5,80), 25, 350000, 0),
+                ('timer_low_bias', 0, (90,4,2,1,85), 10, 350000, 0),
+                ('color_heading', 1, (90,0.3,2,4,75), 25, 350000, 0),
+                ('color_footprint', 1, (90,0.5,3,2,80), 25, 350000, 0),
+                ('color_spacing', 1, (90,0.1,2,4,75), 25, 350000, 0),
+                ('color_lateral', 1, (90,0.5,4,5,80), 25, 350000, 0),
+                ('color_footprint_gap100ms', 1, (90,0.5,3,2,80), 25, 350000, 100000),
+                ('color_lateral_gap100ms', 1, (90,0.5,4,5,80), 25, 350000, 100000),
             ]
             robustness = []
-            for label, anchor, params, bias, pulse in candidates:
+            for label, anchor, params, bias, pulse, gap_us in candidates:
                 case_rows = {}
                 for name, perturbation in cases.items():
                     row = route_trial(*params, partial=1, bias=bias, pulse_us=pulse,
-                                      anchor=anchor, case=name, perturbation=perturbation)
+                                      anchor=anchor, case=name, perturbation=perturbation, gap_us=gap_us)
                     case_rows[name] = row
                 failures = [name for name, row in case_rows.items() if not row['strict_pass']]
                 robustness.append(dict(candidate=label, anchor=anchor, params=params,
-                                       bias=bias, pulse_us=pulse, passes=len(cases)-len(failures),
+                                       bias=bias, pulse_us=pulse, gap_us=gap_us, passes=len(cases)-len(failures),
                                        cases=len(cases), failures=failures,
                                        nominal_pass=case_rows['nominal']['strict_pass'],
                                        robust_pass=not failures, results=case_rows))
