@@ -57,6 +57,13 @@
 #include "PID_Line_Tracer_V2.h"
 #include "route_edge_sequence.h"
 #include "route_corner_detector.h"
+#include "route_heading_fusion.h"
+#ifndef ROUTE_IMU_HEADING
+#define ROUTE_IMU_HEADING 0
+#endif
+#ifndef ROUTE_IMU_WEIGHT
+#define ROUTE_IMU_WEIGHT 1.0f
+#endif
 #include "route_edge_mapping.h"
 #include "route_edge_crossing.h"
 #ifndef ROUTE_CROSS_BIAS_DPS
@@ -2246,6 +2253,10 @@ void Main(intptr_t exinf)
 #if ROUTE_SEQUENCE_EXPERIMENT
         route_edge_sequence_t route_seq;
         route_corner_detector_t route_corner;
+#if ROUTE_IMU_HEADING
+        route_heading_t route_heading;
+        bool route_heading_was_gyro = false;
+#endif
         edge_crossing_t route_cross = {0};
         uint32_t route_settle_start = 0;
         bool route_settling = false;
@@ -2460,6 +2471,10 @@ void Main(intptr_t exinf)
 #if ROUTE_SEQUENCE_EXPERIMENT
                 route_edge_sequence_init(&route_seq, ROUTE_T2_US, ROUTE_T6_US, ROUTE_T7_US);
                 route_corner_init(&route_corner, 0.0f);
+#if ROUTE_IMU_HEADING
+                route_heading_reset(&route_heading);
+                route_heading_was_gyro = false;
+#endif
                 route_cross = (edge_crossing_t){0};
                 route_settling = false;
                 route_partial = false;
@@ -2659,7 +2674,30 @@ void Main(intptr_t exinf)
                     syslog(LOG_NOTICE,"ROUTE settled_ms=%lu",(unsigned long)((now_hrt-run_start_hrt)/1000U));
                 }
             }
-            const float route_yaw = odometry.heading_rad * ODOM_RAD_TO_DEG;
+            float route_yaw = odometry.heading_rad * ODOM_RAD_TO_DEG;
+            float route_yaw_rate = odometry.encoder_yaw_rate_deg_s;
+#if ROUTE_IMU_HEADING
+            float gyro_yaw = 0.0f, gyro_rate = 0.0f;
+            uint32_t gyro_stamp = 0U;
+            bool gyro_valid = false;
+            if (imu_available && loc_cpu() == E_OK) {
+                gyro_stamp = imu_estimator.last_sample_hrt;
+                gyro_yaw = imu_estimator.yaw_deg;
+                gyro_rate = imu_estimator.gyro[2]-imu_estimator.z_bias_dps;
+                gyro_valid = imu_estimator.bias_valid && imu_estimator.samples > 0U &&
+                    imu_estimator.dt_us <= 20000U;
+                unl_cpu();
+                gyro_valid = gyro_valid && (uint32_t)((uint32_t)fch_hrt()-gyro_stamp) <= 20000U;
+            }
+            route_heading_update(&route_heading,route_yaw,route_yaw_rate,
+                gyro_yaw,gyro_rate,gyro_stamp,gyro_valid,ROUTE_IMU_WEIGHT);
+            route_yaw = route_heading.yaw_deg;
+            route_yaw_rate = route_heading.rate_dps;
+            if (route_heading.gyro_used != route_heading_was_gyro) {
+                syslog(LOG_NOTICE,"ROUTE heading source=%s",route_heading.gyro_used?"imu_fused":"encoder");
+                route_heading_was_gyro = route_heading.gyro_used;
+            }
+#endif
             if (route_lap_tracking) {
                 float dy = route_yaw - route_lap_last_deg;
                 if (dy > 180.0f) dy -= 360.0f;
@@ -2679,7 +2717,7 @@ void Main(intptr_t exinf)
             if (!recovery && visible &&
                 ((!route_settling && route_cross.status != EDGE_CROSSING) ||
                  route_seq.state == ROUTE_SEQ_FIRST_BLUE_ACTIVE)) {
-                route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, odometry.heading_rad * ODOM_RAD_TO_DEG, odometry.encoder_yaw_rate_deg_s, visible, recovery);
+                route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, route_yaw, route_yaw_rate, visible, recovery);
                 route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left && (!route_lap_tracking || route_lap_clear), blue_right && (!route_lap_tracking || route_lap_clear), color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
                 if (event.edge_changed) {
                     if (event.event_number == 4) {

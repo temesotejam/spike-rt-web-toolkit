@@ -52,3 +52,19 @@ jobs:
           name: line-simulation
           path: simulation/output/
 
+  imu-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pillow opencv-python-headless
+      - run: python simulation/host/reconstruct_course.py simulation/course_regions.json simulation/course_lines_color.png
+      - name: Test gyro/encoder fusion and R-course perturbations
+        run: python simulation/host/check_route_imu.py --workers 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r-course-imu-validation
+          path: simulation/output/imu_validation/

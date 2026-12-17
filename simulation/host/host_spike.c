@@ -29,6 +29,16 @@ static int course_w,course_h;
 static double origin_x,origin_y;
 /* Provisional host geometry; optionally overridden for controlled A/B runs. */
 static double sensor_half_spacing_mm=12.0;
+static double host_tau=0.110773, wheel_scale_l=1, wheel_scale_r=1, sensor_forward=35, rgb_gain=1;
+static double gyro_bias=0, gyro_run_drift=0;
+static uint32_t host_start_wait_us=200000U, gyro_dropout_start_us=0, gyro_dropout_length_us=0;
+static double read_env_signed(const char *key,double def,double lo,double hi){
+    const char *v=getenv(key);
+    if(!v || !*v) return def;
+    char *end; double x=strtod(v,&end);
+    if(*end || !isfinite(x) || x<lo || x>hi){fprintf(stderr,"Invalid %s\n",key);exit(2);}
+    return x;
+}
 static int sensor_footprint_px=3;
 static uint32_t stop_us=60000000;
 static double goal_x,goal_y,goal_radius;
@@ -58,7 +68,7 @@ static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
     double black=port==1?26.4:21.1,white=port==1?82.4:72.1;
     uint16_t rgb[3];
     double max_sum=255.0*sample_count;
-    for(int c=0;c<3;c++)rgb[c]=(uint16_t)lround((black+(white-black)*sum[c]/max_sum)*10.24);
+    for(int c=0;c<3;c++)rgb[c]=(uint16_t)lround((black+(white-black)*sum[c]/max_sum)*10.24*rgb_gain);
     return (pup_color_rgb_t){rgb[0],rgb[1],rgb[2]};
 }
 static double line_distance(double sx,double sy){
@@ -75,15 +85,22 @@ static double line_distance(double sx,double sy){
 /* Measured motor time constant; speed/count units are degrees/s and degrees. */
 static void advance(uint32_t us){
     while(us){uint32_t step=us>host_step_limit_us?host_step_limit_us:us;double dt=step*1e-6;
-        for(int p=0;p<5;p++){double old=velocity[p];velocity[p]+=(commands[p]-old)*(1-exp(-dt/0.110773));encoder[p]+=(old+velocity[p])*0.5*dt;}
+        for(int p=0;p<5;p++){double old=velocity[p];velocity[p]+=(commands[p]-old)*(1-exp(-dt/host_tau));encoder[p]+=(old+velocity[p])*0.5*dt;}
         if(plant_mode){
-            double l=velocity[4]*3.141592653589793*88/360,r=velocity[0]*3.141592653589793*88/360;
+            double l=velocity[4]*3.141592653589793*88/360*wheel_scale_l,r=velocity[0]*3.141592653589793*88/360*wheel_scale_r;
             double w=(r-l)/144,v=(r+l)/2;
             yaw_dps=w*180/3.141592653589793;
             x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
         }
         clock_us+=step;us-=step;
-        while(imu_active && clock_us>=next_imu){imu_dispatch=true;imu_token=true;imu_sampler_task(0);imu_dispatch=false;imu_samples++;next_imu+=2500;}
+        while(imu_active && clock_us>=next_imu){
+            const uint32_t since_start=clock_us-control_start;
+            const bool dropout=control_active && gyro_dropout_length_us>0U &&
+                since_start>=gyro_dropout_start_us &&
+                since_start-gyro_dropout_start_us<gyro_dropout_length_us;
+            if(!dropout){imu_dispatch=true;imu_token=true;imu_sampler_task(0);imu_dispatch=false;imu_samples++;}
+            next_imu+=2500;
+        }
         if(long_mode && control_active && clock_us>=next_trace){printf("TRACE,%u,%.3f,%.3f,%.6f,%.3f,%.3f,%d,%d,%u,%u,%u,%u,%u,%u\n",clock_us,x,y,heading,velocity[4],velocity[0],sensor_reflection_b,sensor_reflection_d,sensor_rgb_b[0],sensor_rgb_b[1],sensor_rgb_b[2],sensor_rgb_d[0],sensor_rgb_d[1],sensor_rgb_d[2]);next_trace=clock_us+100000;}
     }
 }
@@ -114,7 +131,7 @@ pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_dev
 pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup_color_rgb_t){100,100,100};
     double half_spacing=course_rgb?sensor_half_spacing_mm:20.0;
     double lat=d->port==1?half_spacing:-half_spacing;
-    double sx=x+35*cos(heading)-lat*sin(heading),sy=y+35*sin(heading)+lat*cos(heading);
+    double sx=x+sensor_forward*cos(heading)-lat*sin(heading),sy=y+sensor_forward*sin(heading)+lat*cos(heading);
     pup_color_rgb_t value;
     if(course_rgb)value=raster_sensor(sx,sy,d->port);
     else {
@@ -129,8 +146,8 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
     if(d->port==3){sensor_reflection_d=reflection;sensor_rgb_d[0]=value.r;sensor_rgb_d[1]=value.g;sensor_rgb_d[2]=value.b;}
     return value;
 }
-bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;if(goal_radius>0 && t>400000 && !goal_seen && hypot(x-goal_x,y-goal_y)<=goal_radius){goal_seen=true;goal_press_start=t;}
-    return (t>=200000 && t<400000)||(goal_seen && t>=goal_press_start && t-goal_press_start<200000)||(long_mode?(t>=stop_us && t-stop_us<200000):(t>=1200000 && t<1400000));}
+bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_seen;if(returned)return true;if(!control_active)return false;uint32_t t=clock_us-control_start;if(goal_radius>0 && t>host_start_wait_us+200000U && !goal_seen && hypot(x-goal_x,y-goal_y)<=goal_radius){goal_seen=true;goal_press_start=t;}
+    return (t>=host_start_wait_us && t-host_start_wait_us<200000U)||(goal_seen && t>=goal_press_start && t-goal_press_start<200000)||(long_mode?(t>=stop_us && t-stop_us<200000):(t>=1200000 && t<1400000));}
 pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=0;if(!run_mode || returned || control_active)return PBIO_SUCCESS;if(host_select_right){if((clock_us>=3100000 && clock_us<3200000)||(clock_us>=3300000 && clock_us<3400000))*b=HUB_BUTTON_LEFT;else if(clock_us>=3500000 && clock_us<3700000)*b=HUB_BUTTON_CENTER;}else if(clock_us>=3100000 && clock_us<3300000)*b=HUB_BUTTON_CENTER;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return 8000;}
 void hub_display_char(char c){if(c=='L')menu_seen=true;if(c=='M')returned=true;}
@@ -141,8 +158,18 @@ void hub_speaker_play_tone(int f,int ms){(void)f;(void)ms;}
 void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
-void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)yaw_dps;}
+void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)(yaw_dps+gyro_bias+(control_active && clock_us-control_start>host_start_wait_us+200000U ? gyro_run_drift : 0.0));}
 int main(int argc,char **argv){(void)argv;
+    host_tau=read_env_signed("HOST_MOTOR_TAU",host_tau,0.005,1);
+    wheel_scale_l=read_env_signed("HOST_WHEEL_SCALE_L",wheel_scale_l,0.5,1.5);
+    wheel_scale_r=read_env_signed("HOST_WHEEL_SCALE_R",wheel_scale_r,0.5,1.5);
+    sensor_forward=read_env_signed("HOST_SENSOR_FORWARD_MM",sensor_forward,1,100);
+    rgb_gain=read_env_signed("HOST_RGB_GAIN",rgb_gain,0.1,1.2);
+    host_start_wait_us=(uint32_t)read_env_signed("HOST_START_WAIT_US",host_start_wait_us,200000,5000000);
+    gyro_bias=read_env_signed("HOST_GYRO_BIAS_DPS",0,-5,5);
+    gyro_run_drift=read_env_signed("HOST_GYRO_DRIFT_DPS",0,-5,5);
+    gyro_dropout_start_us=(uint32_t)(1000000*read_env_signed("HOST_GYRO_DROPOUT_START_S",0,0,300));
+    gyro_dropout_length_us=(uint32_t)(1000000*read_env_signed("HOST_GYRO_DROPOUT_LENGTH_S",0,0,10));
     const char *fast_env=getenv("HOST_FAST_SIM");
     if(fast_env && fast_env[0]=='1')host_step_limit_us=10000U;
     const char *boundary_env=getenv("HOST_BOUNDARY_MODE");
