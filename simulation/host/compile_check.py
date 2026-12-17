@@ -146,24 +146,24 @@ def main():
 
             # Compare predictive event 1 triggers; event 8 stays baseline
             # until the route reaches the final corner.
-            for angle in (85, 80, 75, 70, 65, 60):
-                obj = inc / f'route_corner_{angle}.o'
-                trial = inc / f'route_corner_{angle}'
+            for angle, t2 in ((a,t) for a in (78,80,82,84,86) for t in (1,2,3,4,5)):
+                obj = inc / f'route_corner_{angle}_{t2}s.o'
+                trial = inc / f'route_corner_{angle}_{t2}s'
                 subprocess.run(['cc', '-std=c11', '-Werror=implicit-function-declaration',
-                    '-DROUTE_SEQUENCE_EXPERIMENT=1', '-DROUTE_T2_US=4000000U',
+                    '-DROUTE_SEQUENCE_EXPERIMENT=1', f'-DROUTE_T2_US={t2*1000000}U',
                     '-DROUTE_T6_US=1000000U', '-DROUTE_T7_US=3000000U',
                     f'-DROUTE_CORNER_1_TRIGGER_DEG={angle}.0f',
                     '-I', str(inc), '-I', str(HOST), '-I', str(APP),
                     '-c', str(APP / 'PID_Line_Tracer_V2.c'), '-o', str(obj)], check=True)
                 subprocess.run(['cc', '-std=c11', '-I', str(HOST),
                     str(HOST / 'host_spike.c'), str(obj), '-lm', '-o', str(trial)], check=True)
-                out = ROOT / f'simulation/output/route_corner_{angle}'
+                out = ROOT / f'simulation/output/route_corner_{angle}_{t2}s'
                 subprocess.run([sys.executable, str(ordered_runner), str(trial),
                     str(ppm), str(course), str(ordered_route), str(ordered_route_dir),
                     str(out)], check=True, timeout=420)
                 metrics = json.loads((out / 'ordered_route_firmware_summary.json').read_text())['right_route']
                 events = [line for line in (out / 'right_route_firmware.log').read_text().splitlines() if 'ROUTE ' in line]
-                print('CORNER SWEEP', angle, json.dumps({'visits': len(metrics['ordered_marker_visits']), 'progress': metrics['max_route_progress_fraction'], 'pass': metrics['competition_route_pass'], 'events': events}))
+                print('CORNER TIMER SWEEP', angle, t2, json.dumps({'visits': len(metrics['ordered_marker_visits']), 'progress': metrics['max_route_progress_fraction'], 'pass': metrics['competition_route_pass'], 'events': events}))
 
             # Sweep only the right-route event-5 assist distance. The ordinary
             # line feedback, blue polarity, PID gains, sensor model and route
