@@ -68,6 +68,12 @@
 #ifndef ROUTE_CROSS_MAX_MM
 #define ROUTE_CROSS_MAX_MM 100.0f
 #endif
+#ifndef ROUTE_MERGE_34
+#define ROUTE_MERGE_34 0
+#endif
+#ifndef ROUTE_SETTLE_US
+#define ROUTE_SETTLE_US 200000U
+#endif
 #ifndef ROUTE_SEQUENCE_EXPERIMENT
 #define ROUTE_SEQUENCE_EXPERIMENT 0
 #endif
@@ -2203,6 +2209,8 @@ void Main(intptr_t exinf)
         route_edge_sequence_t route_seq;
         route_corner_detector_t route_corner;
         edge_crossing_t route_cross = {0};
+        uint32_t route_settle_start = 0;
+        bool route_settling = false;
 #endif
         bool exit_boundary_swapped = false;
         bool exit_boundary_swap_pending = false;
@@ -2404,6 +2412,7 @@ void Main(intptr_t exinf)
                 route_edge_sequence_init(&route_seq, ROUTE_T2_US, ROUTE_T6_US, ROUTE_T7_US);
                 route_corner_init(&route_corner, 0.0f);
                 route_cross = (edge_crossing_t){0};
+                route_settling = false;
                 active_right_boundary = right_boundary;
 #endif
                 if (imu_available && loc_cpu() == E_OK) {
@@ -2586,10 +2595,20 @@ void Main(intptr_t exinf)
         float route_bias = 0.0f;
         if (right_boundary) {
             const bool visible = normalized_left < LINE_WHITE_THRESHOLD || normalized_right < LINE_WHITE_THRESHOLD || blue_left || blue_right;
+            if (route_settling) {
+                const bool matched_edge = active_right_boundary
+                    ? normalized_left <= 45 && normalized_right >= 70
+                    : normalized_right <= 45 && normalized_left >= 70;
+                if (!matched_edge || recovery || !visible) route_settle_start = now_hrt;
+                else if ((uint32_t)(now_hrt-route_settle_start) >= ROUTE_SETTLE_US) {
+                    route_settling = false;
+                    syslog(LOG_NOTICE,"ROUTE settled_ms=%lu",(unsigned long)((now_hrt-run_start_hrt)/1000U));
+                }
+            }
             /* Color transitions must remain observable during event 3 crossing.
              * Event 4 supersedes the old target without waiting for acquisition. */
             if (!recovery && visible &&
-                (route_cross.status != EDGE_CROSSING ||
+                ((!route_settling && route_cross.status != EDGE_CROSSING) ||
                  route_seq.state == ROUTE_SEQ_FIRST_BLUE_ACTIVE)) {
                 route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, odometry.heading_rad * ODOM_RAD_TO_DEG, odometry.encoder_yaw_rate_deg_s, visible, recovery);
                 route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left, blue_right, color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
@@ -2598,7 +2617,14 @@ void Main(intptr_t exinf)
                     syslog(LOG_NOTICE,"ROUTE event_time_ms=%lu retarget=%d B=%ld D=%ld",
                         (unsigned long)((now_hrt-run_start_hrt)/1000U), retarget ? 1 : 0,
                         (long)normalized_left, (long)normalized_right);
-                    edge_cross_start(&route_cross, route_active_right_boundary(true,event.edge), now_hrt, odometry.distance_mm);
+                    if (ROUTE_MERGE_34 && (event.event_number == 3 || event.event_number == 4)) {
+                        /* Keep the acquired edge; the two logical toggles cancel.
+                         * This experimental variant tests whether a physical
+                         * crossing is necessary at this junction at all. */
+                        syslog(LOG_NOTICE,"ROUTE merged event=%u",(unsigned)event.event_number);
+                    } else {
+                        edge_cross_start(&route_cross, route_active_right_boundary(true,event.edge), now_hrt, odometry.distance_mm);
+                    }
                     syslog(LOG_NOTICE,"ROUTE event=%u target_right=%d", (unsigned)event.event_number, route_cross.target_right);
                 }
             }
@@ -2606,6 +2632,8 @@ void Main(intptr_t exinf)
                 route_bias = edge_cross_update(&route_cross, now_hrt, odometry.distance_mm, normalized_left, normalized_right, visible && !recovery, ROUTE_CROSS_TIMEOUT_US, ROUTE_CROSS_MAX_MM, ROUTE_CROSS_BIAS_DPS);
                 if (route_cross.status == EDGE_ACQUIRED) {
                     active_right_boundary = route_cross.target_right;
+                    route_settling = true;
+                    route_settle_start = now_hrt;
                     pid_initialized = false;
                     integral = 0.0f;
                     derivative_filtered = 0.0f;
