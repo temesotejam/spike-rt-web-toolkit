@@ -1,0 +1,7 @@
+{
+  "id": "PID_Line_Tracer_V2_G_Field",
+  "name": "PID_Line_Tracer_V2_G_Field (Rコース実機試験)",
+  "description": "Rコース専用Gモード追加。交差確認音・赤ゴール検知後25mm前進停止・RGB/HSV・100Hzライン制御・400Hzジャイロ・10Hz CSV。従来L/Rモードも選択可能。",
+  "warning": "実機未検証の試験版です。Gを選択し、Cで校正・開始/停止。初回は車輪を浮かせて駆動方向を確認してください。黒線20mmは暫定寸法。",
+  "origin": "https://github.com/kouhei1970/pid_exercise"
+}
