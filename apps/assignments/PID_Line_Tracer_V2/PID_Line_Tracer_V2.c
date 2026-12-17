@@ -55,6 +55,18 @@
 #include <serial/serial.h>
 
 #include "PID_Line_Tracer_V2.h"
+#include "route_edge_sequence.h"
+#include "route_corner_detector.h"
+#include "route_edge_mapping.h"
+#include "route_edge_crossing.h"
+#ifndef ROUTE_SEQUENCE_EXPERIMENT
+#define ROUTE_SEQUENCE_EXPERIMENT 0
+#endif
+#if ROUTE_SEQUENCE_EXPERIMENT
+#if !defined(ROUTE_T2_US) || !defined(ROUTE_T6_US) || !defined(ROUTE_T7_US)
+#error Supply experimental route timer durations explicitly
+#endif
+#endif
 #include "kernel_cfg.h"
 
 #include "spike/pup/motor.h"
@@ -2170,6 +2182,11 @@ void Main(intptr_t exinf)
 
         const bool right_boundary = selected == MODE_RIGHT_BOUNDARY;
         bool active_right_boundary = right_boundary;
+#if ROUTE_SEQUENCE_EXPERIMENT
+        route_edge_sequence_t route_seq;
+        route_corner_detector_t route_corner;
+        edge_crossing_t route_cross = {0};
+#endif
         bool exit_boundary_swapped = false;
         bool exit_boundary_swap_pending = false;
         hub_display_char(right_boundary ? 'R' : 'L');
@@ -2366,6 +2383,12 @@ void Main(intptr_t exinf)
                 latest_run_error_right = 0;
                 latest_force_press_duration_ms = 0;
                 run_start_hrt = now_hrt;
+#if ROUTE_SEQUENCE_EXPERIMENT
+                route_edge_sequence_init(&route_seq, ROUTE_T2_US, ROUTE_T6_US, ROUTE_T7_US);
+                route_corner_init(&route_corner, 0.0f);
+                route_cross = (edge_crossing_t){0};
+                active_right_boundary = right_boundary;
+#endif
                 if (imu_available && loc_cpu() == E_OK) {
                     imu_estimator.yaw_deg = 0.0f;
                     imu_estimator.running = true;
@@ -2542,12 +2565,43 @@ void Main(intptr_t exinf)
             &sample_right.rgb, normalized_right);
         const bool blue_left = color_left.color == COLOR_CLASS_BLUE;
         const bool blue_right = color_right.color == COLOR_CLASS_BLUE;
+#if ROUTE_SEQUENCE_EXPERIMENT
+        float route_bias = 0.0f;
+        if (right_boundary) {
+            const bool visible = normalized_left < LINE_WHITE_THRESHOLD || normalized_right < LINE_WHITE_THRESHOLD || blue_left || blue_right;
+            if (route_cross.status != EDGE_CROSSING && !recovery && visible) {
+                route_corner_output_t corner = route_corner_update(&route_corner, route_seq.state, odometry.heading_rad * ODOM_RAD_TO_DEG, odometry.encoder_yaw_rate_deg_s, visible, recovery);
+                route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left, blue_right, color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
+                if (event.edge_changed) {
+                    edge_cross_start(&route_cross, route_active_right_boundary(true,event.edge), now_hrt, odometry.distance_mm);
+                    syslog(LOG_NOTICE,"ROUTE event=%u target_right=%d", (unsigned)event.event_number, route_cross.target_right);
+                }
+            }
+            if (route_cross.status == EDGE_CROSSING) {
+                route_bias = edge_cross_update(&route_cross, now_hrt, odometry.distance_mm, normalized_left, normalized_right, visible && !recovery, 1500000U, 100.0f, 35.0f);
+                if (route_cross.status == EDGE_ACQUIRED) {
+                    active_right_boundary = route_cross.target_right;
+                    pid_initialized = false;
+                    integral = 0.0f;
+                    derivative_filtered = 0.0f;
+                    last_reliable_error = 0.0f;
+                }
+            }
+            if (route_cross.status == EDGE_FAILED) {
+                latest_run_end_reason = RUN_END_LINE_LOST;
+                latest_run_end_hrt = now_hrt;
+                syslog(LOG_WARNING,"ROUTE crossing failed; stopping");
+                break;
+            }
+        }
+#endif
         const float blue_assist_travel_mm =
             odometry.distance_mm - blue_branch_start_distance_mm;
         const bool blue_assist_active =
             blue_branch_direction != 0.0f &&
             blue_assist_travel_mm < blue_branch_assist_distance_mm;
         if ((blue_left || blue_right) && !blue_assist_active &&
+            !(ROUTE_SEQUENCE_EXPERIMENT && right_boundary) &&
             !blue_branch_right_exit_event_lockout &&
             odometry.distance_mm - blue_branch_last_trigger_distance_mm >=
                 BLUE_BRANCH_REARM_MM) {
@@ -3036,6 +3090,9 @@ void Main(intptr_t exinf)
                         blue_branch_steering;
             } else {
                 steering = pid_steering + blue_branch_steering;
+#if ROUTE_SEQUENCE_EXPERIMENT
+                if (right_boundary && route_cross.status == EDGE_CROSSING) steering = 0.25f * pid_steering + route_bias;
+#endif
             }
         }
 
