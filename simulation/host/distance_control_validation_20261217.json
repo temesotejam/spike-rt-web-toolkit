@@ -1,0 +1,2150 @@
+{
+  "main_firmware_commit": "e7d70c86909f0ef0b026214d0fc62ec1e8077c19",
+  "simulator_parent": "f69ed508aec8e9c1fa58faa4d8568e81bbb43504",
+  "selected_experimental_candidate": "blend050_speed40",
+  "note": "All results are provisional simulations, not observed real-device performance. Failures retained. The ensemble is better at synthetic confidence intervals but not selected by the closed-loop score.",
+  "studies": {
+    "screen": {
+      "baseline": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 103.652,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.315,
+          "max_measured_motor_dps": 365.0,
+          "observer": null
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 104.302,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.191,
+            "max_measured_motor_dps": 357.612,
+            "observer": null
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 100.702,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 10.315,
+            "max_measured_motor_dps": 365.0,
+            "observer": null
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "baseline",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": null,
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 104.202,
+            "line": 4.0,
+            "ordered": 7.963,
+            "hits": 9,
+            "lap": 1.197,
+            "reason": "",
+            "max_motor": 348.011,
+            "progress": 1.0
+          },
+          {
+            "config": "baseline",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": null,
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 101.502,
+            "line": 4.0,
+            "ordered": 9.441,
+            "hits": 9,
+            "lap": 1.194,
+            "reason": "",
+            "max_motor": 365.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      },
+      "blend025": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 103.502,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 9.835,
+          "max_measured_motor_dps": 365.0,
+          "observer": {
+            "eligible": 39477,
+            "valid": 407,
+            "near": 37598,
+            "applied": 407,
+            "boost": 0
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 106.302,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.253,
+            "max_measured_motor_dps": 357.947,
+            "observer": {
+              "eligible": 20426,
+              "valid": 220,
+              "near": 19521,
+              "applied": 220,
+              "boost": 0
+            }
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 100.402,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 9.835,
+            "max_measured_motor_dps": 365.0,
+            "observer": {
+              "eligible": 19051,
+              "valid": 187,
+              "near": 18077,
+              "applied": 187,
+              "boost": 0
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "blend025",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4148,
+              "valid": 38,
+              "near": 3974,
+              "applied": 38,
+              "boost": 0
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 105.602,
+            "line": 4.0,
+            "ordered": 7.842,
+            "hits": 9,
+            "lap": 1.199,
+            "reason": "",
+            "max_motor": 341.134,
+            "progress": 1.0
+          },
+          {
+            "config": "blend025",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3805,
+              "valid": 32,
+              "near": 3629,
+              "applied": 32,
+              "boost": 0
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 100.302,
+            "line": 4.0,
+            "ordered": 9.37,
+            "hits": 9,
+            "lap": 1.194,
+            "reason": "",
+            "max_motor": 365.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      },
+      "blend025_speed20": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 101.602,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 9.558,
+          "max_measured_motor_dps": 385.0,
+          "observer": {
+            "eligible": 39516,
+            "valid": 532,
+            "near": 37661,
+            "applied": 532,
+            "boost": 7347
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 105.202,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.478,
+            "max_measured_motor_dps": 357.732,
+            "observer": {
+              "eligible": 20295,
+              "valid": 267,
+              "near": 19402,
+              "applied": 267,
+              "boost": 4375
+            }
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 100.202,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 9.558,
+            "max_measured_motor_dps": 385.0,
+            "observer": {
+              "eligible": 19221,
+              "valid": 265,
+              "near": 18259,
+              "applied": 265,
+              "boost": 2972
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "blend025_speed20",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4159,
+              "valid": 32,
+              "near": 4014,
+              "applied": 32,
+              "boost": 945
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 102.302,
+            "line": 4.0,
+            "ordered": 7.069,
+            "hits": 9,
+            "lap": 1.199,
+            "reason": "",
+            "max_motor": 349.977,
+            "progress": 1.0
+          },
+          {
+            "config": "blend025_speed20",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3917,
+              "valid": 44,
+              "near": 3729,
+              "applied": 44,
+              "boost": 614
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 98.402,
+            "line": 4.0,
+            "ordered": 9.551,
+            "hits": 9,
+            "lap": 1.195,
+            "reason": "",
+            "max_motor": 385.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      },
+      "blend050": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 103.052,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 9.767,
+          "max_measured_motor_dps": 365.0,
+          "observer": {
+            "eligible": 40647,
+            "valid": 423,
+            "near": 38726,
+            "applied": 423,
+            "boost": 0
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 105.402,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.332,
+            "max_measured_motor_dps": 357.753,
+            "observer": {
+              "eligible": 20806,
+              "valid": 214,
+              "near": 19848,
+              "applied": 214,
+              "boost": 0
+            }
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 100.002,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 9.767,
+            "max_measured_motor_dps": 365.0,
+            "observer": {
+              "eligible": 19841,
+              "valid": 209,
+              "near": 18878,
+              "applied": 209,
+              "boost": 0
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "blend050",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4171,
+              "valid": 55,
+              "near": 3985,
+              "applied": 55,
+              "boost": 0
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 105.402,
+            "line": 4.0,
+            "ordered": 7.355,
+            "hits": 9,
+            "lap": 1.195,
+            "reason": "",
+            "max_motor": 334.517,
+            "progress": 1.0
+          },
+          {
+            "config": "blend050",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3998,
+              "valid": 39,
+              "near": 3806,
+              "applied": 39,
+              "boost": 0
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 99.402,
+            "line": 4.0,
+            "ordered": 9.196,
+            "hits": 9,
+            "lap": 1.196,
+            "reason": "",
+            "max_motor": 365.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      },
+      "blend050_speed40": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 100.702,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 9.704,
+          "max_measured_motor_dps": 405.0,
+          "observer": {
+            "eligible": 39808,
+            "valid": 483,
+            "near": 37799,
+            "applied": 483,
+            "boost": 6971
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 101.602,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 7.908,
+            "max_measured_motor_dps": 357.924,
+            "observer": {
+              "eligible": 20757,
+              "valid": 237,
+              "near": 19748,
+              "applied": 237,
+              "boost": 4125
+            }
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 100.302,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 9.704,
+            "max_measured_motor_dps": 405.0,
+            "observer": {
+              "eligible": 19051,
+              "valid": 246,
+              "near": 18051,
+              "applied": 246,
+              "boost": 2846
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "blend050_speed40",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4135,
+              "valid": 60,
+              "near": 3924,
+              "applied": 60,
+              "boost": 855
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 100.702,
+            "line": 4.0,
+            "ordered": 7.824,
+            "hits": 9,
+            "lap": 1.198,
+            "reason": "",
+            "max_motor": 357.924,
+            "progress": 1.0
+          },
+          {
+            "config": "blend050_speed40",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3795,
+              "valid": 50,
+              "near": 3579,
+              "applied": 50,
+              "boost": 588
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 99.602,
+            "line": 4.0,
+            "ordered": 9.149,
+            "hits": 9,
+            "lap": 1.193,
+            "reason": "",
+            "max_motor": 405.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      },
+      "observe": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 103.652,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.315,
+          "max_measured_motor_dps": 365.0,
+          "observer": {
+            "eligible": 40099,
+            "valid": 412,
+            "near": 38201,
+            "applied": 0,
+            "boost": 0
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 104.302,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.191,
+            "max_measured_motor_dps": 357.612,
+            "observer": {
+              "eligible": 21053,
+              "valid": 194,
+              "near": 20107,
+              "applied": 0,
+              "boost": 0
+            }
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 100.702,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 10.315,
+            "max_measured_motor_dps": 365.0,
+            "observer": {
+              "eligible": 19046,
+              "valid": 218,
+              "near": 18094,
+              "applied": 0,
+              "boost": 0
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "observe",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4262,
+              "valid": 63,
+              "near": 4073,
+              "applied": 0,
+              "boost": 0
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 104.202,
+            "line": 4.0,
+            "ordered": 7.963,
+            "hits": 9,
+            "lap": 1.197,
+            "reason": "",
+            "max_motor": 348.011,
+            "progress": 1.0
+          },
+          {
+            "config": "observe",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3642,
+              "valid": 68,
+              "near": 3416,
+              "applied": 0,
+              "boost": 0
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 101.502,
+            "line": 4.0,
+            "ordered": 9.441,
+            "hits": 9,
+            "lap": 1.194,
+            "reason": "",
+            "max_motor": 365.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      },
+      "observe_speed20": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 101.802,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 9.905,
+          "max_measured_motor_dps": 385.0,
+          "observer": {
+            "eligible": 39240,
+            "valid": 441,
+            "near": 37433,
+            "applied": 0,
+            "boost": 7323
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 104.602,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.101,
+            "max_measured_motor_dps": 357.958,
+            "observer": {
+              "eligible": 20093,
+              "valid": 217,
+              "near": 19228,
+              "applied": 0,
+              "boost": 4399
+            }
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 100.202,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 9.905,
+            "max_measured_motor_dps": 385.0,
+            "observer": {
+              "eligible": 19147,
+              "valid": 224,
+              "near": 18205,
+              "applied": 0,
+              "boost": 2924
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "observe_speed20",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4147,
+              "valid": 34,
+              "near": 3969,
+              "applied": 0,
+              "boost": 935
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 103.202,
+            "line": 4.0,
+            "ordered": 7.241,
+            "hits": 9,
+            "lap": 1.197,
+            "reason": "",
+            "max_motor": 357.958,
+            "progress": 1.0
+          },
+          {
+            "config": "observe_speed20",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3913,
+              "valid": 51,
+              "near": 3711,
+              "applied": 0,
+              "boost": 588
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 99.202,
+            "line": 3.597,
+            "ordered": 7.767,
+            "hits": 9,
+            "lap": 1.197,
+            "reason": "",
+            "max_motor": 385.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      },
+      "observe_speed40": {
+        "summary": {
+          "passed": 10,
+          "total": 10,
+          "median_s": 101.702,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 9.919,
+          "max_measured_motor_dps": 405.0,
+          "observer": {
+            "eligible": 38905,
+            "valid": 361,
+            "near": 37103,
+            "applied": 0,
+            "boost": 6919
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 102.902,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.472,
+            "max_measured_motor_dps": 357.899,
+            "observer": {
+              "eligible": 20007,
+              "valid": 185,
+              "near": 19103,
+              "applied": 0,
+              "boost": 4094
+            }
+          },
+          "right_route": {
+            "passed": 5,
+            "total": 5,
+            "median_s": 99.602,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 9.919,
+            "max_measured_motor_dps": 405.0,
+            "observer": {
+              "eligible": 18898,
+              "valid": 176,
+              "near": 18000,
+              "applied": 0,
+              "boost": 2825
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "observe_speed40",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3988,
+              "valid": 58,
+              "near": 3792,
+              "applied": 0,
+              "boost": 830
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 103.602,
+            "line": 4.0,
+            "ordered": 7.002,
+            "hits": 9,
+            "lap": 1.198,
+            "reason": "",
+            "max_motor": 349.509,
+            "progress": 1.0
+          },
+          {
+            "config": "observe_speed40",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3709,
+              "valid": 38,
+              "near": 3528,
+              "applied": 0,
+              "boost": 562
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 100.502,
+            "line": 3.597,
+            "ordered": 9.05,
+            "hits": 9,
+            "lap": 1.197,
+            "reason": "",
+            "max_motor": 405.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": []
+      }
+    },
+    "validate": {
+      "baseline": {
+        "summary": {
+          "passed": 100,
+          "total": 102,
+          "median_s": 103.002,
+          "max_line_distance_px": 4.997,
+          "max_ordered_error_px": 10.473,
+          "max_measured_motor_dps": 365.0,
+          "observer": null
+        },
+        "routes": {
+          "left_route": {
+            "passed": 49,
+            "total": 51,
+            "median_s": 104.702,
+            "max_line_distance_px": 4.997,
+            "max_ordered_error_px": 8.867,
+            "max_measured_motor_dps": 364.924,
+            "observer": null
+          },
+          "right_route": {
+            "passed": 51,
+            "total": 51,
+            "median_s": 101.202,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 10.473,
+            "max_measured_motor_dps": 365.0,
+            "observer": null
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "baseline",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": null,
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 104.202,
+            "line": 4.0,
+            "ordered": 7.963,
+            "hits": 9,
+            "lap": 1.197,
+            "reason": "",
+            "max_motor": 348.011,
+            "progress": 1.0
+          },
+          {
+            "config": "baseline",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": null,
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 101.502,
+            "line": 4.0,
+            "ordered": 9.441,
+            "hits": 9,
+            "lap": 1.194,
+            "reason": "",
+            "max_motor": 365.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": [
+          {
+            "config": "baseline",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "holdout_wheel_skew",
+            "observer": null,
+            "ok": false,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 96.502,
+            "line": 9.197,
+            "ordered": 10.597,
+            "hits": 7,
+            "lap": 1.209,
+            "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=1500 travel_mm=89 B=41 D=100",
+            "max_motor": 186.188,
+            "progress": 0.851
+          },
+          {
+            "config": "baseline",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "sigma2.5_lm4",
+            "observer": null,
+            "ok": false,
+            "events": [
+              1
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 35.302,
+            "line": 3.597,
+            "ordered": 7.027,
+            "hits": 2,
+            "lap": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=290 travel_mm=20 B=100 D=80",
+            "max_motor": 185.08,
+            "progress": 0.395
+          }
+        ],
+        "matched_calibration_cases": {
+          "passed": 60,
+          "total": 60,
+          "median_s": 102.452,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.315,
+          "max_measured_motor_dps": 365.0,
+          "observer": null
+        }
+      },
+      "blend025_speed20": {
+        "summary": {
+          "passed": 101,
+          "total": 102,
+          "median_s": 102.502,
+          "max_line_distance_px": 4.2,
+          "max_ordered_error_px": 10.388,
+          "max_measured_motor_dps": 385.0,
+          "observer": {
+            "eligible": 402871,
+            "valid": 4433,
+            "near": 383621,
+            "applied": 4433,
+            "boost": 74745
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 50,
+            "total": 51,
+            "median_s": 104.402,
+            "max_line_distance_px": 4.2,
+            "max_ordered_error_px": 8.478,
+            "max_measured_motor_dps": 364.634,
+            "observer": {
+              "eligible": 207122,
+              "valid": 2248,
+              "near": 197819,
+              "applied": 2248,
+              "boost": 44145
+            }
+          },
+          "right_route": {
+            "passed": 51,
+            "total": 51,
+            "median_s": 100.202,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 10.388,
+            "max_measured_motor_dps": 385.0,
+            "observer": {
+              "eligible": 195749,
+              "valid": 2185,
+              "near": 185802,
+              "applied": 2185,
+              "boost": 30600
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "blend025_speed20",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4159,
+              "valid": 32,
+              "near": 4014,
+              "applied": 32,
+              "boost": 945
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 102.302,
+            "line": 4.0,
+            "ordered": 7.069,
+            "hits": 9,
+            "lap": 1.199,
+            "reason": "",
+            "max_motor": 349.977,
+            "progress": 1.0
+          },
+          {
+            "config": "blend025_speed20",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3917,
+              "valid": 44,
+              "near": 3729,
+              "applied": 44,
+              "boost": 614
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 98.402,
+            "line": 4.0,
+            "ordered": 9.551,
+            "hits": 9,
+            "lap": 1.195,
+            "reason": "",
+            "max_motor": 385.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": [
+          {
+            "config": "blend025_speed20",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "holdout_p6m4",
+            "observer": {
+              "eligible": 2976,
+              "valid": 17,
+              "near": 2909,
+              "applied": 17,
+              "boost": 752
+            },
+            "ok": false,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 72.402,
+            "line": 4.0,
+            "ordered": 7.846,
+            "hits": 6,
+            "lap": 0.983,
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=220 travel_mm=14 B=69 D=100",
+            "max_motor": 204.38,
+            "progress": 0.693
+          }
+        ],
+        "matched_calibration_cases": {
+          "passed": 60,
+          "total": 60,
+          "median_s": 101.752,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.08,
+          "max_measured_motor_dps": 385.0,
+          "observer": {
+            "eligible": 238062,
+            "valid": 2631,
+            "near": 226593,
+            "applied": 2631,
+            "boost": 44488
+          }
+        }
+      },
+      "blend050_speed40": {
+        "summary": {
+          "passed": 101,
+          "total": 102,
+          "median_s": 101.502,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.407,
+          "max_measured_motor_dps": 405.0,
+          "observer": {
+            "eligible": 400349,
+            "valid": 4654,
+            "near": 380482,
+            "applied": 4654,
+            "boost": 69575
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 50,
+            "total": 51,
+            "median_s": 103.352,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.622,
+            "max_measured_motor_dps": 364.494,
+            "observer": {
+              "eligible": 205782,
+              "valid": 2231,
+              "near": 196341,
+              "applied": 2231,
+              "boost": 40656
+            }
+          },
+          "right_route": {
+            "passed": 51,
+            "total": 51,
+            "median_s": 99.802,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 10.407,
+            "max_measured_motor_dps": 405.0,
+            "observer": {
+              "eligible": 194567,
+              "valid": 2423,
+              "near": 184141,
+              "applied": 2423,
+              "boost": 28919
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "blend050_speed40",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4135,
+              "valid": 60,
+              "near": 3924,
+              "applied": 60,
+              "boost": 855
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 100.702,
+            "line": 4.0,
+            "ordered": 7.824,
+            "hits": 9,
+            "lap": 1.198,
+            "reason": "",
+            "max_motor": 357.924,
+            "progress": 1.0
+          },
+          {
+            "config": "blend050_speed40",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3795,
+              "valid": 50,
+              "near": 3579,
+              "applied": 50,
+              "boost": 588
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 99.602,
+            "line": 4.0,
+            "ordered": 9.149,
+            "hits": 9,
+            "lap": 1.193,
+            "reason": "",
+            "max_motor": 405.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": [
+          {
+            "config": "blend050_speed40",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "holdout_wheel_skew",
+            "observer": {
+              "eligible": 3752,
+              "valid": 59,
+              "near": 3408,
+              "applied": 59,
+              "boost": 835
+            },
+            "ok": false,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 178.402,
+            "line": 4.2,
+            "ordered": 377.225,
+            "hits": 6,
+            "lap": 2.574,
+            "reason": "",
+            "max_motor": 224.853,
+            "progress": 0.947
+          }
+        ],
+        "matched_calibration_cases": {
+          "passed": 60,
+          "total": 60,
+          "median_s": 100.302,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.407,
+          "max_measured_motor_dps": 405.0,
+          "observer": {
+            "eligible": 237660,
+            "valid": 2646,
+            "near": 226221,
+            "applied": 2646,
+            "boost": 41699
+          }
+        }
+      }
+    },
+    "ensemble": {
+      "ensemble025_speed20": {
+        "summary": {
+          "passed": 100,
+          "total": 102,
+          "median_s": 102.052,
+          "max_line_distance_px": 4.2,
+          "max_ordered_error_px": 10.297,
+          "max_measured_motor_dps": 385.0,
+          "observer": {
+            "eligible": 399656,
+            "valid": 5466,
+            "near": 329075,
+            "applied": 5466,
+            "boost": 66485
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 49,
+            "total": 51,
+            "median_s": 104.202,
+            "max_line_distance_px": 4.2,
+            "max_ordered_error_px": 8.649,
+            "max_measured_motor_dps": 364.516,
+            "observer": {
+              "eligible": 203892,
+              "valid": 2572,
+              "near": 170496,
+              "applied": 2572,
+              "boost": 39616
+            }
+          },
+          "right_route": {
+            "passed": 51,
+            "total": 51,
+            "median_s": 100.202,
+            "max_line_distance_px": 4.197,
+            "max_ordered_error_px": 10.297,
+            "max_measured_motor_dps": 385.0,
+            "observer": {
+              "eligible": 195764,
+              "valid": 2894,
+              "near": 158579,
+              "applied": 2894,
+              "boost": 26869
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "ensemble025_speed20",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4113,
+              "valid": 44,
+              "near": 3539,
+              "applied": 44,
+              "boost": 877
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 105.802,
+            "line": 4.0,
+            "ordered": 8.117,
+            "hits": 9,
+            "lap": 1.197,
+            "reason": "",
+            "max_motor": 356.953,
+            "progress": 1.0
+          },
+          {
+            "config": "ensemble025_speed20",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3956,
+              "valid": 77,
+              "near": 3179,
+              "applied": 77,
+              "boost": 578
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 100.102,
+            "line": 4.0,
+            "ordered": 9.278,
+            "hits": 9,
+            "lap": 1.196,
+            "reason": "",
+            "max_motor": 385.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": [
+          {
+            "config": "ensemble025_speed20",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "holdout_wheel_skew",
+            "observer": {
+              "eligible": 3226,
+              "valid": 3,
+              "near": 2435,
+              "applied": 3,
+              "boost": 165
+            },
+            "ok": false,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 77.302,
+            "line": 4.2,
+            "ordered": 7.854,
+            "hits": 6,
+            "lap": 1.163,
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=100",
+            "max_motor": 196.741,
+            "progress": 0.719
+          },
+          {
+            "config": "ensemble025_speed20",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "sigma2.5_hp3",
+            "observer": {
+              "eligible": 3751,
+              "valid": 20,
+              "near": 3174,
+              "applied": 20,
+              "boost": 762
+            },
+            "ok": false,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 92.702,
+            "line": 3.597,
+            "ordered": 6.831,
+            "hits": 7,
+            "lap": 1.196,
+            "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=330 travel_mm=21 B=100 D=100",
+            "max_motor": 205.0,
+            "progress": 0.852
+          }
+        ],
+        "matched_calibration_cases": {
+          "passed": 60,
+          "total": 60,
+          "median_s": 102.052,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.297,
+          "max_measured_motor_dps": 385.0,
+          "observer": {
+            "eligible": 238367,
+            "valid": 3294,
+            "near": 196958,
+            "applied": 3294,
+            "boost": 40594
+          }
+        }
+      },
+      "ensemble050_speed40": {
+        "summary": {
+          "passed": 99,
+          "total": 102,
+          "median_s": 101.402,
+          "max_line_distance_px": 4.2,
+          "max_ordered_error_px": 10.545,
+          "max_measured_motor_dps": 405.0,
+          "observer": {
+            "eligible": 395000,
+            "valid": 5953,
+            "near": 324803,
+            "applied": 5953,
+            "boost": 61739
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 49,
+            "total": 51,
+            "median_s": 103.402,
+            "max_line_distance_px": 4.197,
+            "max_ordered_error_px": 8.572,
+            "max_measured_motor_dps": 357.963,
+            "observer": {
+              "eligible": 202634,
+              "valid": 2661,
+              "near": 169326,
+              "applied": 2661,
+              "boost": 36339
+            }
+          },
+          "right_route": {
+            "passed": 50,
+            "total": 51,
+            "median_s": 99.902,
+            "max_line_distance_px": 4.2,
+            "max_ordered_error_px": 10.545,
+            "max_measured_motor_dps": 405.0,
+            "observer": {
+              "eligible": 192366,
+              "valid": 3292,
+              "near": 155477,
+              "applied": 3292,
+              "boost": 25400
+            }
+          }
+        },
+        "nominal_by_route": [
+          {
+            "config": "ensemble050_speed40",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 4190,
+              "valid": 49,
+              "near": 3569,
+              "applied": 49,
+              "boost": 839
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 101.302,
+            "line": 4.0,
+            "ordered": 7.371,
+            "hits": 9,
+            "lap": 1.2,
+            "reason": "",
+            "max_motor": 357.587,
+            "progress": 1.0
+          },
+          {
+            "config": "ensemble050_speed40",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "nominal",
+            "observer": {
+              "eligible": 3921,
+              "valid": 112,
+              "near": 3085,
+              "applied": 112,
+              "boost": 554
+            },
+            "ok": true,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": true,
+            "time": 99.102,
+            "line": 4.0,
+            "ordered": 10.215,
+            "hits": 9,
+            "lap": 1.194,
+            "reason": "",
+            "max_motor": 405.0,
+            "progress": 1.0
+          }
+        ],
+        "failures": [
+          {
+            "config": "ensemble050_speed40",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "holdout_wheel_skew",
+            "observer": {
+              "eligible": 3962,
+              "valid": 78,
+              "near": 2726,
+              "applied": 78,
+              "boost": 158
+            },
+            "ok": false,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 178.402,
+            "line": 4.197,
+            "ordered": 376.784,
+            "hits": 6,
+            "lap": 2.599,
+            "reason": "",
+            "max_motor": 197.308,
+            "progress": 0.947
+          },
+          {
+            "config": "ensemble050_speed40",
+            "profile": "default_824_721",
+            "route": "left_route",
+            "start": "sigma2.5_lm4",
+            "observer": {
+              "eligible": 2388,
+              "valid": 5,
+              "near": 2159,
+              "applied": 5,
+              "boost": 661
+            },
+            "ok": false,
+            "events": [
+              1
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 34.102,
+            "line": 4.0,
+            "ordered": 7.348,
+            "hits": 2,
+            "lap": 0.0,
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=250 travel_mm=18 B=100 D=89",
+            "max_motor": 225.0,
+            "progress": 0.396
+          },
+          {
+            "config": "ensemble050_speed40",
+            "profile": "default_824_721",
+            "route": "right_route",
+            "start": "holdout_fast_motor",
+            "observer": {
+              "eligible": 3124,
+              "valid": 50,
+              "near": 2633,
+              "applied": 50,
+              "boost": 444
+            },
+            "ok": false,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "sound": true,
+            "goal": false,
+            "time": 86.302,
+            "line": 4.0,
+            "ordered": 7.07,
+            "hits": 7,
+            "lap": 1.198,
+            "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=240 travel_mm=15 B=100 D=100",
+            "max_motor": 405.0,
+            "progress": 0.852
+          }
+        ],
+        "matched_calibration_cases": {
+          "passed": 60,
+          "total": 60,
+          "median_s": 100.802,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.545,
+          "max_measured_motor_dps": 405.0,
+          "observer": {
+            "eligible": 238786,
+            "valid": 3502,
+            "near": 197675,
+            "applied": 3502,
+            "boost": 38002
+          }
+        }
+      }
+    },
+    "holdout": {
+      "baseline": {
+        "summary": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 102.952,
+          "max_line_distance_px": 4.0,
+          "max_ordered_error_px": 10.117,
+          "max_measured_motor_dps": 365.0,
+          "observer": null
+        },
+        "routes": {
+          "left_route": {
+            "passed": 12,
+            "total": 12,
+            "median_s": 103.952,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.779,
+            "max_measured_motor_dps": 357.972,
+            "observer": null
+          },
+          "right_route": {
+            "passed": 12,
+            "total": 12,
+            "median_s": 102.202,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 10.117,
+            "max_measured_motor_dps": 365.0,
+            "observer": null
+          }
+        },
+        "nominal_by_route": [],
+        "failures": []
+      },
+      "blend050_speed40": {
+        "summary": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 102.302,
+          "max_line_distance_px": 4.394,
+          "max_ordered_error_px": 10.089,
+          "max_measured_motor_dps": 405.0,
+          "observer": {
+            "eligible": 94566,
+            "valid": 1063,
+            "near": 89834,
+            "applied": 1063,
+            "boost": 16532
+          }
+        },
+        "routes": {
+          "left_route": {
+            "passed": 12,
+            "total": 12,
+            "median_s": 102.752,
+            "max_line_distance_px": 4.0,
+            "max_ordered_error_px": 8.128,
+            "max_measured_motor_dps": 364.756,
+            "observer": {
+              "eligible": 48558,
+              "valid": 527,
+              "near": 46280,
+              "applied": 527,
+              "boost": 9839
+            }
+          },
+          "right_route": {
+            "passed": 12,
+            "total": 12,
+            "median_s": 100.202,
+            "max_line_distance_px": 4.394,
+            "max_ordered_error_px": 10.089,
+            "max_measured_motor_dps": 405.0,
+            "observer": {
+              "eligible": 46008,
+              "valid": 536,
+              "near": 43554,
+              "applied": 536,
+              "boost": 6693
+            }
+          }
+        },
+        "nominal_by_route": [],
+        "failures": []
+      }
+    }
+  },
+  "noise_study": [
+    {
+      "model": "single",
+      "sigma_mm": 2.5,
+      "noise_std": 0,
+      "samples": 1092,
+      "valid": 56,
+      "interval_contains": 24,
+      "near": 568,
+      "false_near": 48,
+      "mae_mm": 0.357
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 2.5,
+      "noise_std": 0,
+      "samples": 1092,
+      "valid": 40,
+      "interval_contains": 40,
+      "near": 408,
+      "false_near": 0,
+      "mae_mm": 0.55
+    },
+    {
+      "model": "single",
+      "sigma_mm": 2.5,
+      "noise_std": 2,
+      "samples": 1092,
+      "valid": 70,
+      "interval_contains": 32,
+      "near": 561,
+      "false_near": 41,
+      "mae_mm": 3.507
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 2.5,
+      "noise_std": 2,
+      "samples": 1092,
+      "valid": 44,
+      "interval_contains": 43,
+      "near": 404,
+      "false_near": 0,
+      "mae_mm": 0.46
+    },
+    {
+      "model": "single",
+      "sigma_mm": 2.5,
+      "noise_std": 5,
+      "samples": 1092,
+      "valid": 77,
+      "interval_contains": 25,
+      "near": 551,
+      "false_near": 38,
+      "mae_mm": 6.432
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 2.5,
+      "noise_std": 5,
+      "samples": 1092,
+      "valid": 57,
+      "interval_contains": 39,
+      "near": 394,
+      "false_near": 1,
+      "mae_mm": 5.768
+    },
+    {
+      "model": "single",
+      "sigma_mm": 3.5,
+      "noise_std": 0,
+      "samples": 1092,
+      "valid": 120,
+      "interval_contains": 56,
+      "near": 536,
+      "false_near": 16,
+      "mae_mm": 0.133
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 3.5,
+      "noise_std": 0,
+      "samples": 1092,
+      "valid": 96,
+      "interval_contains": 96,
+      "near": 344,
+      "false_near": 0,
+      "mae_mm": 0.188
+    },
+    {
+      "model": "single",
+      "sigma_mm": 3.5,
+      "noise_std": 2,
+      "samples": 1092,
+      "valid": 124,
+      "interval_contains": 70,
+      "near": 535,
+      "false_near": 16,
+      "mae_mm": 0.167
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 3.5,
+      "noise_std": 2,
+      "samples": 1092,
+      "valid": 92,
+      "interval_contains": 92,
+      "near": 340,
+      "false_near": 0,
+      "mae_mm": 0.207
+    },
+    {
+      "model": "single",
+      "sigma_mm": 3.5,
+      "noise_std": 5,
+      "samples": 1092,
+      "valid": 118,
+      "interval_contains": 49,
+      "near": 518,
+      "false_near": 13,
+      "mae_mm": 1.419
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 3.5,
+      "noise_std": 5,
+      "samples": 1092,
+      "valid": 97,
+      "interval_contains": 83,
+      "near": 328,
+      "false_near": 1,
+      "mae_mm": 1.763
+    },
+    {
+      "model": "single",
+      "sigma_mm": 4.5,
+      "noise_std": 0,
+      "samples": 1092,
+      "valid": 176,
+      "interval_contains": 72,
+      "near": 504,
+      "false_near": 0,
+      "mae_mm": 0.284
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 4.5,
+      "noise_std": 0,
+      "samples": 1092,
+      "valid": 136,
+      "interval_contains": 136,
+      "near": 296,
+      "false_near": 0,
+      "mae_mm": 0.191
+    },
+    {
+      "model": "single",
+      "sigma_mm": 4.5,
+      "noise_std": 2,
+      "samples": 1092,
+      "valid": 168,
+      "interval_contains": 69,
+      "near": 507,
+      "false_near": 2,
+      "mae_mm": 0.336
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 4.5,
+      "noise_std": 2,
+      "samples": 1092,
+      "valid": 131,
+      "interval_contains": 131,
+      "near": 297,
+      "false_near": 0,
+      "mae_mm": 0.223
+    },
+    {
+      "model": "single",
+      "sigma_mm": 4.5,
+      "noise_std": 5,
+      "samples": 1092,
+      "valid": 157,
+      "interval_contains": 45,
+      "near": 484,
+      "false_near": 2,
+      "mae_mm": 1.475
+    },
+    {
+      "model": "ensemble",
+      "sigma_mm": 4.5,
+      "noise_std": 5,
+      "samples": 1092,
+      "valid": 128,
+      "interval_contains": 101,
+      "near": 289,
+      "false_near": 0,
+      "mae_mm": 1.658
+    }
+  ],
+  "total_runs": 638
+}
