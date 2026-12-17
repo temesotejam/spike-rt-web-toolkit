@@ -56,7 +56,7 @@
 
 #include "PID_Line_Tracer_V2_G_Field.h"
 /* Explicit host A/B macros continue to select the original test path.
- * A normal firmware build offers a separate runtime G mode. */
+ * A normal firmware build selects L or R competition course at runtime. */
 #if !defined(ROUTE_SEQUENCE_EXPERIMENT)
 #include "route_field_profile.h"
 #endif
@@ -457,13 +457,10 @@
 #endif
 
 typedef enum {
-    MODE_LINE_TRACE = 0,
+    MODE_L_COURSE = 0,
     MODE_CALIBRATION = 1,
     MODE_EXPORT_DATA = 2,
-#if ROUTE_FIELD_MODE
     MODE_R_COURSE,
-#endif
-    MODE_RIGHT_BOUNDARY,
     MODE_BATTERY,
     MODE_EXIT
 } app_mode_t;
@@ -951,7 +948,7 @@ static bool export_latest_data(pup_device_t *sensor)
     usb_printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=10,capacity=1800\r\n");
     usb_printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
     usb_printf("# ROUTE_FIELD,mode=%s,crossings_confirmed=%u,crossing_event_mask=%u,goal_advance_mmx10=%ld,goal_advance_ms=%lu\r\n",
-        latest_field_mode ? "G" : "OFF", latest_crossing_count, latest_crossing_mask,
+        latest_field_mode ? (latest_right_boundary ? "R" : "L") : "OFF", latest_crossing_count, latest_crossing_mask,
         (long)latest_goal_advance_mmx10, (unsigned long)latest_goal_advance_ms);
     usb_printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
     usb_printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
@@ -1345,11 +1342,7 @@ static void show_selected_mode(app_mode_t selected)
         hub_display_char('C');
     } else if (selected == MODE_EXPORT_DATA) {
         hub_display_char('D');
-#if ROUTE_FIELD_MODE
     } else if (selected == MODE_R_COURSE) {
-        hub_display_char('G');
-#endif
-    } else if (selected == MODE_RIGHT_BOUNDARY) {
         hub_display_char('R');
     } else if (selected == MODE_BATTERY) {
         hub_display_char('B');
@@ -1370,13 +1363,14 @@ static const char *selected_mode_name(app_mode_t selected)
         return "BATTERY";
     }
 #if ROUTE_FIELD_MODE
-    if (selected == MODE_R_COURSE) return "R COURSE FIELD TEST";
+    return selected == MODE_R_COURSE ? "R COURSE" : "L COURSE";
+#else
+    return selected == MODE_R_COURSE ? "RIGHT BOUNDARY" : "LEFT BOUNDARY";
 #endif
-    return selected == MODE_RIGHT_BOUNDARY ? "RIGHT BOUNDARY" : "LEFT BOUNDARY";
 }
 
-/* 左右ボタンで3つのモードを選び、中央ボタンで決定する。
- * L=ライントレース、C=校正、D=走行・校正データのUSB出力。 */
+/* 左右ボタンでモードを選択、中央で決定。
+ * L=Lコース、R=Rコース、C=校正、D=ログ出力、B=バッテリー。 */
 /* バッテリー状態を指定された電圧しきい値で4段階に分類する。 */
 static const char *battery_status_name(uint16_t voltage_mv)
 {
@@ -1464,7 +1458,7 @@ static app_mode_t select_mode(
     clear_line_status_light();
     show_selected_mode(selected);
 #if ROUTE_FIELD_MODE
-    syslog(LOG_NOTICE, "PID V2: LEFT/RIGHT=SELECT L/C/D/G/R/B, CENTER=CONFIRM");
+    syslog(LOG_NOTICE, "PID V2: LEFT/RIGHT=SELECT L/C/D/R/B (L/R=course), CENTER=CONFIRM");
 #else
     syslog(LOG_NOTICE, "PID V2: LEFT/RIGHT=SELECT L/C/D/R/B, CENTER=CONFIRM");
 #endif
@@ -1503,7 +1497,7 @@ static app_mode_t select_mode(
             (previous & (uint32_t)HUB_BUTTON_CENTER) == 0U;
 
         if (left_rise) {
-            selected = (selected == MODE_LINE_TRACE)
+            selected = (selected == MODE_L_COURSE)
                 ? MODE_BATTERY
                 : (app_mode_t)(selected - 1);
             show_selected_mode(selected);
@@ -1514,7 +1508,7 @@ static app_mode_t select_mode(
             }
         } else if (right_rise) {
             selected = (selected == MODE_BATTERY)
-                ? MODE_LINE_TRACE
+                ? MODE_L_COURSE
                 : (app_mode_t)(selected + 1);
             show_selected_mode(selected);
             if (selected != MODE_EXPORT_DATA) {
@@ -2268,7 +2262,7 @@ void Main(intptr_t exinf)
     /* 起動時は実測成功値をデフォルト校正値として使用する。
      * Cモードで校正に成功すれば、その実測値で上書きする。
      * 値はRAM上に保持され、電源再投入時はデフォルト値に戻る。 */
-    app_mode_t next_menu_selection = MODE_LINE_TRACE;
+    app_mode_t next_menu_selection = MODE_L_COURSE;
 
     while (1) {
         const app_mode_t selected =
@@ -2323,7 +2317,7 @@ void Main(intptr_t exinf)
                        "PID V2: program terminated from calibration");
                 ext_tsk();
             } else if (result == CAL_RESULT_OK) {
-                next_menu_selection = MODE_LINE_TRACE;
+                next_menu_selection = MODE_L_COURSE;
                 saved_calibration = candidate;
                 saved_calibration.valid = true;
 
@@ -2407,10 +2401,10 @@ void Main(intptr_t exinf)
         }
 
 #if ROUTE_FIELD_MODE
-        const bool route_enabled = selected == MODE_R_COURSE;
-        const bool right_boundary = selected == MODE_RIGHT_BOUNDARY || route_enabled;
+        const bool route_enabled = true; /* L and R are competition courses. */
+        const bool right_boundary = selected == MODE_R_COURSE;
 #else
-        const bool right_boundary = selected == MODE_RIGHT_BOUNDARY;
+        const bool right_boundary = selected == MODE_R_COURSE;
         const bool route_enabled = ROUTE_SEQUENCE_EXPERIMENT && right_boundary;
 #endif
         bool active_right_boundary = right_boundary;
@@ -2465,7 +2459,7 @@ void Main(intptr_t exinf)
 #endif
         bool exit_boundary_swapped = false;
         bool exit_boundary_swap_pending = false;
-        hub_display_char(ROUTE_FIELD_MODE && route_enabled ? 'G' : (right_boundary ? 'R' : 'L'));
+        hub_display_char(right_boundary ? 'R' : 'L');
 
     bool running = false;
     bool run_finished = false;
@@ -2529,7 +2523,7 @@ void Main(intptr_t exinf)
     unsigned int run_log_ticks = 0;
      syslog(LOG_NOTICE, "PID V2: boundary=%s; force C starts/stops", right_boundary ? "RIGHT" : "LEFT");
 #if ROUTE_FIELD_MODE
-     if (route_enabled) syslog(LOG_NOTICE, "FIELD G: R-course test only; nominal line 20 mm, 25 mm red-goal advance, C to stop");
+     if (route_enabled) syslog(LOG_NOTICE, "FIELD %s: competition course, nominal line 20 mm, 25 mm red-goal advance, C to stop", right_boundary ? "R" : "L");
 #endif
 
     while (1) {
@@ -2965,6 +2959,12 @@ void Main(intptr_t exinf)
                 route_heading_was_gyro = route_heading.gyro_used;
             }
 #endif
+            /* Canonical R-course coordinates for route-specific gates only. */
+            const float course_sign = right_boundary ? 1.0f : -1.0f;
+            const float course_left = right_boundary ? normalized_left : normalized_right;
+            const float course_right = right_boundary ? normalized_right : normalized_left;
+            route_yaw *= course_sign;
+            route_yaw_rate *= course_sign;
             if (route_lap_tracking) {
                 float dy = route_yaw - route_lap_last_deg;
                 if (dy > 180.0f) dy -= 360.0f;
@@ -3010,7 +3010,7 @@ void Main(intptr_t exinf)
                 route_late_branch_try_start(&late_branch, route_t2_branch_started,
                     branch_in_window, route_seq.state == ROUTE_SEQ_WAIT_T2,
                     route_seq.t2_black_seen, visible, recovery,
-                    normalized_left, normalized_right, route_yaw, now_hrt, odometry.distance_mm);
+                    course_left, course_right, route_yaw, now_hrt, odometry.distance_mm);
                 const bool late_window = route_late_branch_window(&late_branch,
                     now_hrt, odometry.distance_mm, route_yaw);
                 route_seq.t2_heading_ready = route_seq.t2_heading_ready &&
@@ -3030,7 +3030,7 @@ void Main(intptr_t exinf)
                     /* On R, the B sensor must still see at least a partial
                      * reflection change at the actual merged-line exit. */
                     route_seq.t5_exit_ready = route_seq.t5_exit_ready &&
-                        normalized_left <= ROUTE_LAP_EXIT_LEFT_MAX;
+                        course_left <= ROUTE_LAP_EXIT_LEFT_MAX;
 #endif
                 }
 #endif
@@ -3065,7 +3065,7 @@ void Main(intptr_t exinf)
                         if (event.event_number == 3) {
                             route_partial = true;
                             route_partial_start = now_hrt;
-                            route_partial_sign = route_active_right_boundary(true,event.edge) ? 1.0f : -1.0f;
+                            route_partial_sign = route_active_right_boundary(right_boundary,event.edge) ? 1.0f : -1.0f;
                         } else {
                             route_partial = route_partial_continue(route_partial, now_hrt,
                                 route_partial_start, ROUTE_PARTIAL_MIN_HOLD_US);
@@ -3077,7 +3077,7 @@ void Main(intptr_t exinf)
                          * crossing is necessary at this junction at all. */
                         syslog(LOG_NOTICE,"ROUTE merged event=%u",(unsigned)event.event_number);
                     } else {
-                        edge_cross_start(&route_cross, route_active_right_boundary(true,event.edge), now_hrt, odometry.distance_mm);
+                        edge_cross_start(&route_cross, route_active_right_boundary(right_boundary,event.edge), now_hrt, odometry.distance_mm);
                         crossing_event = event.event_number;
                     }
                     syslog(LOG_NOTICE,"ROUTE event_absolute_us=%lu",(unsigned long)now_hrt);
@@ -3138,16 +3138,16 @@ void Main(intptr_t exinf)
             if (route_overlap_entry_update(&overlap_entry, route_lap_tracking, route_lap_clear,
                 route_seq.state == ROUTE_SEQ_WAIT_SECOND_BLUE, visible, recovery, now_hrt,
                 odometry.distance_mm, route_lap_start_mm, route_lap_yaw_deg, route_yaw_rate,
-                normalized_left, normalized_right)) route_t2_branch_bias += 45.0f;
+                course_left, course_right)) route_t2_branch_bias += 45.0f;
 #endif
 #if ROUTE_FINAL_DARK_BLUE_ASSIST
             exit_blue_window=false;
             if (route_seq.state==ROUTE_SEQ_DONE && route_cross.status==EDGE_ACQUIRED && !route_settling) {
-                if(!exit_blue_started && !blue_left && !blue_right && visible && !recovery && normalized_left<=45 && normalized_right>=70 && fabsf(route_yaw_rate)<5.0f){
+                if(!exit_blue_started && !blue_left && !blue_right && visible && !recovery && course_left<=45 && course_right>=70 && fabsf(route_yaw_rate)<5.0f){
                     if(exit_ref_ticks<10U)++exit_ref_ticks;
                     if(exit_ref_ticks>=10U){exit_ref_valid=true;exit_ref_yaw=route_yaw;}
                 }else if(!exit_blue_started)exit_ref_ticks=0;
-                if (!exit_blue_started && exit_ref_valid && visible && !recovery && blue_left && blue_right && normalized_left<=60.0f && normalized_right<=55.0f){
+                if (!exit_blue_started && exit_ref_valid && visible && !recovery && blue_left && blue_right && course_left<=60.0f && course_right<=55.0f){
                     if(++exit_blue_ticks>=3U){exit_blue_started=true;exit_blue_us=now_hrt;exit_blue_mm=odometry.distance_mm;}
                 }else if(!exit_blue_started)exit_blue_ticks=0;
                 if(exit_blue_started && visible && !recovery && (uint32_t)(now_hrt-exit_blue_us)<2000000U && fabsf(odometry.distance_mm-exit_blue_mm)<145.0f){
@@ -3157,6 +3157,7 @@ void Main(intptr_t exinf)
                 }
             }
 #endif
+            route_t2_branch_bias *= course_sign;
             if (route_cross.status == EDGE_CROSSING) {
                 uint32_t gap_us = route_cross_gap_for_state(route_seq.state,
                     ROUTE_CROSS_GAP_US, ROUTE_CROSS_SECOND_GAP_US, ROUTE_CROSS_FINAL_GAP_US);

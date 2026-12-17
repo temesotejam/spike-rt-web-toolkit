@@ -7,7 +7,8 @@
  * INNER/OUTER in the sequence are parity labels, NOT local circle geometry.
  * On the clockwise small circle, the local inner edge is robot-right,
  * corresponding to sequence OUTER after event 4.
- * Mirror the physical edge for L only; L route validation is separate.
+ * Mirror the physical edge for L; route-specific yaw and sensor gates
+ * are mirrored independently in the controller.
  * Firmware convention: right edge = B dark / D white.
  */
 static inline bool route_active_right_boundary(bool right_course, route_edge_t edge)

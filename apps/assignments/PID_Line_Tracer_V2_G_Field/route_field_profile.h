@@ -1,8 +1,8 @@
 #ifndef ROUTE_FIELD_PROFILE_H
 #define ROUTE_FIELD_PROFILE_H
 
-/* Opt-in at runtime: G is the provisional R-course field test.
- * Same parameters as the 214/218 host candidate; generic L/R remain unchanged.
+/* Runtime L/R select mirrored competition courses.
+ * R uses the same parameters as the 214/218 host candidate; L mirrors route-specific gates and steering.
  * The 20 mm stripe is a participant-reported specification, not a verified
  * official course dimension. */
 #define ROUTE_FIELD_MODE 1
