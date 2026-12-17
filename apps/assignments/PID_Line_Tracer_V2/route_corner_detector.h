@@ -7,6 +7,9 @@
 #ifndef ROUTE_CORNER_1_TRIGGER_DEG
 #define ROUTE_CORNER_1_TRIGGER_DEG 90.0f
 #endif
+#ifndef ROUTE_CORNER_FIRST_REF_MIN_DEG
+#define ROUTE_CORNER_FIRST_REF_MIN_DEG 0.0f
+#endif
 #ifndef ROUTE_CORNER_8_TRIGGER_DEG
 #define ROUTE_CORNER_8_TRIGGER_DEG 90.0f
 #endif
@@ -86,7 +89,13 @@ static inline route_corner_output_t route_corner_update(
     if (++d->stable_ticks < 10U) return out;
     d->stable_ticks = 0;
     d->turning = false;
-    d->reference_deg = yaw_deg;
+    /* A short yaw-rate pause around 75–80 degrees can confirm the first
+     * corner early. Bound its stored heading increment for the second corner;
+     * never modify the measured heading or the ordinary line PID. */
+    if (state == ROUTE_SEQ_WAIT_SECOND_90 && d->initial_count == 0U &&
+        ROUTE_CORNER_FIRST_REF_MIN_DEG > 0.0f && delta < ROUTE_CORNER_FIRST_REF_MIN_DEG)
+        d->reference_deg += ROUTE_CORNER_FIRST_REF_MIN_DEG;
+    else d->reference_deg = yaw_deg;
     if (state == ROUTE_SEQ_WAIT_SECOND_90) {
         ++d->initial_count;
         out.second_90_complete = d->initial_count == 2;

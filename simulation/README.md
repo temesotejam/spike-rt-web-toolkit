@@ -101,3 +101,57 @@ times out. The 1 px footprint still fails the first crossing. Seven combined
 scenarios remain unsuccessful. No candidate may be selected at runtime
 based on a known test perturbation; do not promote to main or presume
 physical robot readiness.
+
+## R-course final-straight rejoin, relative distance switches and corner reference (2026-12-17)
+
+Two additional optional candidates, with the existing line PID, loss limits,
+and all earlier A/B candidates retained:
+
+- `branch_partial_rejoin`: `ROUTE_PARTIAL_FINAL_REJOIN=1`. Only after event 8
+  (no more edge changes), and at least 1 s into ordinary recovery, a
+  consistently asymmetric partial transition can return to normal PID:
+  3 stable same-side observations, fresh side confidence, contrast >=40,
+  lower normalized reflection <=65. It uses the existing rejoin speed ramp;
+  white/white, dark/dark, low confidence or incomplete observation cannot
+  qualify. The existing recovery bounds are not changed.
+- `branch_distance_exit` adds `ROUTE_DISTANCE_SWITCH=1`, signed relative
+  encoder travel 220 mm from event 5 to 6 and 240 mm from event 6 to 7,
+  instead of the fixed 3/2.5 s delays. The distance reset is anchored
+  at the actual event; reverse travel cannot advance the gate. Continue
+  to require a visible line and completed crossing/settling. An 8 s
+  deadline or invalid odometry terminates the run rather than switching
+  blindly. `ROUTE_LAP_EXIT_LEFT_GATE=1` additionally requires B's
+  normalized reflection <=85 at the qualified loop exit, avoiding the
+  premature blue-to-black switch while B still reads full white.
+  `ROUTE_CORNER_FIRST_REF_MIN_DEG=80.0f` bounds the stored reference
+  increment at the first qualified initial corner: a brief rate pause
+  around 77° otherwise leaves the second corner beyond the 105° detection
+  window. This does not modify the measured yaw or actual steering.
+  All options remain disabled in the default firmware.
+
+The 74 previously used scenarios are a **regression set** now; the independently
+generated 24 new combined cases (seed 20261219, pinned in
+`route_followup_holdout.json` before running the final fixed candidates) are
+reported without a success-count gate. The three comparable builds run these
+24 cases; all eight builds run the original 74 (664 closed-loop runs total,
+in addition to C unit tests). The strict criteria remain checkpoint order,
+one small loop, all eight ordered switches, no failed crossing or distance
+switch, clean host exit, and maximum chassis-center line distance <=6 px
+(24 mm in this course raster).
+
+| Candidate | Geometry | Extra geometry | Plant | Gyro | Combined recheck | Earlier combined holdout | Prior 74 | Fresh 24 | Total 98 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| branch_adaptive_exit | 7/9 | 14/14 | 11/11 | 9/9 | 12/16 | 13/16 | 65/74 | 21/24 | 86/98 |
+| branch_partial_rejoin | 8/9 | 14/14 | 11/11 | 9/9 | 12/16 | 13/16 | 66/74 | 21/24 | 87/98 |
+| branch_distance_exit | 8/9 | 14/14 | 11/11 | 9/9 | 14/16 | 15/16 | **70/74** | 20/24 | **90/98** |
+
+Nominal host duration is 119.903 s for `branch_distance_exit` vs 122.103 s
+for both preceding candidates (same host time/initial delay). All prior
+strict passes are retained. New passes are spacing22 (partial rejoin),
+combined_00, combined_04, unseen_01 and unseen_12. The remaining original
+failures are footprint1, combined_01, combined_11 and unseen_07.
+The fresh set is **not uniformly improved**: fresh_11 now passes, fresh_16
+and fresh_18 regress, and fresh_15/21 still fail. The new gate parameters
+have not been tuned against these fresh outcomes. This is provisional
+simulated robustness, not a measured hardware success probability.
+Do not select a candidate based on known scenario or promote to main.

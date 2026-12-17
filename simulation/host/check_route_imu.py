@@ -39,6 +39,9 @@ ADAPTIVE = dict(REJOIN, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f",
                 ROUTE_T2_ADAPTIVE_HEADING="1", ROUTE_T7_US="2500000U")
 ADAPTIVE_EXIT = dict(ADAPTIVE, ROUTE_LAP_ARM_ON_BLUE="1", ROUTE_LAP_MIN_DEG="250.0f",
                      ROUTE_LAP_MIN_MM="1000.0f", ROUTE_LAP_EXIT_QUALIFY="1")
+PARTIAL = dict(ADAPTIVE_EXIT, ROUTE_PARTIAL_FINAL_REJOIN="1")
+DISTANCE_EXIT = dict(PARTIAL, ROUTE_DISTANCE_SWITCH="1", ROUTE_LAP_EXIT_LEFT_GATE="1",
+                     ROUTE_CORNER_FIRST_REF_MIN_DEG="80.0f")
 CANDIDATES = {
     "branch_rejoin_encoder": REJOIN,
     "branch_rejoin_fused50": dict(REJOIN, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f"),
@@ -46,6 +49,8 @@ CANDIDATES = {
     "branch_yaw_anchor_fused50": dict(YAW_ANCHOR, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f"),
     "branch_adaptive_heading": ADAPTIVE,
     "branch_adaptive_exit": ADAPTIVE_EXIT,
+    "branch_partial_rejoin": PARTIAL,
+    "branch_distance_exit": DISTANCE_EXIT,
 }
 
 GEOMETRY = {
@@ -98,6 +103,8 @@ GYRO = {
 COMPOUND = json.loads((HOST / "route_compound_cases.json").read_text())
 MATRICES = {"geometry": GEOMETRY, "extra_geometry": HOLDOUT, "plant": PLANT, "gyro": GYRO,
             "compound_recheck": COMPOUND["recheck"], "compound_holdout": COMPOUND["holdout"]}
+FRESH_HOLDOUT = json.loads((HOST / "route_followup_holdout.json").read_text())["cases"]
+FRESH_CANDIDATES = ("branch_adaptive_exit", "branch_partial_rejoin", "branch_distance_exit")
 HOST_DEFAULTS = {"HOST_TEST_ROUTE": "right_route", "HOST_START_WAIT_US": "1500000",
                  "HOST_SENSOR_CENTER_SPACING_MM": "24", "HOST_SENSOR_FOOTPRINT_PX": "3",
                  "HOST_START_LATERAL_MM": "0", "HOST_START_HEADING_DEG": "0"}
@@ -138,7 +145,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         inc = Path(tmp)
         prepare_headers(inc)
-        for test in ("test_route_heading_fusion", "test_route_branch_assist", "test_route_lap_exit"):
+        for test in ("test_route_heading_fusion", "test_route_branch_assist", "test_route_lap_exit",
+                     "test_route_partial_rejoin", "test_route_distance_switch", "test_route_corner_reference"):
             unit = inc / test
             subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
                             str(HOST / (test + ".c")), "-lm", "-o", str(unit)], check=True)
@@ -163,7 +171,7 @@ def main():
             events = [int(x) for x in re.findall(r"ROUTE event=(\d+)", log)]
             sources = re.findall(r"ROUTE heading source=(\w+)", log)
             strict = bool(m["competition_route_pass"] and events == list(range(1, 9)) and
-                          "crossing failed" not in log and m["host_exit_code"] == 0 and
+                          "crossing failed" not in log and "distance switch failed" not in log and m["host_exit_code"] == 0 and
                           m["max_distance_to_course_line_px"] is not None and
                           m["max_distance_to_course_line_px"] <= 6.0)
             return label, name, dict(strict_pass=strict, events=events, heading_sources=sources,
@@ -171,6 +179,8 @@ def main():
 
         results = {name: {} for name in CANDIDATES}
         jobs = [(label, name, perturb) for label in CANDIDATES for name, perturb in scenarios.items()]
+        assert not (scenarios.keys() & FRESH_HOLDOUT.keys())
+        jobs += [(label, name, perturb) for label in FRESH_CANDIDATES for name, perturb in FRESH_HOLDOUT.items()]
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
             for label, name, row in pool.map(run, jobs):
                 results[label][name] = row
@@ -227,7 +237,24 @@ def main():
     for name in GYRO:
         if name.startswith("gyro_dropout"):
             assert results[best][name]["heading_sources"] == ["imu_fused", "encoder", "imu_fused"], name
-    # The holdout is reported without tuning or a pass-count threshold.
+    # The previously reported 74 cases are now a regression set, not an unseen
+    # holdout. Enforce preservation of every previously successful case.
+    partial = results["branch_partial_rejoin"]
+    distance = results["branch_distance_exit"]
+    for name in scenarios:
+        assert not results[best][name]["strict_pass"] or partial[name]["strict_pass"], name
+        assert not partial[name]["strict_pass"] or distance[name]["strict_pass"], name
+    assert partial["spacing22"]["strict_pass"]
+    assert all(distance[name]["strict_pass"] for name in
+               ("combined_00", "combined_04", "unseen_01", "unseen_12"))
+    assert sum(distance[name]["strict_pass"] for name in scenarios) >= 70
+    assert distance["nominal"]["metrics"]["duration_s"] <= partial["nominal"]["metrics"]["duration_s"]
+    assert not distance["gyro_uncalibrated"]["heading_sources"]
+    for name in GYRO:
+        if name.startswith("gyro_dropout"):
+            assert distance[name]["heading_sources"] == ["imu_fused", "encoder", "imu_fused"], name
+    # The new 24 scenarios are observed only after candidate parameters
+    # are pinned; report without imposing a pass-count threshold.
 
 if __name__ == "__main__":
     main()

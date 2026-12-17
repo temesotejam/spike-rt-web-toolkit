@@ -60,6 +60,29 @@
 #include "route_heading_fusion.h"
 #include "route_branch_assist.h"
 #include "route_lap_exit.h"
+#include "route_partial_rejoin.h"
+#include "route_distance_switch.h"
+#ifndef ROUTE_DISTANCE_SWITCH
+#define ROUTE_DISTANCE_SWITCH 0
+#endif
+#ifndef ROUTE_T6_DIST_MM
+#define ROUTE_T6_DIST_MM 220.0f
+#endif
+#ifndef ROUTE_T7_DIST_MM
+#define ROUTE_T7_DIST_MM 240.0f
+#endif
+#ifndef ROUTE_DISTANCE_SWITCH_MAX_US
+#define ROUTE_DISTANCE_SWITCH_MAX_US 8000000U
+#endif
+#ifndef ROUTE_LAP_EXIT_LEFT_GATE
+#define ROUTE_LAP_EXIT_LEFT_GATE 0
+#endif
+#ifndef ROUTE_LAP_EXIT_LEFT_MAX
+#define ROUTE_LAP_EXIT_LEFT_MAX 85.0f
+#endif
+#ifndef ROUTE_PARTIAL_FINAL_REJOIN
+#define ROUTE_PARTIAL_FINAL_REJOIN 0
+#endif
 #ifndef ROUTE_LAP_EXIT_QUALIFY
 #define ROUTE_LAP_EXIT_QUALIFY 0
 #endif
@@ -2290,6 +2313,9 @@ void Main(intptr_t exinf)
         bool active_right_boundary = right_boundary;
 #if ROUTE_SEQUENCE_EXPERIMENT
         route_edge_sequence_t route_seq;
+#if ROUTE_DISTANCE_SWITCH
+        route_distance_switch_t route_distance_switch;
+#endif
         route_corner_detector_t route_corner;
 #if ROUTE_IMU_HEADING
         route_heading_t route_heading;
@@ -2514,6 +2540,10 @@ void Main(intptr_t exinf)
                 run_start_hrt = now_hrt;
 #if ROUTE_SEQUENCE_EXPERIMENT
                 route_edge_sequence_init(&route_seq, ROUTE_T2_US, ROUTE_T6_US, ROUTE_T7_US);
+#if ROUTE_DISTANCE_SWITCH
+                route_seq.distance_switch_enabled = true;
+                route_distance_switch_reset(&route_distance_switch);
+#endif
                 route_corner_init(&route_corner, 0.0f);
 #if ROUTE_IMU_HEADING
                 route_heading_reset(&route_heading);
@@ -2762,6 +2792,20 @@ void Main(intptr_t exinf)
                     route_lap_clear = true;
                 }
             }
+#if ROUTE_DISTANCE_SWITCH
+            if (route_seq.state == ROUTE_SEQ_WAIT_T6 || route_seq.state == ROUTE_SEQ_WAIT_T7) {
+                const float target_mm = route_seq.state == ROUTE_SEQ_WAIT_T6 ? ROUTE_T6_DIST_MM : ROUTE_T7_DIST_MM;
+                const route_distance_status_t status = route_distance_switch_update(&route_distance_switch,
+                    now_hrt, odometry.distance_mm, target_mm, ROUTE_DISTANCE_SWITCH_MAX_US);
+                route_seq.distance_switch_ready = status == ROUTE_DISTANCE_READY;
+                if (status == ROUTE_DISTANCE_FAILED) {
+                    latest_run_end_reason = RUN_END_LINE_LOST;
+                    latest_run_end_hrt = now_hrt;
+                    syslog(LOG_WARNING, "ROUTE distance switch failed; state=%d", (int)route_seq.state);
+                    break;
+                }
+            }
+#endif
             /* Color transitions must remain observable during event 3 crossing.
              * Event 4 supersedes the old target without waiting for acquisition. */
             if (!recovery && visible &&
@@ -2785,10 +2829,20 @@ void Main(intptr_t exinf)
                         ROUTE_LAP_EXIT_MAX_AGE_US,ROUTE_LAP_EXIT_MAX_MM);
                     if (exit.expired) route_edge_sequence_expire_exit_blue(&route_seq);
                     route_seq.t5_exit_ready = exit.ready;
+#if ROUTE_LAP_EXIT_LEFT_GATE
+                    /* On R, the B sensor must still see at least a partial
+                     * reflection change at the actual merged-line exit. */
+                    route_seq.t5_exit_ready = route_seq.t5_exit_ready &&
+                        normalized_left <= ROUTE_LAP_EXIT_LEFT_MAX;
+#endif
                 }
 #endif
                 route_edge_sequence_output_t event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left && (!route_lap_tracking || route_lap_clear), blue_right && (!route_lap_tracking || route_lap_clear), color_left.color == COLOR_CLASS_BLACK, color_right.color == COLOR_CLASS_BLACK);
                 if (event.edge_changed) {
+#if ROUTE_DISTANCE_SWITCH
+                    if (event.event_number == 5U || event.event_number == 6U)
+                        route_distance_switch_start(&route_distance_switch,now_hrt,odometry.distance_mm);
+#endif
 #if ROUTE_T2_ADAPTIVE_HEADING
                     if (event.event_number == 1)
                         route_branch_assist_reference(&route_branch_assist,route_yaw);
@@ -3136,6 +3190,14 @@ void Main(intptr_t exinf)
             pending_side_ticks >= LINE_SIDE_OBSERVE_TICKS) {
             /* Reacquire the line, not necessarily the requested edge. The
              * normal signed opposite-edge error then restores the target. */
+            can_rejoin = true;
+        }
+#endif
+#if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_PARTIAL_FINAL_REJOIN
+        if (route_partial_rejoin_ready(right_boundary && route_seq.state == ROUTE_SEQ_DONE,
+                recovery, now_hrt, recovery_start, line_state == LINE_STATE_TRANSITION,
+                side_confident, pending_side_ticks, LINE_SIDE_OBSERVE_TICKS,
+                pending_side, line_side, normalized_left, normalized_right)) {
             can_rejoin = true;
         }
 #endif

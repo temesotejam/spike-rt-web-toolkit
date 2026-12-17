@@ -47,6 +47,8 @@ typedef struct {
     bool t2_blue_seen;
     bool t2_black_seen;
     bool t2_heading_ready; /* Optional bounded branch-heading gate. */
+    bool distance_switch_enabled;
+    bool distance_switch_ready;
     bool t5_exit_ready; /* Optional bounded last-blue exit gate. */
     uint32_t t2_black_start_us;
 } route_edge_sequence_t;
@@ -76,6 +78,8 @@ static inline void route_edge_sequence_init(
     sequence->t2_black_seen = false;
     sequence->t2_heading_ready = true;
     sequence->t5_exit_ready = true;
+    sequence->distance_switch_enabled = false;
+    sequence->distance_switch_ready = false;
     sequence->t2_black_start_us = 0U;
 }
 
@@ -217,22 +221,27 @@ static inline route_edge_sequence_output_t route_edge_sequence_update(
     case ROUTE_SEQ_SECOND_BLUE_ACTIVE:
         if (route_edge_sequence_confirm(&sequence->black_ticks, black_reacquired) && sequence->t5_exit_ready) {
             route_edge_sequence_toggle(sequence, &output, 5U);
+            sequence->distance_switch_ready = false;
             sequence->state_start_us = now_us;
             sequence->state = ROUTE_SEQ_WAIT_T6;
         }
         break;
 
     case ROUTE_SEQ_WAIT_T6:
-        if ((uint32_t)(now_us - sequence->state_start_us) >= sequence->t6_us) {
+        if (sequence->distance_switch_enabled ? sequence->distance_switch_ready :
+            (uint32_t)(now_us - sequence->state_start_us) >= sequence->t6_us) {
             route_edge_sequence_toggle(sequence, &output, 6U);
+            sequence->distance_switch_ready = false;
             sequence->state_start_us = now_us;
             sequence->state = ROUTE_SEQ_WAIT_T7;
         }
         break;
 
     case ROUTE_SEQ_WAIT_T7:
-        if ((uint32_t)(now_us - sequence->state_start_us) >= sequence->t7_us) {
+        if (sequence->distance_switch_enabled ? sequence->distance_switch_ready :
+            (uint32_t)(now_us - sequence->state_start_us) >= sequence->t7_us) {
             route_edge_sequence_toggle(sequence, &output, 7U);
+            sequence->distance_switch_ready = false;
             sequence->state = ROUTE_SEQ_WAIT_FINAL_90;
         }
         break;
