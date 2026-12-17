@@ -1,0 +1,375 @@
+{
+  "selected": "straight_lr_guard10_rall",
+  "previous": "global_lr_guarded",
+  "main_commit": "e7d70c86909f0ef0b026214d0fc62ec1e8077c19",
+  "main_firmware_blob": "06e78f6db31a361d09b05da5d617afb1474e05eb",
+  "phase_metrics": {
+    "previous": {
+      "left_route": {
+        "initial": {
+          "length_mm": 2000,
+          "time_s": 8.858,
+          "mean_mm_s": 225.8,
+          "max_mm_s": 311.0,
+          "p95_mm_s": 311.0
+        },
+        "middle": {
+          "length_mm": 1160,
+          "time_s": 7.573,
+          "mean_mm_s": 153.2,
+          "max_mm_s": 255.7,
+          "p95_mm_s": 248.2
+        },
+        "final": {
+          "length_mm": 1320,
+          "time_s": 9.479,
+          "mean_mm_s": 139.2,
+          "max_mm_s": 308.9,
+          "p95_mm_s": 299.8
+        }
+      },
+      "right_route": {
+        "initial": {
+          "length_mm": 2000,
+          "time_s": 8.335,
+          "mean_mm_s": 239.9,
+          "max_mm_s": 311.0,
+          "p95_mm_s": 311.0
+        },
+        "middle": {
+          "length_mm": 1200,
+          "time_s": 7.921,
+          "mean_mm_s": 151.5,
+          "max_mm_s": 269.3,
+          "p95_mm_s": 245.4
+        },
+        "final": {
+          "length_mm": 1320,
+          "time_s": 8.582,
+          "mean_mm_s": 153.8,
+          "max_mm_s": 310.0,
+          "p95_mm_s": 303.9
+        }
+      }
+    },
+    "selected": {
+      "left_route": {
+        "initial": {
+          "length_mm": 2000,
+          "time_s": 8.858,
+          "mean_mm_s": 225.8,
+          "max_mm_s": 311.0,
+          "p95_mm_s": 311.0
+        },
+        "middle": {
+          "length_mm": 1160,
+          "time_s": 6.989,
+          "mean_mm_s": 166.0,
+          "max_mm_s": 348.5,
+          "p95_mm_s": 321.4
+        },
+        "final": {
+          "length_mm": 1320,
+          "time_s": 6.818,
+          "mean_mm_s": 193.6,
+          "max_mm_s": 383.2,
+          "p95_mm_s": 382.8
+        }
+      },
+      "right_route": {
+        "initial": {
+          "length_mm": 2000,
+          "time_s": 7.474,
+          "mean_mm_s": 267.6,
+          "max_mm_s": 384.0,
+          "p95_mm_s": 384.0
+        },
+        "middle": {
+          "length_mm": 1200,
+          "time_s": 7.078,
+          "mean_mm_s": 169.5,
+          "max_mm_s": 371.6,
+          "p95_mm_s": 324.8
+        },
+        "final": {
+          "length_mm": 1320,
+          "time_s": 7.635,
+          "mean_mm_s": 172.9,
+          "max_mm_s": 381.9,
+          "p95_mm_s": 365.0
+        }
+      }
+    }
+  },
+  "source_simulation_commit": "f92deb31858b98ea5c2efe3413da479ea09a4433",
+  "source_candidate_sha256": "efcbb0843dca19948bba2dff73c63596b99e9855a3634ce0038eff448502b30c",
+  "status": "host simulation validation; hardware untested",
+  "matrices": {
+    "global_lr_guarded": {
+      "fresh": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 101.402,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.002,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        }
+      },
+      "measured_envelope": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.852,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 94.852,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        }
+      },
+      "mixed": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 104.102,
+          "max_line_edge_dist_mm": 16.79,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 99.652,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": []
+        }
+      },
+      "nominal": {
+        "left_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 95.602,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 91.502,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        }
+      },
+      "start": {
+        "right_route": {
+          "passed": 42,
+          "total": 42,
+          "median_s": 101.752,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": []
+        }
+      },
+      "subtle": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.652,
+          "max_line_edge_dist_mm": 16.8,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 94.902,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        }
+      },
+      "unseen": {
+        "left_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 101.302,
+          "max_line_edge_dist_mm": 16.79,
+          "failures": [
+            {
+              "label": "unseen2_2",
+              "time": 30.202,
+              "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=320 travel_mm=22 B=100 D=80",
+              "events": [
+                1
+              ],
+              "hits": 2,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 4.0,
+              "ordered": 6.747
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 99.702,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": [
+            {
+              "label": "unseen5_2",
+              "time": 118.802,
+              "reason": "",
+              "events": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "hits": 9,
+              "goal": true,
+              "sound": true,
+              "lap": 2.192,
+              "line": 3.597,
+              "ordered": 135.442
+            }
+          ]
+        }
+      }
+    },
+    "straight_lr_guard10_rall": {
+      "fresh": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 100.302,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 97.702,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        }
+      },
+      "measured_envelope": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 96.202,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 91.652,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        }
+      },
+      "mixed": {
+        "left_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 102.952,
+          "max_line_edge_dist_mm": 16.79,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 98.602,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": []
+        }
+      },
+      "nominal": {
+        "left_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 92.302,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 1,
+          "total": 1,
+          "median_s": 89.302,
+          "max_line_edge_dist_mm": 14.39,
+          "failures": []
+        }
+      },
+      "start": {
+        "right_route": {
+          "passed": 42,
+          "total": 42,
+          "median_s": 100.502,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": []
+        }
+      },
+      "subtle": {
+        "left_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 95.152,
+          "max_line_edge_dist_mm": 16.8,
+          "failures": []
+        },
+        "right_route": {
+          "passed": 36,
+          "total": 36,
+          "median_s": 92.502,
+          "max_line_edge_dist_mm": 16.0,
+          "failures": []
+        }
+      },
+      "unseen": {
+        "left_route": {
+          "passed": 23,
+          "total": 24,
+          "median_s": 100.802,
+          "max_line_edge_dist_mm": 16.79,
+          "failures": [
+            {
+              "label": "unseen2_2",
+              "time": 30.202,
+              "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=320 travel_mm=22 B=100 D=80",
+              "events": [
+                1
+              ],
+              "hits": 2,
+              "goal": false,
+              "sound": true,
+              "lap": 0.0,
+              "line": 4.0,
+              "ordered": 6.747
+            }
+          ]
+        },
+        "right_route": {
+          "passed": 24,
+          "total": 24,
+          "median_s": 98.002,
+          "max_line_edge_dist_mm": 20.0,
+          "failures": []
+        }
+      }
+    }
+  }
+}
