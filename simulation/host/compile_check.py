@@ -240,6 +240,20 @@ def main():
                 angle,t2,t6,t7,_ = r['params']
                 for angle8 in (75,80,85):
                     route_trial(angle,t2,t6,t7,angle8,tuple(r['speed']),0,200000,1,r['bias'],r['pulse_us'])
+            # Include the newly successful low-bias pulses in exit search;
+            # the earlier refinement range was based on pre-lap-gate data.
+            for bias,pulse in ((10,100000),(10,350000),(15,200000)):
+                for t6 in (0.5,1,2,3):
+                    for t7 in (0.5,1,2,3,4,5):
+                        route_trial(90,4,t6,t7,90,(185,100,95,225),0,200000,1,bias,pulse)
+            # Re-evaluate final corner after the low-bias exit trials.
+            exit_candidates = sorted((r for r in trials if r.get('partial')
+                and r['prefix'] >= 7 and len(r['metrics']['ordered_marker_visits']) >= 7
+                and not r['failed']),key=rank,reverse=True)[:2]
+            for r in exit_candidates:
+                angle,t2,t6,t7,_ = r['params']
+                for angle8 in (75,80,85):
+                    route_trial(angle,t2,t6,t7,angle8,tuple(r['speed']),0,200000,1,r['bias'],r['pulse_us'])
             stable = [r for r in trials if r['valid'] and
                 r['metrics']['fraction_chassis_over_6px_from_line'] == 0]
             fastest = min(stable,key=lambda r:r['metrics']['duration_s']) if stable else None
