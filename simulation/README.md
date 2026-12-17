@@ -291,3 +291,52 @@ stall_holdout_16/20, entry_holdout_06. Hardware remains untested; this is a
 provisional simulator stress matrix, not a physical success probability.
 Main and the published application are not promoted. The candidate remains
 experimental and is not yet a no-regression promotion.
+
+## R-course marker 4 visibility (2026-12-17)
+
+Host-only experiments; both new switches default to **0**. The existing
+`branch_overlap_entry` candidate and production build remain unchanged.
+Run the separate comparison:
+
+```sh
+python simulation/host/check_route_visibility.py --output simulation/output/visibility_validation --workers 4
+```
+
+* `final_dark_blue` = previous overlap-entry candidate + a final blue
+  merge guard. After event 8 and stable straight/edge acquisition, a
+  persistent dark-blue pair starts at most 2 s / 145 mm of visible-only
+  heading correction; no additional speed ramp.
+* `arc_visibility` also limits the effective black calibration to the
+  saved black plus 25% of the original black-to-white span for ordinary
+  edge-following on the large arc after event 2 and before the first blue.
+  The original adaptive values still drive upstream route/blue decisions;
+  this prevents a partially white sensor reading from becoming an
+  artificially zero tracking error. No map coordinates or oracle feed
+  firmware. Event 7 alone gets bounded 125 mm / 1.9 s crossing limits,
+  300 ms observation gap (crossing bias released during invisibility),
+  and 55 dps bias only after 1.1 s with the source edge still visible.
+  Ordinary recovery remains enabled; route success still requires both
+  existing strict envelopes (physical line <= 6 px, ordered reference
+  <= 12 px), all ordered markers and all eight edge events.
+
+Local integrated test (218 cases, including 24 previously generated
+compound holdout cases in `route_visibility_holdout.json`):
+
+| Candidate | Strict passes | Nominal duration |
+| --- | ---: | ---: |
+| final_dark_blue | 212/218 | 119.903 s |
+| arc_visibility | 214/218 | 125.802 s |
+
+Among 211 conditions passing both candidates, marker-4 raw both-white frames
+within +/-2 s of the ordered closest approach at 10 Hz dropped from
+837/8651 (9.68%) to 0/8651 (0%). Median maximum chassis-center-to-line-edge
+distance in the same windows decreased from 16.0 to 12.79 mm.
+Raw white-level samples are a raster-based visibility proxy, not a
+guarantee of real-world recognition or uninterrupted 100 Hz control.
+Both candidates remain provisional; `arc_visibility` still regresses
+`entry_holdout_01` at event 8 and gains `stall_holdout_16`,
+`stall_holdout_20`, `combined_holdout_02`.
+Other remaining failures: `footprint1`, `fresh_15`, `new_05`.
+The 218 cases are a reused development/recheck matrix, not an independent
+measure of real-world reliability. No main-branch deployment or hardware
+validation is claimed.

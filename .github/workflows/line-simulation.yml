@@ -68,3 +68,20 @@ jobs:
         with:
           name: r-course-imu-validation
           path: simulation/output/imu_validation/
+
+  visibility-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pillow opencv-python-headless
+      - run: python simulation/host/reconstruct_course.py simulation/course_regions.json simulation/course_lines_color.png
+      - name: Compare marker-4 visibility and strict complete-route passes
+        run: python simulation/host/check_route_visibility.py --output simulation/output/visibility_validation --workers 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r-course-visibility-validation
+          path: simulation/output/visibility_validation/route_visibility_validation.json

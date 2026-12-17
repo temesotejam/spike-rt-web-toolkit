@@ -105,6 +105,33 @@
 #ifndef ROUTE_OVERLAP_ENTRY_ASSIST
 #define ROUTE_OVERLAP_ENTRY_ASSIST 0
 #endif
+/* Independent opt-in host experiments. Do not enable these in the real
+ * firmware default until the remaining regression and hardware tests pass. */
+#ifndef ROUTE_FINAL_DARK_BLUE_ASSIST
+#define ROUTE_FINAL_DARK_BLUE_ASSIST 0
+#endif
+#ifndef ROUTE_ARC_VISIBILITY_EXPERIMENT
+#define ROUTE_ARC_VISIBILITY_EXPERIMENT 0
+#endif
+#ifndef ARC_BLACK_CAP
+#define ARC_BLACK_CAP 0.25f
+#endif
+#ifndef ARC_CROSS7_GAP
+#define ARC_CROSS7_GAP 300000U
+#endif
+#ifndef ARC_CROSS7_MM
+#define ARC_CROSS7_MM 125.0f
+#endif
+#ifndef ARC_CROSS7_US
+#define ARC_CROSS7_US 1900000U
+#endif
+#ifndef ARC_CROSS7_LATE_US
+#define ARC_CROSS7_LATE_US 1100000U
+#endif
+#ifndef ARC_CROSS7_BIAS
+#define ARC_CROSS7_BIAS 55.0f
+#endif
+
 #ifndef ROUTE_LATE_BRANCH_ASSIST
 #define ROUTE_LATE_BRANCH_ASSIST 0
 #endif
@@ -2365,6 +2392,13 @@ void Main(intptr_t exinf)
 #if ROUTE_OVERLAP_ENTRY_ASSIST
         route_overlap_entry_t overlap_entry = {0};
 #endif
+#if ROUTE_FINAL_DARK_BLUE_ASSIST
+        bool exit_ref_valid=false, exit_blue_started=false;
+        unsigned exit_ref_ticks=0, exit_blue_ticks=0;
+        uint32_t exit_blue_us=0;
+        float exit_ref_yaw=0.0f, exit_blue_mm=0.0f;
+        bool exit_blue_window=false;
+#endif
         uint32_t route_partial_start = 0;
         float route_partial_sign = 0.0f;
 #endif
@@ -2578,6 +2612,9 @@ void Main(intptr_t exinf)
                 route_cross = (edge_crossing_t){0};
                 route_settling = false;
                 route_partial = false;
+#if ROUTE_FINAL_DARK_BLUE_ASSIST
+                exit_ref_valid=exit_blue_started=exit_blue_window=false; exit_ref_ticks=exit_blue_ticks=0;
+#endif
 #if ROUTE_OVERLAP_ENTRY_ASSIST
                 route_overlap_entry_reset(&overlap_entry);
 #endif
@@ -2756,11 +2793,11 @@ void Main(intptr_t exinf)
             adaptive_white_left = adaptive_black_left + 12.0f;
         if (adaptive_white_right < adaptive_black_right + 12.0f)
             adaptive_white_right = adaptive_black_right + 12.0f;
-        const float normalized_left = normalize_reflection(
+        float normalized_left = normalize_reflection(
             (int32_t)(filtered_left + 0.5f),
             (int32_t)(adaptive_black_left + 0.5f),
             (int32_t)(adaptive_white_left + 0.5f));
-        const float normalized_right = normalize_reflection(
+        float normalized_right = normalize_reflection(
             (int32_t)(filtered_right + 0.5f),
             (int32_t)(adaptive_black_right + 0.5f),
             (int32_t)(adaptive_white_right + 0.5f));
@@ -2984,12 +3021,45 @@ void Main(intptr_t exinf)
                 odometry.distance_mm, route_lap_start_mm, route_lap_yaw_deg, route_yaw_rate,
                 normalized_left, normalized_right)) route_t2_branch_bias += 45.0f;
 #endif
+#if ROUTE_FINAL_DARK_BLUE_ASSIST
+            exit_blue_window=false;
+            if (route_seq.state==ROUTE_SEQ_DONE && route_cross.status==EDGE_ACQUIRED && !route_settling) {
+                if(!exit_blue_started && !blue_left && !blue_right && visible && !recovery && normalized_left<=45 && normalized_right>=70 && fabsf(route_yaw_rate)<5.0f){
+                    if(exit_ref_ticks<10U)++exit_ref_ticks;
+                    if(exit_ref_ticks>=10U){exit_ref_valid=true;exit_ref_yaw=route_yaw;}
+                }else if(!exit_blue_started)exit_ref_ticks=0;
+                if (!exit_blue_started && exit_ref_valid && visible && !recovery && blue_left && blue_right && normalized_left<=60.0f && normalized_right<=55.0f){
+                    if(++exit_blue_ticks>=3U){exit_blue_started=true;exit_blue_us=now_hrt;exit_blue_mm=odometry.distance_mm;}
+                }else if(!exit_blue_started)exit_blue_ticks=0;
+                if(exit_blue_started && visible && !recovery && (uint32_t)(now_hrt-exit_blue_us)<2000000U && fabsf(odometry.distance_mm-exit_blue_mm)<145.0f){
+                    exit_blue_window=true;
+                    const float delta=remainderf(route_yaw-exit_ref_yaw,360.0f);
+                    route_t2_branch_bias+=fminf(45.0f,fmaxf(0.0f,(delta-2.0f)*3.0f));
+                }
+            }
+#endif
             if (route_cross.status == EDGE_CROSSING) {
-                const uint32_t gap_us = route_cross_gap_for_state(route_seq.state,
+                uint32_t gap_us = route_cross_gap_for_state(route_seq.state,
                     ROUTE_CROSS_GAP_US, ROUTE_CROSS_SECOND_GAP_US, ROUTE_CROSS_FINAL_GAP_US);
+                uint32_t timeout_us=ROUTE_CROSS_TIMEOUT_US;
+                float limit_mm=ROUTE_CROSS_MAX_MM, cross_bias=ROUTE_CROSS_BIAS_DPS;
+#if ROUTE_ARC_VISIBILITY_EXPERIMENT
+                if (route_seq.state == ROUTE_SEQ_WAIT_FINAL_90) {
+                    gap_us=ARC_CROSS7_GAP;
+                    limit_mm=ARC_CROSS7_MM;
+                    timeout_us=ARC_CROSS7_US;
+                    if (visible && !recovery) {
+                        const bool source = route_cross.target_right ?
+                            normalized_right<=45 && normalized_left>=70 :
+                            normalized_left<=45 && normalized_right>=70;
+                        if (source && (uint32_t)(now_hrt-route_cross.start_us)>=ARC_CROSS7_LATE_US)
+                            cross_bias=ARC_CROSS7_BIAS;
+                    }
+                }
+#endif
                 route_bias = edge_cross_update_gap(&route_cross, now_hrt, odometry.distance_mm,
-                    normalized_left, normalized_right, visible && !recovery, ROUTE_CROSS_TIMEOUT_US,
-                    ROUTE_CROSS_MAX_MM, ROUTE_CROSS_BIAS_DPS, gap_us);
+                    normalized_left, normalized_right, visible && !recovery, timeout_us,
+                    limit_mm, cross_bias, gap_us);
                 if (route_cross.status == EDGE_ACQUIRED) {
                     active_right_boundary = route_cross.target_right;
                     route_settling = true;
@@ -3154,6 +3224,27 @@ void Main(intptr_t exinf)
                    right_boundary ? "RIGHT" : "LEFT",
                    active_right_boundary ? "RIGHT" : "LEFT",
                    (long)(odometry.distance_mm - blue_branch_start_distance_mm));
+        }
+#endif
+#if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_ARC_VISIBILITY_EXPERIMENT
+        /* After the second boundary acquisition and before the first blue,
+         * keep partial dark samples from masking outward arc drift. The
+         * branch detectors above retain the original adaptive readings. */
+        if (right_boundary && route_seq.state == ROUTE_SEQ_WAIT_FIRST_BLUE &&
+            route_cross.status == EDGE_ACQUIRED && !route_settling &&
+            !blue_left && !blue_right && ARC_BLACK_CAP < 1.0f) {
+            const float black_l = fminf(adaptive_black_left,
+                saved_calibration.black_left + ARC_BLACK_CAP *
+                (saved_calibration.white_left - saved_calibration.black_left));
+            const float black_r = fminf(adaptive_black_right,
+                saved_calibration.black_right + ARC_BLACK_CAP *
+                (saved_calibration.white_right - saved_calibration.black_right));
+            normalized_left = normalize_reflection(
+                (int32_t)(filtered_left + 0.5f),
+                (int32_t)(black_l + 0.5f), (int32_t)(adaptive_white_left + 0.5f));
+            normalized_right = normalize_reflection(
+                (int32_t)(filtered_right + 0.5f),
+                (int32_t)(black_r + 0.5f), (int32_t)(adaptive_white_right + 0.5f));
         }
 #endif
         const line_state_t line_state = classify_line_state(normalized_left, normalized_right);
@@ -3451,6 +3542,9 @@ void Main(intptr_t exinf)
 #endif
 #if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_OVERLAP_ENTRY_ASSIST
         if (right_boundary && overlap_entry.active && base_speed > 65) base_speed = 65;
+#endif
+#if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_FINAL_DARK_BLUE_ASSIST
+        if (right_boundary && exit_blue_window && base_speed > 185) base_speed = 185;
 #endif
         float steering_limit = MAX_STEERING;
         const float limit_from_min =
