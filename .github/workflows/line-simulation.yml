@@ -30,6 +30,8 @@ jobs:
         run: |
           gcc -std=c99 -Wall -Wextra -Werror -pedantic simulation/host/test_route_edge_sequence.c -o /tmp/test_route_edge_sequence
           /tmp/test_route_edge_sequence
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic simulation/host/test_route_corner_detector.c -lm -o /tmp/test_route_corner_detector
+          /tmp/test_route_corner_detector
       - run: python simulation/host/god_view_oracle.py simulation/course_lines_color.png simulation/output/fixtures/fixtures.json simulation/output
       - run: python simulation/host/god_view_dynamic_replay.py simulation/course_lines_color.png simulation/output/god_view_oracle_summary.json simulation/output
       - run: python simulation/host/god_view_dynamic_replay.py simulation/course_lines_color.png simulation/output/god_view_oracle_summary.json simulation/output/dynamic_replay_150 --nominal-wheel-dps 150
