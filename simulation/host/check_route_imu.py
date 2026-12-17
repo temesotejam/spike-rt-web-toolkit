@@ -45,6 +45,7 @@ DISTANCE_EXIT = dict(PARTIAL, ROUTE_DISTANCE_SWITCH="1", ROUTE_LAP_EXIT_LEFT_GAT
 REACQUIRE = dict(DISTANCE_EXIT, ROUTE_CROSS_SECOND_GAP_US="300000U",
                  ROUTE_CROSS_FINAL_GAP_US="200000U", ROUTE_PARTIAL_MIN_HOLD_US="60000U")
 LATE_REJOIN = dict(REACQUIRE, ROUTE_LATE_BRANCH_ASSIST="1", ROUTE_PRE_FINAL_REJOIN="1")
+OVERLAP_ENTRY = dict(LATE_REJOIN, ROUTE_OVERLAP_ENTRY_ASSIST="1")
 CANDIDATES = {
     "branch_rejoin_encoder": REJOIN,
     "branch_rejoin_fused50": dict(REJOIN, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f"),
@@ -56,6 +57,7 @@ CANDIDATES = {
     "branch_distance_exit": DISTANCE_EXIT,
     "branch_reacquire": REACQUIRE,
     "branch_late_rejoin": LATE_REJOIN,
+    "branch_overlap_entry": OVERLAP_ENTRY,
 }
 
 GEOMETRY = {
@@ -109,11 +111,14 @@ COMPOUND = json.loads((HOST / "route_compound_cases.json").read_text())
 MATRICES = {"geometry": GEOMETRY, "extra_geometry": HOLDOUT, "plant": PLANT, "gyro": GYRO,
             "compound_recheck": COMPOUND["recheck"], "compound_holdout": COMPOUND["holdout"]}
 FRESH_HOLDOUT = json.loads((HOST / "route_followup_holdout.json").read_text())["cases"]
-FRESH_CANDIDATES = ("branch_adaptive_exit", "branch_partial_rejoin", "branch_distance_exit", "branch_reacquire", "branch_late_rejoin")
+FRESH_CANDIDATES = ("branch_adaptive_exit", "branch_partial_rejoin", "branch_distance_exit", "branch_reacquire", "branch_late_rejoin", "branch_overlap_entry")
 NEW_HOLDOUT = json.loads((HOST / "route_reacquire_holdout.json").read_text())["cases"]
-NEW_CANDIDATES = ("branch_adaptive_exit", "branch_distance_exit", "branch_reacquire", "branch_late_rejoin")
+NEW_CANDIDATES = ("branch_adaptive_exit", "branch_distance_exit", "branch_reacquire", "branch_late_rejoin", "branch_overlap_entry")
 LATE_HOLDOUT = json.loads((HOST / "route_late_rejoin_holdout.json").read_text())["cases"]
-LATE_CANDIDATES = ("branch_reacquire", "branch_late_rejoin")
+LATE_CANDIDATES = ("branch_reacquire", "branch_late_rejoin", "branch_overlap_entry")
+STALL_RECHECK = json.loads((HOST / "route_overlap_stall_recheck.json").read_text())["cases"]
+ENTRY_HOLDOUT = json.loads((HOST / "route_overlap_entry_holdout.json").read_text())["cases"]
+ENTRY_CANDIDATES = ("branch_late_rejoin", "branch_overlap_entry")
 HOST_DEFAULTS = {"HOST_TEST_ROUTE": "right_route", "HOST_START_WAIT_US": "1500000",
                  "HOST_SENSOR_CENTER_SPACING_MM": "24", "HOST_SENSOR_FOOTPRINT_PX": "3",
                  "HOST_START_LATERAL_MM": "0", "HOST_START_HEADING_DEG": "0"}
@@ -156,7 +161,7 @@ def main():
         prepare_headers(inc)
         for test in ("test_route_heading_fusion", "test_route_branch_assist", "test_route_lap_exit",
                      "test_route_partial_rejoin", "test_route_distance_switch", "test_route_corner_reference",
-                     "test_route_cross_reacquire"):
+                     "test_route_cross_reacquire", "test_route_overlap_entry"):
             unit = inc / test
             subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
                             str(HOST / (test + ".c")), "-lm", "-o", str(unit)], check=True)
@@ -195,6 +200,11 @@ def main():
         jobs += [(label, name, perturb) for label in NEW_CANDIDATES for name, perturb in NEW_HOLDOUT.items()]
         assert not ((scenarios.keys() | FRESH_HOLDOUT.keys() | NEW_HOLDOUT.keys()) & LATE_HOLDOUT.keys())
         jobs += [(label, name, perturb) for label in LATE_CANDIDATES for name, perturb in LATE_HOLDOUT.items()]
+        used = scenarios.keys() | FRESH_HOLDOUT.keys() | NEW_HOLDOUT.keys() | LATE_HOLDOUT.keys()
+        assert not (used & STALL_RECHECK.keys())
+        assert not ((used | STALL_RECHECK.keys()) & ENTRY_HOLDOUT.keys())
+        jobs += [(label, name, perturb) for label in ENTRY_CANDIDATES for name, perturb in STALL_RECHECK.items()]
+        jobs += [(label, name, perturb) for label in ENTRY_CANDIDATES for name, perturb in ENTRY_HOLDOUT.items()]
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
             for label, name, row in pool.map(run, jobs):
                 results[label][name] = row
@@ -212,7 +222,9 @@ def main():
         }
         for matrix_name, matrix in (("followup_recheck", FRESH_HOLDOUT),
                                     ("reacquire_new_holdout", NEW_HOLDOUT),
-                                    ("late_rejoin_holdout", LATE_HOLDOUT)):
+                                    ("late_rejoin_holdout", LATE_HOLDOUT),
+                                    ("overlap_stall_recheck", STALL_RECHECK),
+                                    ("overlap_entry_holdout", ENTRY_HOLDOUT)):
             if matrix.keys() <= rows.keys():
                 summary[label][matrix_name] = {
                     "passes": sum(rows[name]["strict_pass"] for name in matrix),
@@ -300,6 +312,19 @@ def main():
     for name in GYRO:
         if name.startswith("gyro_dropout"):
             assert late[name]["heading_sources"] == ["imu_fused", "encoder", "imu_fused"], name
+
+    # The 170 prior conditions were used during candidate search. The new
+    # 24 cases are reported separately without a fresh success-count gate.
+    overlap = results["branch_overlap_entry"]
+    known_overlap = known_late | LATE_HOLDOUT.keys() | STALL_RECHECK.keys()
+    for name in known_overlap:
+        assert not late[name]["strict_pass"] or overlap[name]["strict_pass"], name
+    assert sum(overlap[name]["strict_pass"] for name in known_overlap) >= 165
+    assert all(overlap[name]["strict_pass"] for name in ("new_02", "late_holdout_14", "late_holdout_15", "late_holdout_19"))
+    assert not overlap["gyro_uncalibrated"]["heading_sources"]
+    for name in GYRO:
+        if name.startswith("gyro_dropout"):
+            assert overlap[name]["heading_sources"] == ["imu_fused", "encoder", "imu_fused"], name
 
 if __name__ == "__main__":
     main()

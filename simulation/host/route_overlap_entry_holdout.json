@@ -1,0 +1,269 @@
+{
+  "seed": 20261223,
+  "cases": {
+    "entry_holdout_00": {
+      "HOST_START_LATERAL_MM": "1.006",
+      "HOST_START_HEADING_DEG": "0.031",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.137",
+      "HOST_SENSOR_FORWARD_MM": "35.463",
+      "HOST_MOTOR_TAU": "0.1120651",
+      "HOST_WHEEL_SCALE_L": "0.99235",
+      "HOST_WHEEL_SCALE_R": "1.00947",
+      "HOST_RGB_GAIN": "1.00603",
+      "HOST_GYRO_DRIFT_DPS": "0.00106"
+    },
+    "entry_holdout_01": {
+      "HOST_START_LATERAL_MM": "1.247",
+      "HOST_START_HEADING_DEG": "-0.637",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.292",
+      "HOST_SENSOR_FORWARD_MM": "35.016",
+      "HOST_MOTOR_TAU": "0.1115211",
+      "HOST_WHEEL_SCALE_L": "0.99984",
+      "HOST_WHEEL_SCALE_R": "1.00856",
+      "HOST_RGB_GAIN": "1.01454",
+      "HOST_GYRO_DRIFT_DPS": "0.00270"
+    },
+    "entry_holdout_02": {
+      "HOST_START_LATERAL_MM": "0.799",
+      "HOST_START_HEADING_DEG": "-0.629",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.149",
+      "HOST_SENSOR_FORWARD_MM": "35.466",
+      "HOST_MOTOR_TAU": "0.1150479",
+      "HOST_WHEEL_SCALE_L": "0.99846",
+      "HOST_WHEEL_SCALE_R": "1.00971",
+      "HOST_RGB_GAIN": "1.00062",
+      "HOST_GYRO_DRIFT_DPS": "-0.03225"
+    },
+    "entry_holdout_03": {
+      "HOST_START_LATERAL_MM": "0.869",
+      "HOST_START_HEADING_DEG": "1.487",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.152",
+      "HOST_SENSOR_FORWARD_MM": "34.937",
+      "HOST_MOTOR_TAU": "0.1106210",
+      "HOST_WHEEL_SCALE_L": "1.00940",
+      "HOST_WHEEL_SCALE_R": "1.00152",
+      "HOST_RGB_GAIN": "1.00584",
+      "HOST_GYRO_DRIFT_DPS": "0.02395"
+    },
+    "entry_holdout_04": {
+      "HOST_START_LATERAL_MM": "1.483",
+      "HOST_START_HEADING_DEG": "-0.980",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.474",
+      "HOST_SENSOR_FORWARD_MM": "34.043",
+      "HOST_MOTOR_TAU": "0.1218298",
+      "HOST_WHEEL_SCALE_L": "1.00468",
+      "HOST_WHEEL_SCALE_R": "0.99174",
+      "HOST_RGB_GAIN": "1.00103",
+      "HOST_GYRO_DRIFT_DPS": "0.00584"
+    },
+    "entry_holdout_05": {
+      "HOST_START_LATERAL_MM": "2.675",
+      "HOST_START_HEADING_DEG": "0.428",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.372",
+      "HOST_SENSOR_FORWARD_MM": "34.793",
+      "HOST_MOTOR_TAU": "0.1259258",
+      "HOST_WHEEL_SCALE_L": "0.99471",
+      "HOST_WHEEL_SCALE_R": "1.00554",
+      "HOST_RGB_GAIN": "0.99618",
+      "HOST_GYRO_DRIFT_DPS": "-0.01736"
+    },
+    "entry_holdout_06": {
+      "HOST_START_LATERAL_MM": "0.673",
+      "HOST_START_HEADING_DEG": "-0.069",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.331",
+      "HOST_SENSOR_FORWARD_MM": "34.861",
+      "HOST_MOTOR_TAU": "0.1210680",
+      "HOST_WHEEL_SCALE_L": "0.99021",
+      "HOST_WHEEL_SCALE_R": "0.99505",
+      "HOST_RGB_GAIN": "1.01457",
+      "HOST_GYRO_DRIFT_DPS": "-0.03584"
+    },
+    "entry_holdout_07": {
+      "HOST_START_LATERAL_MM": "-2.079",
+      "HOST_START_HEADING_DEG": "-1.744",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.067",
+      "HOST_SENSOR_FORWARD_MM": "35.143",
+      "HOST_MOTOR_TAU": "0.1199171",
+      "HOST_WHEEL_SCALE_L": "1.00967",
+      "HOST_WHEEL_SCALE_R": "0.99499",
+      "HOST_RGB_GAIN": "1.00041",
+      "HOST_GYRO_DRIFT_DPS": "0.01608"
+    },
+    "entry_holdout_08": {
+      "HOST_START_LATERAL_MM": "2.166",
+      "HOST_START_HEADING_DEG": "-0.702",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.013",
+      "HOST_SENSOR_FORWARD_MM": "35.036",
+      "HOST_MOTOR_TAU": "0.1288235",
+      "HOST_WHEEL_SCALE_L": "1.00872",
+      "HOST_WHEEL_SCALE_R": "0.99317",
+      "HOST_RGB_GAIN": "0.98263",
+      "HOST_GYRO_DRIFT_DPS": "-0.00003"
+    },
+    "entry_holdout_09": {
+      "HOST_START_LATERAL_MM": "-2.033",
+      "HOST_START_HEADING_DEG": "1.585",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.694",
+      "HOST_SENSOR_FORWARD_MM": "35.038",
+      "HOST_MOTOR_TAU": "0.1102644",
+      "HOST_WHEEL_SCALE_L": "1.00256",
+      "HOST_WHEEL_SCALE_R": "1.00472",
+      "HOST_RGB_GAIN": "1.00981",
+      "HOST_GYRO_DRIFT_DPS": "-0.03005"
+    },
+    "entry_holdout_10": {
+      "HOST_START_LATERAL_MM": "1.033",
+      "HOST_START_HEADING_DEG": "-0.950",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.607",
+      "HOST_SENSOR_FORWARD_MM": "35.080",
+      "HOST_MOTOR_TAU": "0.1227579",
+      "HOST_WHEEL_SCALE_L": "0.99064",
+      "HOST_WHEEL_SCALE_R": "1.00554",
+      "HOST_RGB_GAIN": "1.01626",
+      "HOST_GYRO_DRIFT_DPS": "-0.00378"
+    },
+    "entry_holdout_11": {
+      "HOST_START_LATERAL_MM": "2.187",
+      "HOST_START_HEADING_DEG": "-0.704",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.437",
+      "HOST_SENSOR_FORWARD_MM": "35.421",
+      "HOST_MOTOR_TAU": "0.1155994",
+      "HOST_WHEEL_SCALE_L": "0.99166",
+      "HOST_WHEEL_SCALE_R": "1.00822",
+      "HOST_RGB_GAIN": "0.98098",
+      "HOST_GYRO_DRIFT_DPS": "-0.03759"
+    },
+    "entry_holdout_12": {
+      "HOST_START_LATERAL_MM": "-1.565",
+      "HOST_START_HEADING_DEG": "-1.174",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.990",
+      "HOST_SENSOR_FORWARD_MM": "35.545",
+      "HOST_MOTOR_TAU": "0.1191524",
+      "HOST_WHEEL_SCALE_L": "0.99689",
+      "HOST_WHEEL_SCALE_R": "1.00953",
+      "HOST_RGB_GAIN": "0.99639",
+      "HOST_GYRO_DRIFT_DPS": "0.01164"
+    },
+    "entry_holdout_13": {
+      "HOST_START_LATERAL_MM": "2.843",
+      "HOST_START_HEADING_DEG": "-0.432",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.108",
+      "HOST_SENSOR_FORWARD_MM": "35.231",
+      "HOST_MOTOR_TAU": "0.1246957",
+      "HOST_WHEEL_SCALE_L": "0.99454",
+      "HOST_WHEEL_SCALE_R": "0.99348",
+      "HOST_RGB_GAIN": "1.01841",
+      "HOST_GYRO_DRIFT_DPS": "-0.02422"
+    },
+    "entry_holdout_14": {
+      "HOST_START_LATERAL_MM": "0.629",
+      "HOST_START_HEADING_DEG": "-0.670",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.923",
+      "HOST_SENSOR_FORWARD_MM": "34.751",
+      "HOST_MOTOR_TAU": "0.1226627",
+      "HOST_WHEEL_SCALE_L": "0.99707",
+      "HOST_WHEEL_SCALE_R": "0.99320",
+      "HOST_RGB_GAIN": "1.01861",
+      "HOST_GYRO_DRIFT_DPS": "-0.02893"
+    },
+    "entry_holdout_15": {
+      "HOST_START_LATERAL_MM": "-2.426",
+      "HOST_START_HEADING_DEG": "-0.778",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.848",
+      "HOST_SENSOR_FORWARD_MM": "34.266",
+      "HOST_MOTOR_TAU": "0.1140791",
+      "HOST_WHEEL_SCALE_L": "0.99575",
+      "HOST_WHEEL_SCALE_R": "0.99178",
+      "HOST_RGB_GAIN": "1.00176",
+      "HOST_GYRO_DRIFT_DPS": "0.02650"
+    },
+    "entry_holdout_16": {
+      "HOST_START_LATERAL_MM": "-1.548",
+      "HOST_START_HEADING_DEG": "-0.435",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.990",
+      "HOST_SENSOR_FORWARD_MM": "34.399",
+      "HOST_MOTOR_TAU": "0.1240527",
+      "HOST_WHEEL_SCALE_L": "1.00276",
+      "HOST_WHEEL_SCALE_R": "0.99497",
+      "HOST_RGB_GAIN": "1.01569",
+      "HOST_GYRO_DRIFT_DPS": "-0.02325"
+    },
+    "entry_holdout_17": {
+      "HOST_START_LATERAL_MM": "2.707",
+      "HOST_START_HEADING_DEG": "-1.856",
+      "HOST_SENSOR_CENTER_SPACING_MM": "24.398",
+      "HOST_SENSOR_FORWARD_MM": "35.581",
+      "HOST_MOTOR_TAU": "0.1105068",
+      "HOST_WHEEL_SCALE_L": "0.99681",
+      "HOST_WHEEL_SCALE_R": "1.00511",
+      "HOST_RGB_GAIN": "0.99719",
+      "HOST_GYRO_DRIFT_DPS": "-0.02279"
+    },
+    "entry_holdout_18": {
+      "HOST_START_LATERAL_MM": "0.966",
+      "HOST_START_HEADING_DEG": "-1.791",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.382",
+      "HOST_SENSOR_FORWARD_MM": "35.686",
+      "HOST_MOTOR_TAU": "0.1166196",
+      "HOST_WHEEL_SCALE_L": "0.99505",
+      "HOST_WHEEL_SCALE_R": "1.00406",
+      "HOST_RGB_GAIN": "1.00451",
+      "HOST_GYRO_DRIFT_DPS": "-0.03412"
+    },
+    "entry_holdout_19": {
+      "HOST_START_LATERAL_MM": "-2.175",
+      "HOST_START_HEADING_DEG": "-0.978",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.127",
+      "HOST_SENSOR_FORWARD_MM": "35.851",
+      "HOST_MOTOR_TAU": "0.1160023",
+      "HOST_WHEEL_SCALE_L": "0.99037",
+      "HOST_WHEEL_SCALE_R": "0.99228",
+      "HOST_RGB_GAIN": "1.01755",
+      "HOST_GYRO_DRIFT_DPS": "-0.01710"
+    },
+    "entry_holdout_20": {
+      "HOST_START_LATERAL_MM": "-1.902",
+      "HOST_START_HEADING_DEG": "-1.630",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.527",
+      "HOST_SENSOR_FORWARD_MM": "35.102",
+      "HOST_MOTOR_TAU": "0.1287654",
+      "HOST_WHEEL_SCALE_L": "0.99210",
+      "HOST_WHEEL_SCALE_R": "1.00819",
+      "HOST_RGB_GAIN": "1.01518",
+      "HOST_GYRO_DRIFT_DPS": "0.03200"
+    },
+    "entry_holdout_21": {
+      "HOST_START_LATERAL_MM": "-0.084",
+      "HOST_START_HEADING_DEG": "-1.371",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.434",
+      "HOST_SENSOR_FORWARD_MM": "35.938",
+      "HOST_MOTOR_TAU": "0.1270558",
+      "HOST_WHEEL_SCALE_L": "1.00732",
+      "HOST_WHEEL_SCALE_R": "0.99897",
+      "HOST_RGB_GAIN": "0.99083",
+      "HOST_GYRO_DRIFT_DPS": "-0.01033"
+    },
+    "entry_holdout_22": {
+      "HOST_START_LATERAL_MM": "0.703",
+      "HOST_START_HEADING_DEG": "-1.444",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.016",
+      "HOST_SENSOR_FORWARD_MM": "35.204",
+      "HOST_MOTOR_TAU": "0.1275722",
+      "HOST_WHEEL_SCALE_L": "0.99601",
+      "HOST_WHEEL_SCALE_R": "0.99391",
+      "HOST_RGB_GAIN": "0.99256",
+      "HOST_GYRO_DRIFT_DPS": "-0.01165"
+    },
+    "entry_holdout_23": {
+      "HOST_START_LATERAL_MM": "-2.035",
+      "HOST_START_HEADING_DEG": "-0.448",
+      "HOST_SENSOR_CENTER_SPACING_MM": "23.195",
+      "HOST_SENSOR_FORWARD_MM": "34.653",
+      "HOST_MOTOR_TAU": "0.1281616",
+      "HOST_WHEEL_SCALE_L": "0.99688",
+      "HOST_WHEEL_SCALE_R": "0.99531",
+      "HOST_RGB_GAIN": "1.00891",
+      "HOST_GYRO_DRIFT_DPS": "-0.01426"
+    }
+  }
+}

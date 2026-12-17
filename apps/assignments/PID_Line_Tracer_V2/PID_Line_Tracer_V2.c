@@ -59,6 +59,7 @@
 #include "route_corner_detector.h"
 #include "route_heading_fusion.h"
 #include "route_branch_assist.h"
+#include "route_overlap_entry.h"
 #include "route_lap_exit.h"
 #include "route_partial_rejoin.h"
 #include "route_distance_switch.h"
@@ -100,6 +101,9 @@
 #endif
 #ifndef ROUTE_T2_ADAPTIVE_HEADING
 #define ROUTE_T2_ADAPTIVE_HEADING 0
+#endif
+#ifndef ROUTE_OVERLAP_ENTRY_ASSIST
+#define ROUTE_OVERLAP_ENTRY_ASSIST 0
 #endif
 #ifndef ROUTE_LATE_BRANCH_ASSIST
 #define ROUTE_LATE_BRANCH_ASSIST 0
@@ -2358,6 +2362,9 @@ void Main(intptr_t exinf)
 #if ROUTE_LAP_EXIT_QUALIFY
         route_lap_exit_t route_lap_exit = {0};
 #endif
+#if ROUTE_OVERLAP_ENTRY_ASSIST
+        route_overlap_entry_t overlap_entry = {0};
+#endif
         uint32_t route_partial_start = 0;
         float route_partial_sign = 0.0f;
 #endif
@@ -2571,6 +2578,9 @@ void Main(intptr_t exinf)
                 route_cross = (edge_crossing_t){0};
                 route_settling = false;
                 route_partial = false;
+#if ROUTE_OVERLAP_ENTRY_ASSIST
+                route_overlap_entry_reset(&overlap_entry);
+#endif
                 route_t2_branch_started = false;
 #if ROUTE_T2_ADAPTIVE_HEADING
                 route_branch_assist_reset(&route_branch_assist);
@@ -2968,6 +2978,12 @@ void Main(intptr_t exinf)
                     route_bias = route_partial_sign * ROUTE_PARTIAL_BIAS_DPS;
                 }
             }
+#if ROUTE_OVERLAP_ENTRY_ASSIST
+            if (route_overlap_entry_update(&overlap_entry, route_lap_tracking, route_lap_clear,
+                route_seq.state == ROUTE_SEQ_WAIT_SECOND_BLUE, visible, recovery, now_hrt,
+                odometry.distance_mm, route_lap_start_mm, route_lap_yaw_deg, route_yaw_rate,
+                normalized_left, normalized_right)) route_t2_branch_bias += 45.0f;
+#endif
             if (route_cross.status == EDGE_CROSSING) {
                 const uint32_t gap_us = route_cross_gap_for_state(route_seq.state,
                     ROUTE_CROSS_GAP_US, ROUTE_CROSS_SECOND_GAP_US, ROUTE_CROSS_FINAL_GAP_US);
@@ -3432,6 +3448,9 @@ void Main(intptr_t exinf)
             base_speed > ROUTE_CROSS_BASE_CAP_DPS) {
             base_speed = ROUTE_CROSS_BASE_CAP_DPS;
         }
+#endif
+#if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_OVERLAP_ENTRY_ASSIST
+        if (right_boundary && overlap_entry.active && base_speed > 65) base_speed = 65;
 #endif
         float steering_limit = MAX_STEERING;
         const float limit_from_min =

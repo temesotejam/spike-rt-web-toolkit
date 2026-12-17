@@ -242,3 +242,45 @@ seven remaining failures are footprint1, fresh_15, new_02, new_05 and
 late_holdout_14/15/19. The independent set is unchanged, not improved;
 these are provisional stress tests rather than measured hardware tolerances.
 The default firmware, main branch and Pages deployment are not promoted.
+
+## R-course persistent dark-overlap entry cue (2026-12-17)
+
+`branch_overlap_entry` retains `branch_late_rejoin` and enables only
+`ROUTE_OVERLAP_ENTRY_ASSIST=1` (default off). At the first small-loop
+entry, during the qualified event-4 to event-5 phase, neither sensor can
+resolve the edge while both see the overlapping black markings. Require
+16 consecutive strongly dark normalized samples (B/D <=12; nominally 160 ms
+at a 10 ms control period), visible line, no recovery, local travel <=360 mm
+since event 4, accumulated lap yaw >=-45 degrees and yaw rate >-20 dps.
+Then apply a **one-shot** rightward 45 dps differential assist, with base
+speed capped at 65 dps, while the ordinary PID remains active. Stop on
+opposite-edge observation (B>=70/D<=45), phase change, invisibility,
+recovery, non-finite input, 650 ms, or 45 mm of travel, whichever occurs
+first. Never re-arm within the run. It does not alter any event predicate,
+line-loss bound, current edge target, or map coordinate. Unit tests cover
+persistence, guards, expiry, wrap, reset, and non-rearming behavior.
+
+The 146 earlier conditions and the 24 cases from seed 20261222 (used to
+assess a rejected late-crossing bias) are now the 170-case regression set.
+The selected overlap configuration was fixed before testing the new
+seed 20261223 (24 cases, `route_overlap_entry_holdout.json`); report this
+independent result separately with no success-count gate.
+There are 1,246 closed-loop simulations (11 candidates on 74 original
+cases, 6 on the first 24, 5 on the second 24, 3 on the third 24, and 2
+on each of the fourth and fifth sets of 24), plus eight C unit suites.
+
+| Candidate | Previous 146 | Fourth 24 (recheck) | Known 170 | Independent 24 | Total 194 |
+|---|---:|---:|---:|---:|---:|
+| branch_late_rejoin | 139/146 | 22/24 | 161/170 | 23/24 | 184/194 |
+| branch_overlap_entry | 143/146 | 22/24 | 165/170 | 24/24 | **189/194** |
+
+New passes: new_02, late_holdout_14/15/19, entry_holdout_05. All 184
+previous strict passes are retained. Nominal duration remains 119.903 s;
+passing chassis-center distance is at most 5 px (20 mm). The strict route
+criteria include correct winding/checkpoint/event order and distance,
+not a competitive time target. In the new set, entry_holdout_06 passes
+but takes 185.903 s versus the prior 125.103 s: recovery/time performance
+still needs improvement. Remaining five conditions: footprint1, fresh_15,
+new_05, stall_holdout_16/20. Hardware remains untested; this is a provisional
+simulator stress matrix, not a physical success probability. Main and the
+published application are not promoted.
