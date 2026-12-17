@@ -68,6 +68,15 @@
 #ifndef ROUTE_CROSS_MAX_MM
 #define ROUTE_CROSS_MAX_MM 100.0f
 #endif
+#ifndef ROUTE_PARTIAL_34
+#define ROUTE_PARTIAL_34 0
+#endif
+#ifndef ROUTE_PARTIAL_BIAS_DPS
+#define ROUTE_PARTIAL_BIAS_DPS 15.0f
+#endif
+#ifndef ROUTE_PARTIAL_MAX_US
+#define ROUTE_PARTIAL_MAX_US 350000U
+#endif
 #ifndef ROUTE_MERGE_34
 #define ROUTE_MERGE_34 0
 #endif
@@ -2211,6 +2220,9 @@ void Main(intptr_t exinf)
         edge_crossing_t route_cross = {0};
         uint32_t route_settle_start = 0;
         bool route_settling = false;
+        bool route_partial = false;
+        uint32_t route_partial_start = 0;
+        float route_partial_sign = 0.0f;
 #endif
         bool exit_boundary_swapped = false;
         bool exit_boundary_swap_pending = false;
@@ -2413,6 +2425,7 @@ void Main(intptr_t exinf)
                 route_corner_init(&route_corner, 0.0f);
                 route_cross = (edge_crossing_t){0};
                 route_settling = false;
+                route_partial = false;
                 active_right_boundary = right_boundary;
 #endif
                 if (imu_available && loc_cpu() == E_OK) {
@@ -2617,7 +2630,12 @@ void Main(intptr_t exinf)
                     syslog(LOG_NOTICE,"ROUTE event_time_ms=%lu retarget=%d B=%ld D=%ld",
                         (unsigned long)((now_hrt-run_start_hrt)/1000U), retarget ? 1 : 0,
                         (long)normalized_left, (long)normalized_right);
-                    if (ROUTE_MERGE_34 && (event.event_number == 3 || event.event_number == 4)) {
+                    if (ROUTE_PARTIAL_34 && (event.event_number == 3 || event.event_number == 4)) {
+                        route_partial = event.event_number == 3;
+                        route_partial_start = now_hrt;
+                        route_partial_sign = route_active_right_boundary(true,event.edge) ? 1.0f : -1.0f;
+                        syslog(LOG_NOTICE,"ROUTE partial event=%u",(unsigned)event.event_number);
+                    } else if (ROUTE_MERGE_34 && (event.event_number == 3 || event.event_number == 4)) {
                         /* Keep the acquired edge; the two logical toggles cancel.
                          * This experimental variant tests whether a physical
                          * crossing is necessary at this junction at all. */
@@ -2627,6 +2645,14 @@ void Main(intptr_t exinf)
                     }
                     syslog(LOG_NOTICE,"ROUTE event_absolute_us=%lu",(unsigned long)now_hrt);
                     syslog(LOG_NOTICE,"ROUTE event=%u target_right=%d", (unsigned)event.event_number, route_cross.target_right);
+                }
+            }
+            if (route_partial) {
+                if (!visible || recovery || (uint32_t)(now_hrt-route_partial_start) >= ROUTE_PARTIAL_MAX_US ||
+                    (normalized_left <= 45 && normalized_right <= 45)) {
+                    route_partial = false;
+                } else {
+                    route_bias = route_partial_sign * ROUTE_PARTIAL_BIAS_DPS;
                 }
             }
             if (route_cross.status == EDGE_CROSSING) {
@@ -3152,6 +3178,7 @@ void Main(intptr_t exinf)
                 steering = pid_steering + blue_branch_steering;
 #if ROUTE_SEQUENCE_EXPERIMENT
                 if (right_boundary && route_cross.status == EDGE_CROSSING) steering = 0.25f * pid_steering + route_bias;
+                else if (right_boundary && route_partial) steering = pid_steering + route_bias;
 #endif
             }
         }
