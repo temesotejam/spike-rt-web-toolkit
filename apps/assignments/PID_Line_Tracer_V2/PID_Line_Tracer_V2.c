@@ -55,6 +55,26 @@
 #include <serial/serial.h>
 
 #include "PID_Line_Tracer_V2.h"
+/* Explicit host A/B macros continue to select the original test path.
+ * A normal firmware build offers a separate runtime G mode. */
+#if !defined(ROUTE_SEQUENCE_EXPERIMENT)
+#include "route_field_profile.h"
+#endif
+#ifndef ROUTE_FIELD_MODE
+#define ROUTE_FIELD_MODE 0
+#endif
+#include "route_field_feedback.h"
+#ifndef ROUTE_CROSS_TONE_US
+#define ROUTE_CROSS_TONE_US 70000U
+#endif
+#ifndef ROUTE_GOAL_ADVANCE_MM
+#define ROUTE_GOAL_ADVANCE_MM 25.0f
+#endif
+#ifndef ROUTE_GOAL_LIMIT_US
+#define ROUTE_GOAL_LIMIT_US 900000U
+#endif
+#define ROUTE_GOAL_SPEED_DPS 70
+
 #include "route_edge_sequence.h"
 #include "route_corner_detector.h"
 #include "route_heading_fusion.h"
@@ -440,9 +460,12 @@ typedef enum {
     MODE_LINE_TRACE = 0,
     MODE_CALIBRATION = 1,
     MODE_EXPORT_DATA = 2,
-    MODE_RIGHT_BOUNDARY = 3,
-    MODE_BATTERY = 4,
-    MODE_EXIT = 5
+#if ROUTE_FIELD_MODE
+    MODE_R_COURSE,
+#endif
+    MODE_RIGHT_BOUNDARY,
+    MODE_BATTERY,
+    MODE_EXIT
 } app_mode_t;
 
 typedef enum {
@@ -465,7 +488,9 @@ typedef enum {
     RUN_END_COLOR_SENSOR_ERROR,
     RUN_END_MOTOR_ERROR,
     RUN_END_CONTROL_ERROR,
-    RUN_END_LINE_LOST
+    RUN_END_LINE_LOST,
+    RUN_END_RED_GOAL,
+    RUN_END_GOAL_TIMEOUT
 } run_end_reason_t;
 
 typedef enum {
@@ -619,6 +644,11 @@ typedef struct {
 } run_log_record_t;
 
 static bool latest_right_boundary = false;
+static bool latest_field_mode = false;
+static unsigned latest_crossing_count = 0U;
+static unsigned latest_crossing_mask = 0U;
+static int32_t latest_goal_advance_mmx10 = 0;
+static uint32_t latest_goal_advance_ms = 0U;
 static bool imu_available = false;
 static volatile uint32_t control_tick_overruns = 0;
 /* Owned by the 400 Hz task, except for short atomic Main snapshots/resets. */
@@ -703,6 +733,11 @@ static void clear_latest_run_log(void)
     latest_run_start_hrt = 0;
     latest_run_end_hrt = 0;
     latest_run_end_reason = RUN_END_NONE;
+    latest_field_mode = false;
+    latest_crossing_count = 0U;
+    latest_crossing_mask = 0U;
+    latest_goal_advance_mmx10 = 0;
+    latest_goal_advance_ms = 0U;
 }
 
 static void append_run_log(
@@ -802,6 +837,8 @@ static const char *run_end_reason_name(run_end_reason_t reason)
     case RUN_END_MOTOR_ERROR:        return "MOTOR_ERROR";
     case RUN_END_CONTROL_ERROR:      return "CONTROL_ERROR";
     case RUN_END_LINE_LOST:           return "LINE_LOST";
+    case RUN_END_RED_GOAL:            return "RED_GOAL";
+    case RUN_END_GOAL_TIMEOUT:        return "GOAL_TIMEOUT";
     case RUN_END_NONE:
     default:                         return "NONE";
     }
@@ -913,6 +950,9 @@ static bool export_latest_data(pup_device_t *sensor)
            (unsigned long)latest_force_press_duration_ms);
     usb_printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=10,capacity=1800\r\n");
     usb_printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
+    usb_printf("# ROUTE_FIELD,mode=%s,crossings_confirmed=%u,crossing_event_mask=%u,goal_advance_mmx10=%ld,goal_advance_ms=%lu\r\n",
+        latest_field_mode ? "G" : "OFF", latest_crossing_count, latest_crossing_mask,
+        (long)latest_goal_advance_mmx10, (unsigned long)latest_goal_advance_ms);
     usb_printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
     usb_printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
     usb_printf("# COLOR_CLASS,0=UNKNOWN,1=BLACK,2=WHITE,3=RED,4=YELLOW,5=GREEN,6=BLUE,7=OTHER\r\n");
@@ -1305,6 +1345,10 @@ static void show_selected_mode(app_mode_t selected)
         hub_display_char('C');
     } else if (selected == MODE_EXPORT_DATA) {
         hub_display_char('D');
+#if ROUTE_FIELD_MODE
+    } else if (selected == MODE_R_COURSE) {
+        hub_display_char('G');
+#endif
     } else if (selected == MODE_RIGHT_BOUNDARY) {
         hub_display_char('R');
     } else if (selected == MODE_BATTERY) {
@@ -1325,6 +1369,9 @@ static const char *selected_mode_name(app_mode_t selected)
     if (selected == MODE_BATTERY) {
         return "BATTERY";
     }
+#if ROUTE_FIELD_MODE
+    if (selected == MODE_R_COURSE) return "R COURSE FIELD TEST";
+#endif
     return selected == MODE_RIGHT_BOUNDARY ? "RIGHT BOUNDARY" : "LEFT BOUNDARY";
 }
 
@@ -1416,8 +1463,11 @@ static app_mode_t select_mode(
 
     clear_line_status_light();
     show_selected_mode(selected);
-    syslog(LOG_NOTICE,
-           "PID V2: LEFT/RIGHT=SELECT L/C/D/R/B, CENTER=CONFIRM");
+#if ROUTE_FIELD_MODE
+    syslog(LOG_NOTICE, "PID V2: LEFT/RIGHT=SELECT L/C/D/G/R/B, CENTER=CONFIRM");
+#else
+    syslog(LOG_NOTICE, "PID V2: LEFT/RIGHT=SELECT L/C/D/R/B, CENTER=CONFIRM");
+#endif
 
     wait_hub_buttons_released();
 
@@ -2356,9 +2406,20 @@ void Main(intptr_t exinf)
             continue;
         }
 
+#if ROUTE_FIELD_MODE
+        const bool route_enabled = selected == MODE_R_COURSE;
+        const bool right_boundary = selected == MODE_RIGHT_BOUNDARY || route_enabled;
+#else
         const bool right_boundary = selected == MODE_RIGHT_BOUNDARY;
+        const bool route_enabled = ROUTE_SEQUENCE_EXPERIMENT && right_boundary;
+#endif
         bool active_right_boundary = right_boundary;
+        route_cross_tone_t cross_tone = {0};
+#if ROUTE_FIELD_MODE
+        field_goal_t field_goal = {0};
+#endif
 #if ROUTE_SEQUENCE_EXPERIMENT
+        unsigned crossing_event = 0U;
         route_edge_sequence_t route_seq;
 #if ROUTE_DISTANCE_SWITCH
         route_distance_switch_t route_distance_switch;
@@ -2404,7 +2465,7 @@ void Main(intptr_t exinf)
 #endif
         bool exit_boundary_swapped = false;
         bool exit_boundary_swap_pending = false;
-        hub_display_char(right_boundary ? 'R' : 'L');
+        hub_display_char(ROUTE_FIELD_MODE && route_enabled ? 'G' : (right_boundary ? 'R' : 'L'));
 
     bool running = false;
     bool run_finished = false;
@@ -2467,6 +2528,9 @@ void Main(intptr_t exinf)
     unsigned int diagnostic_log_ticks = 0;
     unsigned int run_log_ticks = 0;
      syslog(LOG_NOTICE, "PID V2: boundary=%s; force C starts/stops", right_boundary ? "RIGHT" : "LEFT");
+#if ROUTE_FIELD_MODE
+     if (route_enabled) syslog(LOG_NOTICE, "FIELD G: R-course test only; nominal line 20 mm, 25 mm red-goal advance, C to stop");
+#endif
 
     while (1) {
         if (!wait_control_tick()) {
@@ -2486,6 +2550,8 @@ void Main(intptr_t exinf)
         }
 
         const uint32_t now_hrt = (uint32_t)fch_hrt();
+        if (route_cross_tone_due(&cross_tone, now_hrt, ROUTE_CROSS_TONE_US))
+            hub_speaker_stop();
         uint32_t elapsed_us = CONTROL_PERIOD_US;
 
         if (have_last_tick) {
@@ -2530,6 +2596,7 @@ void Main(intptr_t exinf)
             pup_motor_brake(motor_left);
             pup_motor_brake(motor_right);
             stop_control_clock();
+            if (cross_tone.active) { hub_speaker_stop(); cross_tone.active = false; }
             hub_display_char('E');
             syslog(LOG_NOTICE,
                    "PID V2: program terminated by 5-second force-sensor hold");
@@ -2589,6 +2656,7 @@ void Main(intptr_t exinf)
                 clear_latest_run_log();
                 latest_run_valid = true;
                 latest_right_boundary = right_boundary;
+                latest_field_mode = ROUTE_FIELD_MODE && route_enabled;
                 latest_run_start_hrt = now_hrt;
                 latest_run_end_hrt = 0;
                 latest_run_end_reason = RUN_END_RUNNING;
@@ -2598,7 +2666,11 @@ void Main(intptr_t exinf)
                 latest_run_error_right = 0;
                 latest_force_press_duration_ms = 0;
                 run_start_hrt = now_hrt;
+#if ROUTE_FIELD_MODE
+                field_goal = (field_goal_t){0};
+#endif
 #if ROUTE_SEQUENCE_EXPERIMENT
+                crossing_event = 0U;
                 route_edge_sequence_init(&route_seq, ROUTE_T2_US, ROUTE_T6_US, ROUTE_T7_US);
 #if ROUTE_DISTANCE_SWITCH
                 route_seq.distance_switch_enabled = true;
@@ -2808,10 +2880,56 @@ void Main(intptr_t exinf)
             &sample_right.rgb, normalized_right);
         const bool blue_left = color_left.color == COLOR_CLASS_BLUE;
         const bool blue_right = color_right.color == COLOR_CLASS_BLUE;
+#if ROUTE_FIELD_MODE
+        if (route_enabled) {
+            const field_goal_status_t old_goal = field_goal.status;
+            const bool armed = route_seq.state == ROUTE_SEQ_DONE &&
+                route_cross.status == EDGE_ACQUIRED && !route_settling;
+            const bool red = color_left.color == COLOR_CLASS_RED || color_right.color == COLOR_CLASS_RED;
+            const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,
+                now_hrt, odometry.distance_mm, 3U, ROUTE_GOAL_ADVANCE_MM, ROUTE_GOAL_LIMIT_US);
+            if (goal != FIELD_GOAL_WAIT && old_goal == FIELD_GOAL_WAIT)
+                syslog(LOG_NOTICE, "FIELD red confirmed; bounded goal advance");
+            if (goal != FIELD_GOAL_WAIT) {
+                latest_goal_advance_mmx10 = (int32_t)((odometry.distance_mm-field_goal.start_mm)*10.0f);
+                latest_goal_advance_ms = (uint32_t)(now_hrt-field_goal.start_us)/1000U;
+            }
+            if (goal == FIELD_GOAL_REACHED || goal == FIELD_GOAL_TIMEOUT) {
+                pup_motor_brake(motor_left);
+                pup_motor_brake(motor_right);
+                latest_run_end_reason = goal == FIELD_GOAL_REACHED ? RUN_END_RED_GOAL : RUN_END_GOAL_TIMEOUT;
+                latest_run_end_hrt = now_hrt;
+                syslog(LOG_NOTICE, "FIELD goal stop status=%s travel_mmx10=%ld elapsed_ms=%lu",
+                    goal == FIELD_GOAL_REACHED ? "RED_GOAL" : "GOAL_TIMEOUT",
+                    (long)((odometry.distance_mm - field_goal.start_mm)*10.0f),
+                    (unsigned long)((now_hrt-field_goal.start_us)/1000U));
+                break;
+            }
+            if (goal == FIELD_GOAL_ADVANCE) {
+                /* Only the short, distance/time-limited final advance is open loop.
+                 * C stop, sensor validity and motor errors remain checked. */
+                const pbio_error_t l = pup_motor_set_speed(motor_left, ROUTE_GOAL_SPEED_DPS);
+                const pbio_error_t r = pup_motor_set_speed(motor_right, ROUTE_GOAL_SPEED_DPS);
+                if (l != PBIO_SUCCESS || r != PBIO_SUCCESS) {
+                    pup_motor_brake(motor_left);
+                    pup_motor_brake(motor_right);
+                    latest_run_end_reason = RUN_END_MOTOR_ERROR;
+                    latest_run_error_code = RUN_ERROR_MOTOR_COMMAND;
+                    latest_run_error_elapsed_ms = (uint32_t)(now_hrt - run_start_hrt)/1000U;
+                    latest_run_error_left = (int32_t)l;
+                    latest_run_error_right = (int32_t)r;
+                    latest_run_end_hrt = now_hrt;
+                    syslog(LOG_ERROR, "FIELD goal motor command failed L=%d R=%d", (int)l, (int)r);
+                    break;
+                }
+                continue;
+            }
+        }
+#endif
 #if ROUTE_SEQUENCE_EXPERIMENT
         float route_bias = 0.0f;
         float route_t2_branch_bias = 0.0f;
-        if (right_boundary) {
+        if (route_enabled) {
             const bool visible = normalized_left < LINE_WHITE_THRESHOLD || normalized_right < LINE_WHITE_THRESHOLD || blue_left || blue_right;
             if (route_settling) {
                 const bool matched_edge = active_right_boundary
@@ -2960,6 +3078,7 @@ void Main(intptr_t exinf)
                         syslog(LOG_NOTICE,"ROUTE merged event=%u",(unsigned)event.event_number);
                     } else {
                         edge_cross_start(&route_cross, route_active_right_boundary(true,event.edge), now_hrt, odometry.distance_mm);
+                        crossing_event = event.event_number;
                     }
                     syslog(LOG_NOTICE,"ROUTE event_absolute_us=%lu",(unsigned long)now_hrt);
                     syslog(LOG_NOTICE,"ROUTE event=%u target_right=%d", (unsigned)event.event_number, route_cross.target_right);
@@ -3061,6 +3180,19 @@ void Main(intptr_t exinf)
                     normalized_left, normalized_right, visible && !recovery, timeout_us,
                     limit_mm, cross_bias, gap_us);
                 if (route_cross.status == EDGE_ACQUIRED) {
+                    /* This transition is reached only after three target-edge
+                     * observations. Partial/merged logical events never beep. */
+                    if (route_cross_completed(active_right_boundary, route_cross.target_right)) {
+                        ++latest_crossing_count;
+                        if (crossing_event >= 1U && crossing_event <= 8U)
+                            latest_crossing_mask |= 1U << (crossing_event - 1U);
+                        hub_speaker_play_tone(1175, SOUND_MANUAL_STOP);
+                        cross_tone.active = true;
+                        cross_tone.start_us = now_hrt;
+                        syslog(LOG_NOTICE, "ROUTE crossing_confirmed event=%u from=%s to=%s tone=1",
+                            crossing_event, active_right_boundary ? "RIGHT" : "LEFT",
+                            route_cross.target_right ? "RIGHT" : "LEFT");
+                    }
                     active_right_boundary = route_cross.target_right;
                     route_settling = true;
                     route_settle_start = now_hrt;
@@ -3090,7 +3222,7 @@ void Main(intptr_t exinf)
             blue_branch_direction != 0.0f &&
             blue_assist_travel_mm < blue_branch_assist_distance_mm;
         if ((blue_left || blue_right) && !blue_assist_active &&
-            !(ROUTE_SEQUENCE_EXPERIMENT && right_boundary) &&
+            !route_enabled &&
             !blue_branch_right_exit_event_lockout &&
             odometry.distance_mm - blue_branch_last_trigger_distance_mm >=
                 BLUE_BRANCH_REARM_MM) {
@@ -3230,7 +3362,7 @@ void Main(intptr_t exinf)
         /* After the second boundary acquisition and before the first blue,
          * keep partial dark samples from masking outward arc drift. The
          * branch detectors above retain the original adaptive readings. */
-        if (right_boundary && route_seq.state == ROUTE_SEQ_WAIT_FIRST_BLUE &&
+        if (route_enabled && route_seq.state == ROUTE_SEQ_WAIT_FIRST_BLUE &&
             route_cross.status == EDGE_ACQUIRED && !route_settling &&
             !blue_left && !blue_right && ARC_BLACK_CAP < 1.0f) {
             const float black_l = fminf(adaptive_black_left,
@@ -3346,7 +3478,7 @@ void Main(intptr_t exinf)
         }
         bool can_rejoin = matched && boundary_ticks >= RECOVERY_CONFIRM_TICKS;
 #if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_RECOVERY_OPPOSITE_REJOIN
-        if (right_boundary && recovery && opposite &&
+        if (route_enabled && recovery && opposite &&
             pending_side_ticks >= LINE_SIDE_OBSERVE_TICKS) {
             /* Reacquire the line, not necessarily the requested edge. The
              * normal signed opposite-edge error then restores the target. */
@@ -3354,7 +3486,7 @@ void Main(intptr_t exinf)
         }
 #endif
 #if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_PARTIAL_FINAL_REJOIN
-        if (route_partial_rejoin_ready(right_boundary && route_partial_rejoin_phase(
+        if (route_partial_rejoin_ready(route_enabled && route_partial_rejoin_phase(
                 route_seq.state == ROUTE_SEQ_DONE, ROUTE_PRE_FINAL_REJOIN,
                 route_seq.state == ROUTE_SEQ_WAIT_FINAL_90, route_cross.status == EDGE_ACQUIRED,
                 route_settling),
@@ -3535,16 +3667,16 @@ void Main(intptr_t exinf)
         }
 
 #if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_CROSS_BASE_CAP_DPS > 0
-        if (right_boundary && route_cross.status == EDGE_CROSSING &&
+        if (route_enabled && route_cross.status == EDGE_CROSSING &&
             base_speed > ROUTE_CROSS_BASE_CAP_DPS) {
             base_speed = ROUTE_CROSS_BASE_CAP_DPS;
         }
 #endif
 #if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_OVERLAP_ENTRY_ASSIST
-        if (right_boundary && overlap_entry.active && base_speed > 65) base_speed = 65;
+        if (route_enabled && overlap_entry.active && base_speed > 65) base_speed = 65;
 #endif
 #if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_FINAL_DARK_BLUE_ASSIST
-        if (right_boundary && exit_blue_window && base_speed > 185) base_speed = 185;
+        if (route_enabled && exit_blue_window && base_speed > 185) base_speed = 185;
 #endif
         float steering_limit = MAX_STEERING;
         const float limit_from_min =
@@ -3633,9 +3765,9 @@ void Main(intptr_t exinf)
             } else {
                 steering = pid_steering + blue_branch_steering;
 #if ROUTE_SEQUENCE_EXPERIMENT
-                if (right_boundary && route_cross.status == EDGE_CROSSING) steering = ROUTE_CROSS_PID_BLEND * pid_steering + route_bias;
-                else if (right_boundary && route_partial) steering = pid_steering + route_bias;
-                else if (right_boundary) steering += route_t2_branch_bias;
+                if (route_enabled && route_cross.status == EDGE_CROSSING) steering = ROUTE_CROSS_PID_BLEND * pid_steering + route_bias;
+                else if (route_enabled && route_partial) steering = pid_steering + route_bias;
+                else if (route_enabled) steering += route_t2_branch_bias;
 #endif
             }
         }
@@ -3876,6 +4008,7 @@ void Main(intptr_t exinf)
     stop_control_clock();
     pup_motor_brake(motor_left);
     pup_motor_brake(motor_right);
+    if (cross_tone.active) { hub_speaker_stop(); cross_tone.active = false; }
     if (imu_available && loc_cpu() == E_OK) {
         imu_estimator.running = false;
         imu_estimator.stationary = false;

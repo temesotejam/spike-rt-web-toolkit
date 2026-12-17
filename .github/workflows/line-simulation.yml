@@ -85,3 +85,22 @@ jobs:
         with:
           name: r-course-visibility-validation
           path: simulation/output/visibility_validation/route_visibility_validation.json
+
+  field-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pillow opencv-python-headless
+      - run: python simulation/host/reconstruct_course.py simulation/course_regions.json simulation/course_lines_color.png
+      - name: Test field mode, actual crossing feedback, and red goal
+        run: python simulation/host/check_route_field.py --output simulation/output/field_validation --workers 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r-course-field-validation
+          path: |
+            simulation/output/field_validation/field_validation.json
+            simulation/output/field_validation/course_20mm_nominal.png

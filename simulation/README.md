@@ -340,3 +340,61 @@ Other remaining failures: `footprint1`, `fresh_15`, `new_05`.
 The 218 cases are a reused development/recheck matrix, not an independent
 measure of real-world reliability. No main-branch deployment or hardware
 validation is claimed.
+
+## Physical trial G mode and crossing feedback (2026-12-17)
+
+The normal SPIKE-RT build now offers **G (R-course field test)** in the existing
+L/C/D/G/R/B menu. The previous L/R manual boundary modes remain separate.
+Choose G with the hub buttons, confirm, then short-press force sensor C to
+start/stop. First calibrate in C with the existing calibration workflow,
+and confirm correct sensor/motor ports, geometry, wheel direction and
+stationary gyro. This is a provisional test, not a competition-ready claim.
+The profile is pinned in `route_field_profile.h`; explicit host A/B builds
+still use their original R-mode configuration.
+
+Physical edge acquisitions 1,2,5,6,7,8 give a 1175 Hz, 70 ms tone only after
+three target-edge observations and a change of acquired side. Logical
+partial/merged switches 3/4 do not beep. Use the documented
+`SOUND_MANUAL_STOP` speaker mode and service the stop deadline in the
+10 ms loop; no deliberate timed sleep is added. Stop a manual tone on
+run/task exit. Real CPU/driver jitter and audibility require measurement.
+The exported CSV metadata includes the physical crossing count/bitmask,
+field mode and final goal advance; ongoing syslog reports each acquisition.
+
+Only after the final edge acquisition and settling, three consecutive RGB/HSV
+red observations arm the short 25 mm forward movement at 70 dps, with an
+absolute 900 ms timeout, then brake. C stop, invalid-color and motor-error
+checks still apply. Actual braking distance, red threshold, motor response
+and course dimensions must be checked on a real hub.
+
+The reported black line width of 20 mm is adopted as a working specification
+(not verified by official rules). At the existing provisional 4 mm/px scale,
+the start line is already five pixels wide, but some straight sections are
+four pixels. `prepare_nominal_width_course.py` builds a separate sensitivity
+raster: add a 5-pixel nominal disk envelope to black centerlines without
+overwriting red/blue, shrinking overlaps or changing the original image.
+This is an approximate raster, not a CAD reconstruction or a correction
+of the unknown overall dimensions. Evaluate against the original ordered
+reference to avoid approving a different route.
+
+```sh
+python simulation/host/check_route_field.py --output simulation/output/field_validation --workers 4
+```
+
+Local host G-mode results: all runs use the actual default firmware profile
+and simulated button selection, with **no external goal force press**.
+The final red detector is responsible for stopping. Sound is instrumented
+API invocation, not simulated audio.
+
+| Raster | Complete route + six tones + red stop | Nominal red advance |
+| --- | ---: | ---: |
+| Original | 214/218 | 25.3 mm |
+| 20 mm approximate | 195/218 | 25.7 mm |
+
+All 436 runs had properly paired sound start/stop calls; all 409 passes
+advanced 25.3–25.7 mm after red confirmation. The original failures remain
+the same four as the visibility experiment. The width stress reveals
+sensitivity mostly at events 1, 2 and 8 (including a large departure in
+one failing run); these runs are not counted as passes. Do not replace
+the original raster or claim real-hardware reliability. In nominal L/R
+ordinary modes the before/after host motion traces were byte-identical.
