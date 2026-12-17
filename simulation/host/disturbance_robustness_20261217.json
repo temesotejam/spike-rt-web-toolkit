@@ -1,0 +1,1302 @@
+{
+  "base": "ref_temporal_safe",
+  "candidate": "shared_anchor",
+  "status": "experimental not main",
+  "experiments": {
+    "screen": {
+      "ref_temporal_safe/left_route": {
+        "passes": 22,
+        "total": 26,
+        "median_success_s": 102.652,
+        "borrowed_ticks": 568,
+        "max_pass_line_edge_mm": 16.788,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 25,
+        "total": 26,
+        "median_success_s": 98.602,
+        "borrowed_ticks": 604,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      }
+    },
+    "tune": {
+      "reanchor2/left_route": {
+        "passes": 10,
+        "total": 14,
+        "median_success_s": 103.102,
+        "borrowed_ticks": 326,
+        "max_pass_line_edge_mm": 16.788,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "reanchor2/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.802,
+        "borrowed_ticks": 367,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      },
+      "ref_temporal_safe/left_route": {
+        "passes": 10,
+        "total": 14,
+        "median_success_s": 103.102,
+        "borrowed_ticks": 326,
+        "max_pass_line_edge_mm": 16.788,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.802,
+        "borrowed_ticks": 367,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      },
+      "shared_cap/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 102.802,
+        "borrowed_ticks": 362,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_cap/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.802,
+        "borrowed_ticks": 299,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      },
+      "shared_fast/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.302,
+        "borrowed_ticks": 363,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_fast/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 325,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      },
+      "shared_freeze/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.902,
+        "borrowed_ticks": 321,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "tinted",
+            "markers": 8,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      },
+      "shared_freeze/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.002,
+        "borrowed_ticks": 280,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "tinted",
+            "markers": 4,
+            "events": [
+              1,
+              2,
+              3
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=TRANSITION NORMx10=803,627"
+          }
+        ]
+      },
+      "shared_slow/left_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 102.402,
+        "borrowed_ticks": 352,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "compound1",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          },
+          {
+            "case": "gain_minus15",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_slow/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.652,
+        "borrowed_ticks": 343,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      },
+      "weight30/left_route": {
+        "passes": 9,
+        "total": 14,
+        "median_success_s": 102.702,
+        "borrowed_ticks": 306,
+        "max_pass_line_edge_mm": 19.988,
+        "failures": [
+          {
+            "case": "gain_minus15",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 3,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=790 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "wheel_skew_rev",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      },
+      "weight30/right_route": {
+        "passes": 11,
+        "total": 14,
+        "median_success_s": 98.302,
+        "borrowed_ticks": 292,
+        "max_pass_line_edge_mm": 16.788,
+        "failures": [
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 3,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "wheel_skew_rev",
+            "markers": 3,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=861,1000"
+          }
+        ]
+      },
+      "weight70/left_route": {
+        "passes": 9,
+        "total": 14,
+        "median_success_s": 103.602,
+        "borrowed_ticks": 267,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "compound1",
+            "markers": 7,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=775 LS=TRANSITION NORMx10=687,1000"
+          },
+          {
+            "case": "gain_minus15",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      },
+      "weight70/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 99.002,
+        "borrowed_ticks": 321,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      },
+      "weight85/left_route": {
+        "passes": 8,
+        "total": 14,
+        "median_success_s": 103.452,
+        "borrowed_ticks": 369,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "compound1",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=92 B=0 D=91"
+          },
+          {
+            "case": "gain_minus15",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=782 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_minus12",
+            "markers": 1,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=779 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "offset_plus12",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=150 travel_mm=10 B=92 D=87"
+          },
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          },
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "weight85/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 98.602,
+        "borrowed_ticks": 326,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "shadow",
+            "markers": 9,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "strict geometry/order"
+          }
+        ]
+      }
+    },
+    "combo_tune": {
+      "shared_cross6_45/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.302,
+        "borrowed_ticks": 363,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_cross6_45/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 325,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      },
+      "shared_cross6_45_gate/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.302,
+        "borrowed_ticks": 354,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=7 D=100"
+          }
+        ]
+      },
+      "shared_cross6_45_gate/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 306,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "wheel_skew_rev",
+            "markers": 3,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=806,1000"
+          }
+        ]
+      },
+      "shared_cross6_55/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.302,
+        "borrowed_ticks": 363,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=7 D=100"
+          }
+        ]
+      },
+      "shared_cross6_55/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 325,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      },
+      "shared_fast/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.302,
+        "borrowed_ticks": 363,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_fast/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 325,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      },
+      "shared_odom_gate/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.302,
+        "borrowed_ticks": 354,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_odom_gate/right_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 306,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "wheel_skew_rev",
+            "markers": 3,
+            "events": [],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=806,1000"
+          }
+        ]
+      }
+    },
+    "subtle": {
+      "ref_temporal_safe/left_route": {
+        "passes": 30,
+        "total": 36,
+        "median_success_s": 102.052,
+        "borrowed_ticks": 880,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "subtle0_3",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1700 travel_mm=115 B=85 D=58"
+          },
+          {
+            "case": "subtle1_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle3_3",
+            "markers": 2,
+            "events": [
+              1
+            ],
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1650 travel_mm=115 B=100 D=0"
+          },
+          {
+            "case": "subtle4_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle5_0",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=150 travel_mm=9 B=92 D=87"
+          },
+          {
+            "case": "subtle5_4",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "ROUTE crossing failed; event_state=2 elapsed_ms=1070 travel_mm=56 B=79 D=66"
+          }
+        ]
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 100.002,
+        "borrowed_ticks": 1384,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": []
+      },
+      "shared_fast/left_route": {
+        "passes": 30,
+        "total": 36,
+        "median_success_s": 102.302,
+        "borrowed_ticks": 916,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "subtle0_3",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1700 travel_mm=115 B=85 D=58"
+          },
+          {
+            "case": "subtle1_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle2_0",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "reason": "ROUTE crossing failed; event_state=6 elapsed_ms=160 travel_mm=10 B=93 D=87"
+          },
+          {
+            "case": "subtle3_3",
+            "markers": 2,
+            "events": [
+              1
+            ],
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1650 travel_mm=115 B=100 D=0"
+          },
+          {
+            "case": "subtle4_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle5_4",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "ROUTE crossing failed; event_state=2 elapsed_ms=1070 travel_mm=56 B=79 D=66"
+          }
+        ]
+      },
+      "shared_fast/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 99.552,
+        "borrowed_ticks": 1420,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": []
+      }
+    },
+    "measured_envelope": {
+      "ref_temporal_safe/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.952,
+        "borrowed_ticks": 1112,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": []
+      },
+      "ref_temporal_safe/right_route": {
+        "passes": 35,
+        "total": 36,
+        "median_success_s": 99.302,
+        "borrowed_ticks": 1136,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "empirical3_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "shared_fast/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.602,
+        "borrowed_ticks": 1255,
+        "max_pass_line_edge_mm": 16.788,
+        "failures": []
+      },
+      "shared_fast/right_route": {
+        "passes": 35,
+        "total": 36,
+        "median_success_s": 98.102,
+        "borrowed_ticks": 1291,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "empirical3_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      }
+    },
+    "shared_screen": {
+      "shared_fast/left_route": {
+        "passes": 25,
+        "total": 26,
+        "median_success_s": 101.702,
+        "borrowed_ticks": 697,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_fast/right_route": {
+        "passes": 26,
+        "total": 26,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 656,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      }
+    },
+    "isolate_empirical": {
+      "ref_temporal_safe/right_route": {
+        "passes": 3,
+        "total": 4,
+        "median_success_s": 96.502,
+        "borrowed_ticks": 64,
+        "max_pass_line_edge_mm": 14.388,
+        "failures": [
+          {
+            "case": "both",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      },
+      "shared_fast/right_route": {
+        "passes": 3,
+        "total": 4,
+        "median_success_s": 97.702,
+        "borrowed_ticks": 64,
+        "max_pass_line_edge_mm": 14.388,
+        "failures": [
+          {
+            "case": "both",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          }
+        ]
+      }
+    },
+    "anchor_tune": {
+      "shared_anchor/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 102.202,
+        "borrowed_ticks": 0,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_anchor/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.602,
+        "borrowed_ticks": 0,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      }
+    },
+    "anchor3_tune": {
+      "shared_anchor3/left_route": {
+        "passes": 13,
+        "total": 14,
+        "median_success_s": 103.402,
+        "borrowed_ticks": 240,
+        "max_pass_line_edge_mm": 17.576,
+        "failures": [
+          {
+            "case": "wheel_skew",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "reason": "ROUTE crossing failed; event_state=7 elapsed_ms=1500 travel_mm=94 B=0 D=100"
+          }
+        ]
+      },
+      "shared_anchor3/right_route": {
+        "passes": 14,
+        "total": 14,
+        "median_success_s": 97.502,
+        "borrowed_ticks": 242,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      }
+    },
+    "anchor_measured": {
+      "shared_anchor/left_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 102.802,
+        "borrowed_ticks": 0,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": []
+      },
+      "shared_anchor/right_route": {
+        "passes": 36,
+        "total": 36,
+        "median_success_s": 98.252,
+        "borrowed_ticks": 0,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": []
+      }
+    },
+    "anchor_subtle": {
+      "shared_anchor/left_route": {
+        "passes": 31,
+        "total": 36,
+        "median_success_s": 102.002,
+        "borrowed_ticks": 0,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": [
+          {
+            "case": "subtle0_3",
+            "markers": 3,
+            "events": [
+              1
+            ],
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1700 travel_mm=115 B=85 D=58"
+          },
+          {
+            "case": "subtle1_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle3_3",
+            "markers": 2,
+            "events": [
+              1
+            ],
+            "reason": "ROUTE crossing failed; event_state=1 elapsed_ms=1650 travel_mm=115 B=100 D=0"
+          },
+          {
+            "case": "subtle4_2",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "BOUNDARY recovery limit; motors stopped; return to menu; lost_ms=3000 lost_mmx10=786 LS=BOTH_WHITE NORMx10=1000,1000"
+          },
+          {
+            "case": "subtle5_4",
+            "markers": 3,
+            "events": [
+              1,
+              2
+            ],
+            "reason": "ROUTE crossing failed; event_state=2 elapsed_ms=1070 travel_mm=56 B=79 D=66"
+          }
+        ]
+      },
+      "shared_anchor/right_route": {
+        "passes": 34,
+        "total": 36,
+        "median_success_s": 100.402,
+        "borrowed_ticks": 0,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": [
+          {
+            "case": "subtle3_2",
+            "markers": 6,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "reason": "ROUTE crossing failed; event_state=8 elapsed_ms=410 travel_mm=29 B=57 D=100"
+          },
+          {
+            "case": "subtle5_4",
+            "markers": 7,
+            "events": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "reason": "ROUTE crossing failed; event_state=9 elapsed_ms=240 travel_mm=15 B=100 D=100"
+          }
+        ]
+      }
+    },
+    "anchor_start_regression": {
+      "shared_anchor/right_route": {
+        "passes": 42,
+        "total": 42,
+        "median_success_s": 101.752,
+        "borrowed_ticks": 79,
+        "max_pass_line_edge_mm": 20.0,
+        "failures": []
+      }
+    },
+    "anchor_isolate": {
+      "shared_anchor/right_route": {
+        "passes": 4,
+        "total": 4,
+        "median_success_s": 98.302,
+        "borrowed_ticks": 0,
+        "max_pass_line_edge_mm": 16.0,
+        "failures": []
+      }
+    }
+  }
+}

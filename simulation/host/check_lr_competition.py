@@ -109,7 +109,13 @@ def run(exe,raster,route,name,case):
         forward_travel_mm=round(float((xy0[-1]-xy0[0])@along*4),2),
         max_line_edge_distance_mm=round(float(dt[my[first],mx[first]].max()*4),2))
  
- return dict(startup=startup,observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
+ odom=re.search(r'HOST ODOM true_mm=([-\d.]+) encoder_mm=([-\d.]+) true_yaw=([-\d.]+) encoder_yaw=([-\d.]+)',p.stdout)
+ truth=None
+ if odom:
+    true_mm,enc_mm,true_yaw,enc_yaw=map(float,odom.groups())
+    truth=dict(true_mm=true_mm,encoder_mm=enc_mm,travel_error_mm=round(enc_mm-true_mm,3),
+        true_yaw_deg=true_yaw,encoder_yaw_deg=enc_yaw,yaw_error_deg=round(enc_yaw-true_yaw,3))
+ return dict(odometry_truth=truth,startup=startup,observer=observation,temporal=temporal,ok=ok,events=events,sound=snd,goal=goal_ok,time=round((tr[-1,0]-t0)/1e6,3),line=line,ordered=ordered,hits=hits,lap=round(lap,3),reason=failure[0] if failure else '',max_motor=float(np.abs(tr[:,4:6]).max()),progress=round(cursor/max(1,len(ref)-1),3))
 def go(cfg,out,cases,workers=8):
  routes=list(WP);rasters=list(RASTERS)
  results={k:{r:{s:{} for s in routes} for r in rasters} for k in cfg}

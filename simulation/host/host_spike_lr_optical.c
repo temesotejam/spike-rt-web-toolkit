@@ -45,8 +45,42 @@ static double origin_x,origin_y;
 /* Provisional host geometry; optionally overridden for controlled A/B runs. */
 static double sensor_half_spacing_mm=12.0;
 static double host_tau=0.110773, wheel_scale_l=1, wheel_scale_r=1, sensor_forward=35, rgb_gain=1;
-static double gyro_bias=0, gyro_run_drift=0;
 static uint32_t host_start_wait_us=200000U, gyro_dropout_start_us=0, gyro_dropout_length_us=0;
+static double gyro_bias=0, gyro_run_drift=0;
+/* Post-calibration disturbance model. All zero/default values preserve
+ * historical replay. Time is relative to simulated force-start release;
+ * trial windows are imposed by host only, never exposed to firmware. */
+static double track_scale=1, slip_l=0,slip_r=0,slip_start=0,slip_duration=0;
+static double light_start=0,light_duration=0,light_ramp=.25;
+static double light_gain_delta=0,light_offset=0,light_asym=0,light_tint=0;
+static double light_flicker=0,light_noise=0;
+static unsigned light_seed=1U;
+static double true_travel=0,encoder_travel=0,true_yaw=0,encoder_yaw=0;
+static double disturbance_time(void){
+    return control_active?fmax(0.0,((double)clock_us-control_start-host_start_wait_us-200000.0)*1e-6):0.0;
+}
+static double window_strength(double t,double start,double duration,double ramp){
+    if(duration<=0||t<start||t>=start+duration)return 0;
+    return ramp>0?fmin(1.0,fmin((t-start)/ramp,(start+duration-t)/ramp)):1.0;
+}
+static double sample_noise(void){
+    light_seed=light_seed*1664525U+1013904223U;
+    return ((double)(light_seed>>8)/16777215.0)*2.0-1.0;
+}
+static pup_color_rgb_t apply_light(pup_color_rgb_t v,int port){
+    if(light_duration<=0 || !control_active)return v;
+    double t=disturbance_time(),q=window_strength(t,light_start,light_duration,light_ramp);
+    if(q<=0)return v;
+    double asym=port==1?light_asym:-light_asym;
+    double common=light_offset+asym+light_flicker*sin(2*3.141592653589793*100*t)+light_noise*sample_noise();
+    double g=1.0+q*light_gain_delta;
+    double r=v.r*g+10.24*q*(common+light_tint);
+    double b=v.b*g+10.24*q*(common-light_tint);
+    double green=v.g*g+10.24*q*common;
+    return (pup_color_rgb_t){(uint16_t)lround(fmax(0,fmin(1023,r))),
+        (uint16_t)lround(fmax(0,fmin(1023,green))),(uint16_t)lround(fmax(0,fmin(1023,b)))};
+}
+
 static double read_env_signed(const char *key,double def,double lo,double hi){
     const char *v=getenv(key);
     if(!v || !*v) return def;
@@ -152,8 +186,15 @@ static void advance(uint32_t us){
     while(us){uint32_t step=us>host_step_limit_us?host_step_limit_us:us;double dt=step*1e-6;
         for(int p=0;p<5;p++){double old=velocity[p];velocity[p]+=(commands[p]-old)*(1-exp(-dt/host_tau));encoder[p]+=(old+velocity[p])*0.5*dt;}
         if(plant_mode){
-            double l=velocity[4]*3.141592653589793*88/360*wheel_scale_l,r=velocity[0]*3.141592653589793*88/360*wheel_scale_r;
-            double w=(r-l)/144,v=(r+l)/2;
+            double el=velocity[4]*3.141592653589793*88/360,er=velocity[0]*3.141592653589793*88/360;
+            double slip=window_strength(disturbance_time(),slip_start,slip_duration,.05);
+            double l=el*wheel_scale_l*(1.0-slip*slip_l),r=er*wheel_scale_r*(1.0-slip*slip_r);
+            double w=(r-l)/(144*track_scale),v=(r+l)/2;
+            if(control_active){
+                true_travel+=v*dt;encoder_travel+=(el+er)*.5*dt;
+                true_yaw+=w*dt*180/3.141592653589793;
+                encoder_yaw+=(er-el)/144*dt*180/3.141592653589793;
+            }
             yaw_dps=w*180/3.141592653589793;
             x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
         }
@@ -180,7 +221,7 @@ int loc_cpu(void){return E_OK;}
 int unl_cpu(void){return E_OK;}
 int dly_tsk(uint32_t us){advance(us);return E_OK;}
 uint32_t fch_hrt(void){return clock_us;}
-void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} if(course_rgb)printf("HOST CHECKPOINT %d\n",goal_seen?1:0); if(plant_mode)printf("HOST PLANT x=%.3f y=%.3f heading=%.6f\n",x,y,heading);printf("HOST IMU SAMPLES %u\n",imu_samples);puts("HOST MAIN MENU EXIT OK");exit(0);}
+void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} if(course_rgb)printf("HOST CHECKPOINT %d\n",goal_seen?1:0); if(plant_mode)printf("HOST PLANT x=%.3f y=%.3f heading=%.6f\n",x,y,heading);printf("HOST IMU SAMPLES %u\n",imu_samples);printf("HOST ODOM true_mm=%.3f encoder_mm=%.3f true_yaw=%.3f encoder_yaw=%.3f\n",true_travel,encoder_travel,true_yaw,encoder_yaw);puts("HOST MAIN MENU EXIT OK");exit(0);}
 void syslog(unsigned level,const char *fmt,...){(void)level;va_list ap;va_start(ap,fmt);vfprintf(stderr,fmt,ap);va_end(ap);fputc('\n',stderr);}
 ER_UINT serial_wri_dat(int id,const char *s,unsigned n){(void)id;return (ER_UINT)fwrite(s,1,n,stdout);}
 pup_motor_t *pup_motor_get_device(int p){if(p<0||p>=5)return NULL;motors[p].port=p;return &motors[p];}
@@ -206,6 +247,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
         uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
         value=(pup_color_rgb_t){rgb,rgb,rgb};
     }
+    value=apply_light(value,d->port);
     int reflection=((int)value.r+(int)value.g+(int)value.b)*100/3072;
     if(d->port==1){sensor_reflection_b=reflection;sensor_rgb_b[0]=value.r;sensor_rgb_b[1]=value.g;sensor_rgb_b[2]=value.b;}
     if(d->port==3){sensor_reflection_d=reflection;sensor_rgb_d[0]=value.r;sensor_rgb_d[1]=value.g;sensor_rgb_d[2]=value.b;}
@@ -245,6 +287,21 @@ int main(int argc,char **argv){(void)argv;
     wheel_scale_r=read_env_signed("HOST_WHEEL_SCALE_R",wheel_scale_r,0.5,1.5);
     sensor_forward=read_env_signed("HOST_SENSOR_FORWARD_MM",sensor_forward,1,100);
     rgb_gain=read_env_signed("HOST_RGB_GAIN",rgb_gain,0.1,1.2);
+    track_scale=read_env_signed("HOST_TRACK_SCALE",1,.8,1.2);
+    slip_l=read_env_signed("HOST_SLIP_L",0,0,.8);
+    slip_r=read_env_signed("HOST_SLIP_R",0,0,.8);
+    slip_start=read_env_signed("HOST_SLIP_START_S",0,0,300);
+    slip_duration=read_env_signed("HOST_SLIP_DURATION_S",0,0,20);
+    light_start=read_env_signed("HOST_LIGHT_START_S",0,0,300);
+    light_duration=read_env_signed("HOST_LIGHT_DURATION_S",0,0,300);
+    light_ramp=read_env_signed("HOST_LIGHT_RAMP_S",.25,0,30);
+    light_gain_delta=read_env_signed("HOST_LIGHT_GAIN_DELTA",0,-.6,.6);
+    light_offset=read_env_signed("HOST_LIGHT_OFFSET",0,-30,30);
+    light_asym=read_env_signed("HOST_LIGHT_ASYM",0,-20,20);
+    light_tint=read_env_signed("HOST_LIGHT_TINT",0,-25,25);
+    light_flicker=read_env_signed("HOST_LIGHT_FLICKER",0,0,15);
+    light_noise=read_env_signed("HOST_LIGHT_NOISE",0,0,15);
+    light_seed=(unsigned)read_env_signed("HOST_LIGHT_SEED",1,1,2147483647);
     host_start_wait_us=(uint32_t)read_env_signed("HOST_START_WAIT_US",host_start_wait_us,200000,5000000);
     gyro_bias=read_env_signed("HOST_GYRO_BIAS_DPS",0,-5,5);
     gyro_run_drift=read_env_signed("HOST_GYRO_DRIFT_DPS",0,-5,5);
