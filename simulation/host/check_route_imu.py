@@ -44,6 +44,7 @@ DISTANCE_EXIT = dict(PARTIAL, ROUTE_DISTANCE_SWITCH="1", ROUTE_LAP_EXIT_LEFT_GAT
                      ROUTE_CORNER_FIRST_REF_MIN_DEG="80.0f")
 REACQUIRE = dict(DISTANCE_EXIT, ROUTE_CROSS_SECOND_GAP_US="300000U",
                  ROUTE_CROSS_FINAL_GAP_US="200000U", ROUTE_PARTIAL_MIN_HOLD_US="60000U")
+LATE_REJOIN = dict(REACQUIRE, ROUTE_LATE_BRANCH_ASSIST="1", ROUTE_PRE_FINAL_REJOIN="1")
 CANDIDATES = {
     "branch_rejoin_encoder": REJOIN,
     "branch_rejoin_fused50": dict(REJOIN, ROUTE_IMU_HEADING="1", ROUTE_IMU_WEIGHT="0.5f"),
@@ -54,6 +55,7 @@ CANDIDATES = {
     "branch_partial_rejoin": PARTIAL,
     "branch_distance_exit": DISTANCE_EXIT,
     "branch_reacquire": REACQUIRE,
+    "branch_late_rejoin": LATE_REJOIN,
 }
 
 GEOMETRY = {
@@ -107,9 +109,11 @@ COMPOUND = json.loads((HOST / "route_compound_cases.json").read_text())
 MATRICES = {"geometry": GEOMETRY, "extra_geometry": HOLDOUT, "plant": PLANT, "gyro": GYRO,
             "compound_recheck": COMPOUND["recheck"], "compound_holdout": COMPOUND["holdout"]}
 FRESH_HOLDOUT = json.loads((HOST / "route_followup_holdout.json").read_text())["cases"]
-FRESH_CANDIDATES = ("branch_adaptive_exit", "branch_partial_rejoin", "branch_distance_exit", "branch_reacquire")
+FRESH_CANDIDATES = ("branch_adaptive_exit", "branch_partial_rejoin", "branch_distance_exit", "branch_reacquire", "branch_late_rejoin")
 NEW_HOLDOUT = json.loads((HOST / "route_reacquire_holdout.json").read_text())["cases"]
-NEW_CANDIDATES = ("branch_adaptive_exit", "branch_distance_exit", "branch_reacquire")
+NEW_CANDIDATES = ("branch_adaptive_exit", "branch_distance_exit", "branch_reacquire", "branch_late_rejoin")
+LATE_HOLDOUT = json.loads((HOST / "route_late_rejoin_holdout.json").read_text())["cases"]
+LATE_CANDIDATES = ("branch_reacquire", "branch_late_rejoin")
 HOST_DEFAULTS = {"HOST_TEST_ROUTE": "right_route", "HOST_START_WAIT_US": "1500000",
                  "HOST_SENSOR_CENTER_SPACING_MM": "24", "HOST_SENSOR_FOOTPRINT_PX": "3",
                  "HOST_START_LATERAL_MM": "0", "HOST_START_HEADING_DEG": "0"}
@@ -189,6 +193,8 @@ def main():
         jobs += [(label, name, perturb) for label in FRESH_CANDIDATES for name, perturb in FRESH_HOLDOUT.items()]
         assert not ((scenarios.keys() | FRESH_HOLDOUT.keys()) & NEW_HOLDOUT.keys())
         jobs += [(label, name, perturb) for label in NEW_CANDIDATES for name, perturb in NEW_HOLDOUT.items()]
+        assert not ((scenarios.keys() | FRESH_HOLDOUT.keys() | NEW_HOLDOUT.keys()) & LATE_HOLDOUT.keys())
+        jobs += [(label, name, perturb) for label in LATE_CANDIDATES for name, perturb in LATE_HOLDOUT.items()]
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
             for label, name, row in pool.map(run, jobs):
                 results[label][name] = row
@@ -205,7 +211,8 @@ def main():
             } for matrix_name, matrix in MATRICES.items()
         }
         for matrix_name, matrix in (("followup_recheck", FRESH_HOLDOUT),
-                                    ("reacquire_new_holdout", NEW_HOLDOUT)):
+                                    ("reacquire_new_holdout", NEW_HOLDOUT),
+                                    ("late_rejoin_holdout", LATE_HOLDOUT)):
             if matrix.keys() <= rows.keys():
                 summary[label][matrix_name] = {
                     "passes": sum(rows[name]["strict_pass"] for name in matrix),
@@ -279,6 +286,20 @@ def main():
     assert all(reacquire[name]["strict_pass"] for name in
                ("combined_01", "combined_11", "fresh_16", "fresh_18"))
     assert reacquire["nominal"]["metrics"]["duration_s"] <= distance["nominal"]["metrics"]["duration_s"]
+
+    # After candidate tuning, the 122 existing cases are regression cases;
+    # the independent 24 late-rejoin cases are reported, not used as a gate.
+    late = results["branch_late_rejoin"]
+    known_late = known | NEW_HOLDOUT.keys()
+    for name in known_late:
+        assert not reacquire[name]["strict_pass"] or late[name]["strict_pass"], name
+    assert sum(late[name]["strict_pass"] for name in known_late) >= 118
+    assert all(late[name]["strict_pass"] for name in ("unseen_07", "fresh_21", "new_13", "new_21"))
+    assert late["nominal"]["metrics"]["duration_s"] <= reacquire["nominal"]["metrics"]["duration_s"]
+    assert not late["gyro_uncalibrated"]["heading_sources"]
+    for name in GYRO:
+        if name.startswith("gyro_dropout"):
+            assert late[name]["heading_sources"] == ["imu_fused", "encoder", "imu_fused"], name
 
 if __name__ == "__main__":
     main()

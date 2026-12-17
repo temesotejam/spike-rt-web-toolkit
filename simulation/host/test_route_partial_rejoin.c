@@ -6,6 +6,12 @@
 
 int main(void)
 {
+    assert(route_partial_rejoin_phase(true,false,false,false,true));
+    assert(route_partial_rejoin_phase(false,true,true,true,false));
+    assert(!route_partial_rejoin_phase(false,false,true,true,false));
+    assert(!route_partial_rejoin_phase(false,true,false,true,false));
+    assert(!route_partial_rejoin_phase(false,true,true,false,false));
+    assert(!route_partial_rejoin_phase(false,true,true,true,true));
     assert(route_partial_rejoin_ready(true,true,1000000,0,true,true,3,3,1,1,100,60));
     assert(route_partial_rejoin_ready(true,true,1000000,0,true,true,3,3,-1,-1,55,100));
     assert(!route_partial_rejoin_ready(false,true,1000000,0,true,true,3,3,1,1,100,60));

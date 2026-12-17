@@ -199,3 +199,46 @@ fresh_15, unseen_07 and fresh_21. New-set failures: new_02, new_05, new_13,
 new_21. This establishes observed simulator robustness, not a measured
 hardware success probability. No map coordinates enter the firmware.
 Do not promote to main or assume physical robot readiness.
+
+## R-course late branch cue and pre-final-corner recovery (2026-12-17)
+
+The experimental `branch_late_rejoin` candidate retains `branch_reacquire`
+with two default-off switches:
+
+- `ROUTE_LATE_BRANCH_ASSIST=1`: when the ordinary event-2 assistance window
+  has ended, the qualified blue-to-black transition and both low-reflection
+  sensors (B <=45, D <=30) can arm one additional local correction. Its yaw
+  reference is captured at the original qualified blue observation; the
+  correction targets 18 degrees relative to that reference, capped at
+  40 dps of differential command for at most 600 ms or 40 mm. No restart,
+  no motor bias without a visible line, no bias while recovering, and the
+  original PID and black-confirmation requirements remain in force. The
+  event-2 heading gate opens on success or timeout, not on an assumed route
+  position. No external map coordinates or scenario-specific settings.
+- `ROUTE_PRE_FINAL_REJOIN=1`: the existing asymmetric partial-reflection
+  recovery gate can also run while waiting for the final 90-degree corner,
+  but only after event 7's edge is acquired and the settling interval ends.
+  The full one-second recovery delay, confidence, repeated observation,
+  contrast, and recovery time/distance limits are unchanged. The final
+  corner and red-stop event sequence is not bypassed.
+
+The original 122 cases are now a regression set. In the next 24-case set
+(seed 20261221, `route_late_rejoin_holdout.json`, generated before running the
+fixed combined candidate), no fresh success-count threshold is imposed.
+The ten candidates run the original 74, five the first 24, four the second
+24, and two the third 24: 1,004 closed-loop simulations plus seven C unit
+suites (including new one-shot, expiry, visibility, recovery, sensor, yaw,
+and pre-final phase-gate tests).
+
+| Candidate | Original 74 | First 24 | Second 24 | Known 122 | Independent 24 | Total 146 |
+|---|---:|---:|---:|---:|---:|---:|
+| branch_reacquire | 72/74 | 22/24 | 20/24 | 114/122 | 21/24 | 135/146 |
+| branch_late_rejoin | 73/74 | 23/24 | 22/24 | 118/122 | 21/24 | **139/146** |
+
+All 135 prior strict passes are retained; new passes are unseen_07,
+fresh_21, new_13 and new_21. Nominal duration stays 119.903 s. Maximum
+chassis-center line distance among passing trials is 5 px (20 mm). The
+seven remaining failures are footprint1, fresh_15, new_02, new_05 and
+late_holdout_14/15/19. The independent set is unchanged, not improved;
+these are provisional stress tests rather than measured hardware tolerances.
+The default firmware, main branch and Pages deployment are not promoted.

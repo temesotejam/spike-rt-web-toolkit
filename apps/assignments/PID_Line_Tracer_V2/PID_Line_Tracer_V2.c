@@ -101,6 +101,12 @@
 #ifndef ROUTE_T2_ADAPTIVE_HEADING
 #define ROUTE_T2_ADAPTIVE_HEADING 0
 #endif
+#ifndef ROUTE_LATE_BRANCH_ASSIST
+#define ROUTE_LATE_BRANCH_ASSIST 0
+#endif
+#ifndef ROUTE_PRE_FINAL_REJOIN
+#define ROUTE_PRE_FINAL_REJOIN 0
+#endif
 #ifndef ROUTE_T2_ADAPT_TARGET_DEG
 #define ROUTE_T2_ADAPT_TARGET_DEG 10.0f
 #endif
@@ -2340,6 +2346,9 @@ void Main(intptr_t exinf)
         float route_t2_branch_start_mm = 0.0f;
 #if ROUTE_T2_ADAPTIVE_HEADING
         route_branch_assist_t route_branch_assist = {0};
+#if ROUTE_LATE_BRANCH_ASSIST
+        route_late_branch_t late_branch = {0};
+#endif
 #endif
         float route_lap_start_mm = 0.0f;
         float route_lap_last_deg = 0.0f;
@@ -2565,6 +2574,9 @@ void Main(intptr_t exinf)
                 route_t2_branch_started = false;
 #if ROUTE_T2_ADAPTIVE_HEADING
                 route_branch_assist_reset(&route_branch_assist);
+#if ROUTE_LATE_BRANCH_ASSIST
+                route_late_branch_reset(&late_branch);
+#endif
 #endif
                 route_lap_tracking = false;
                 route_lap_clear = false;
@@ -2829,6 +2841,16 @@ void Main(intptr_t exinf)
                     ROUTE_T2_ADAPT_MAX_MM,route_yaw);
                 route_seq.t2_heading_ready = route_branch_assist_ready(&route_branch_assist,
                     branch_in_window,route_yaw,ROUTE_T2_ADAPT_TARGET_DEG);
+#if ROUTE_LATE_BRANCH_ASSIST
+                route_late_branch_try_start(&late_branch, route_t2_branch_started,
+                    branch_in_window, route_seq.state == ROUTE_SEQ_WAIT_T2,
+                    route_seq.t2_black_seen, visible, recovery,
+                    normalized_left, normalized_right, route_yaw, now_hrt, odometry.distance_mm);
+                const bool late_window = route_late_branch_window(&late_branch,
+                    now_hrt, odometry.distance_mm, route_yaw);
+                route_seq.t2_heading_ready = route_seq.t2_heading_ready &&
+                    route_branch_assist_ready(&late_branch.reference, late_window, route_yaw, 18.0f);
+#endif
 #endif
 #if ROUTE_LAP_EXIT_QUALIFY
                 if (route_lap_tracking && route_lap_clear &&
@@ -2905,6 +2927,9 @@ void Main(intptr_t exinf)
                     route_t2_branch_started = true;
                     route_t2_branch_start_us = now_hrt;
                     route_t2_branch_start_mm = odometry.distance_mm;
+#if ROUTE_T2_ADAPTIVE_HEADING && ROUTE_LATE_BRANCH_ASSIST
+                    route_branch_assist_reference(&late_branch.reference, route_yaw);
+#endif
                 }
                 if ((blue_left || blue_right) && visible && !recovery &&
                     (uint32_t)(now_hrt - route_t2_branch_start_us) < ROUTE_T2_BRANCH_MAX_US &&
@@ -2924,6 +2949,15 @@ void Main(intptr_t exinf)
                     visible,recovery,route_yaw,ROUTE_T2_ADAPT_TARGET_DEG,
                     ROUTE_T2_ADAPT_KP,ROUTE_T2_ADAPT_MAX_DPS);
                 route_t2_branch_bias = fminf(route_t2_branch_bias,correction);
+#if ROUTE_LATE_BRANCH_ASSIST
+                const bool late_window = route_late_branch_window(&late_branch,
+                    now_hrt, odometry.distance_mm, route_yaw);
+                const float late_correction = route_branch_assist_bias(&late_branch.reference,
+                    late_window, route_seq.state == ROUTE_SEQ_WAIT_T2,
+                    route_seq.t2_blue_seen, route_seq.t2_black_seen, false,
+                    visible, recovery, route_yaw, 18.0f, 5.0f, 40.0f);
+                route_t2_branch_bias = fminf(route_t2_branch_bias, late_correction);
+#endif
             }
 #endif
             if (route_partial) {
@@ -3213,7 +3247,10 @@ void Main(intptr_t exinf)
         }
 #endif
 #if ROUTE_SEQUENCE_EXPERIMENT && ROUTE_PARTIAL_FINAL_REJOIN
-        if (route_partial_rejoin_ready(right_boundary && route_seq.state == ROUTE_SEQ_DONE,
+        if (route_partial_rejoin_ready(right_boundary && route_partial_rejoin_phase(
+                route_seq.state == ROUTE_SEQ_DONE, ROUTE_PRE_FINAL_REJOIN,
+                route_seq.state == ROUTE_SEQ_WAIT_FINAL_90, route_cross.status == EDGE_ACQUIRED,
+                route_settling),
                 recovery, now_hrt, recovery_start, line_state == LINE_STATE_TRANSITION,
                 side_confident, pending_side_ticks, LINE_SIDE_OBSERVE_TICKS,
                 pending_side, line_side, normalized_left, normalized_right)) {

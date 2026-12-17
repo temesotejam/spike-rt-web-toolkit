@@ -62,4 +62,41 @@ static inline float route_branch_assist_bias(
      * direction if this local heading target is already satisfied. */
     return -fminf(max_dps,fmaxf(0.0f,kp*route_branch_assist_error(a,yaw_deg,target_deg)));
 }
+/* A second, one-shot observation-qualified assist. Its reference is latched
+ * at the first blue recognition, not the global heading or a map angle. */
+typedef struct {
+    route_branch_assist_t reference;
+    bool started;
+    uint32_t start_us;
+    float start_mm;
+} route_late_branch_t;
+
+static inline void route_late_branch_reset(route_late_branch_t *a)
+{
+    *a = (route_late_branch_t){0};
+}
+
+static inline bool route_late_branch_try_start(route_late_branch_t *a,
+    bool early_started, bool early_window, bool wait_t2, bool black_qualified,
+    bool visible, bool recovering, float left, float right, float yaw_deg,
+    uint32_t now_us, float distance_mm)
+{
+    if (a->started || !early_started || early_window || !wait_t2 ||
+        !black_qualified || !visible || recovering ||
+        !isfinite(left) || !isfinite(right) || !isfinite(distance_mm) ||
+        left > 45.0f || right > 30.0f ||
+        route_branch_assist_error(&a->reference, yaw_deg, 18.0f) <= 0.0f)
+        return false;
+    a->started = true;
+    a->start_us = now_us;
+    a->start_mm = distance_mm;
+    return true;
+}
+
+static inline bool route_late_branch_window(const route_late_branch_t *a,
+    uint32_t now_us, float distance_mm, float yaw_deg)
+{
+    return route_branch_assist_window(&a->reference, a->started, now_us,
+        a->start_us, distance_mm, a->start_mm, 600000U, 40.0f, yaw_deg);
+}
 #endif

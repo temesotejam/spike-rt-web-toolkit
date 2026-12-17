@@ -5,7 +5,15 @@
 #include <stdint.h>
 #include <math.h>
 
-/* The final straight has no remaining route-edge changes. After the ordinary
+/* Before the last corner switch, allow the same evidence-based rejoin only
+ * after the preceding crossing acquired its edge and settling has ended. */
+static inline bool route_partial_rejoin_phase(bool done, bool allow_pre_final,
+    bool waiting_final_corner, bool edge_acquired, bool settling)
+{
+    return done || (allow_pre_final && waiting_final_corner && edge_acquired && !settling);
+}
+
+/* After the phase gate accepts the final segment and the ordinary
  * recovery has had one second to find a complete edge, allow a consistently
  * asymmetric partial reflection to return to the normal (speed-ramped) PID.
  * No decision on symmetric, stale, or absent line observations. This gate

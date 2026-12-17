@@ -32,6 +32,27 @@ int main(void){
     assert(route_branch_assist_window(&a,true,10,UINT32_MAX-9,0,0,21,100,0));
     assert(!route_branch_assist_window(&a,true,10,UINT32_MAX-9,0,0,20,100,0));
 
+    route_late_branch_t late;
+    route_late_branch_reset(&late);
+    assert(!route_late_branch_try_start(&late,true,false,true,true,true,false,40,25,0,100,5));
+    route_branch_assist_reference(&late.reference,179);
+    assert(!route_late_branch_try_start(&late,true,true,true,true,true,false,40,25,-179,100,5));
+    assert(!route_late_branch_try_start(&late,true,false,false,true,true,false,40,25,-179,100,5));
+    assert(!route_late_branch_try_start(&late,true,false,true,false,true,false,40,25,-179,100,5));
+    assert(!route_late_branch_try_start(&late,true,false,true,true,false,false,40,25,-179,100,5));
+    assert(!route_late_branch_try_start(&late,true,false,true,true,true,true,40,25,-179,100,5));
+    assert(!route_late_branch_try_start(&late,true,false,true,true,true,false,46,25,-179,100,5));
+    assert(!route_late_branch_try_start(&late,true,false,true,true,true,false,40,31,-179,100,5));
+    assert(!route_late_branch_try_start(&late,true,false,true,true,true,false,40,25,-163,100,5));
+    assert(route_late_branch_try_start(&late,true,false,true,true,true,false,45,30,-179,100,5));
+    assert(route_late_branch_window(&late,599999,44,-179));
+    assert(!route_late_branch_window(&late,600100,44,-179));
+    assert(!route_late_branch_window(&late,200,45,-179));
+    assert(!route_late_branch_try_start(&late,true,false,true,true,true,false,40,25,-179,600100,44));
+    assert(late.start_us==100 && late.start_mm==5);
+    route_late_branch_reset(&late);
+    assert(!late.started && !late.reference.reference_valid);
+
     route_edge_sequence_t seq;
     route_edge_sequence_init(&seq,100,100,100);
     assert(seq.t2_heading_ready);
