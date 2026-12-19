@@ -500,6 +500,11 @@ done:
 #ifndef POST_TRACE_HOST
 #include <kernel.h>
 #include <t_syslog.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <syssvc/serial.h>
+#include <serial/serial.h>
+#include "post_run_log.h"
 #include "spike/pup/motor.h"
 #include "spike/pup/colorsensor.h"
 #include "spike/pup/forcesensor.h"
@@ -512,9 +517,22 @@ static pup_motor_t *ml,*mr;
 static pup_device_t *cs[2],*force;
 static double white[2]={82.4,72.1},black[2]={26.4,21.1};
 static double gyro_bias,yaw,t_seconds;
-static uint32_t last_hrt;
+static uint32_t last_hrt, post_elapsed_us;
 static int32_t enc0l,enc0r;
 static double forward_mm=55.0;
+static PostRunLog post_log;
+static Result last_result;
+static int last_side;
+static double last_forward, last_white[2], last_black[2];
+static char post_csv_buffer[384];
+static bool post_csv_ok;
+static int16_t post_i16(double x){
+    x=clip(x,-32768.,32767.);
+    return (int16_t)(x>=0.?fmin(x+.5,32767.):fmax(x-.5,-32768.));
+}
+static uint16_t post_u16(uint32_t x){return (uint16_t)(x>65535u?65535u:x);}
+static uint32_t post_now_us(void){return post_elapsed_us;}
+
 static void brake(void){if(ml)pup_motor_brake(ml);if(mr)pup_motor_brake(mr);}
 static uint32_t buttons(void){
     hub_button_t b=0;return hub_button_is_pressed(&b)==PBIO_SUCCESS?(uint32_t)b:0;
@@ -523,9 +541,10 @@ static void release_buttons(void){
     while(buttons()&(HUB_BUTTON_LEFT|HUB_BUTTON_RIGHT|HUB_BUTTON_CENTER))dly_tsk(20000U);
 }
 static bool cancelled(void){return pup_force_sensor_touched(force)||(buttons()&HUB_BUTTON_CENTER);}
-static bool rgb(int j,double *val,int *red,int *colored){
+static bool rgb(int j,double *val,int *red,int *colored,uint16_t *raw){
     pup_color_rgb_t z=pup_color_sensor_rgb(cs[j]);
     if(z.r>1024U||z.g>1024U||z.b>1024U)return false;
+    if(raw){raw[0]=z.r;raw[1]=z.g;raw[2]=z.b;}
     double r=z.r,g=z.g,b=z.b,hi=fmax(r,fmax(g,b)),lo=fmin(r,fmin(g,b)),delta=hi-lo;
     *val=(r+g+b)*100./3072.;
     *colored=hi>30.72&&delta/hi>=.20;
@@ -553,7 +572,7 @@ static bool calibrate_colors(void){
             if(cancelled())return false;
             for(int j=0;j<2;j++){
                 double val;int red,col;
-                if(!rgb(j,&val,&red,&col)||red)return false;
+                if(!rgb(j,&val,&red,&col,NULL)||red)return false;
                 cal[phase][j]+=val/40.;
             }
             dly_tsk(10000U);
@@ -574,7 +593,7 @@ static bool calibrate_gyro(void){
         dly_tsk(10000U);
     }
     gyro_bias=sum/125.;if(sq/125.-gyro_bias*gyro_bias>1.)return false;
-    yaw=0;t_seconds=0;last_hrt=(uint32_t)fch_hrt();
+    yaw=0;t_seconds=0;post_elapsed_us=0;last_hrt=(uint32_t)fch_hrt();
     enc0l=pup_motor_get_count(ml);enc0r=pup_motor_get_count(mr);
     return true;
 }
@@ -595,15 +614,37 @@ static int hardware_sample(double v,double w,Observation *o){
     hub_imu_get_angular_velocity(gyro);
     uint32_t now=(uint32_t)fch_hrt();elapsed=now-last_hrt;last_hrt=now;
     if(elapsed>100000U||!isfinite(gyro[2])||fabs(gyro[2])>720){brake();return 0;}
+    post_elapsed_us+=elapsed;
     double dt=elapsed*1e-6;t_seconds+=dt;yaw+=RAD(gyro[2]-gyro_bias)*dt;
     double mm=PI*WHEEL/360.;
     o->t=t_seconds;o->yaw=yaw;
-    o->enc=mm*((double)(pup_motor_get_count(ml)-enc0l)+(double)(pup_motor_get_count(mr)-enc0r))/2.;
-    o->vl=mm*pup_motor_get_speed(ml);o->vr=mm*pup_motor_get_speed(mr);
+    int32_t lc=pup_motor_get_count(ml)-enc0l,rc=pup_motor_get_count(mr)-enc0r;
+    int32_t ls=pup_motor_get_speed(ml),rs=pup_motor_get_speed(mr);
+    o->enc=mm*((double)lc+(double)rc)/2.;
+    o->vl=mm*ls;o->vr=mm*rs;
+    PostSlowRecord slow={0};
+    PostWaveRecord wave={0};
     for(int j=0;j<2;j++){
         double val;
-        if(!rgb(j,&val,&o->red[j],&o->colored[j])){brake();return 0;}
+        if(!rgb(j,&val,&o->red[j],&o->colored[j],slow.rgb[j])){brake();return 0;}
         o->dark[j]=(white[j]-val)/(white[j]-black[j]);
+        uint16_t offset=post_u16((uint32_t)((uint32_t)fch_hrt()-now));
+        if(j==0)wave.left_offset_us=offset;else wave.right_offset_us=offset;
+    }
+    if(post_log.running){
+        slow.t_us=post_now_us();
+        slow.yaw_x10=post_i16(DEG(yaw)*10.);
+        if(slow.t_us>=post_log.next_slow_us){
+            slow.count_l=post_i16(lc);slow.count_r=post_i16(rc);
+            slow.gyro_x10=post_i16(gyro[2]*10.);slow.bias_x100=post_i16(gyro_bias*100.);
+            slow.cmd_v_x10=post_i16(v*10.);slow.cmd_w_x10=post_i16(DEG(w)*10.);
+            slow.speed_l=post_i16(ls);slow.speed_r=post_i16(rs);
+        }
+        memcpy(wave.rgb,slow.rgb,sizeof wave.rgb);
+        wave.enc_x2=post_i16(o->enc*2.);wave.yaw_x10=slow.yaw_x10;
+        bool trigger=o->dark[0]>.22||o->dark[1]>.22||
+            (o->colored[0]&&o->dark[0]>.10)||(o->colored[1]&&o->dark[1]>.10);
+        post_log_sample(&post_log,slow,wave,v>0.,trigger);
     }
     return 1;
 }
@@ -613,6 +654,11 @@ static double hardware_gyro_rate(void){
     return a[2];
 }
 static void hardware_stage(const char *name,int x,int y,int retry){
+    PostPhase phase=post_phase_id(name);
+    bool peak_event=phase==PL_ACCEPT||phase==PL_RETRY_ALIGN;
+    post_log_event(&post_log,phase,post_now_us(),x,y,retry,
+        peak_event?post_i16(trial.r.delta_ms):0,
+        peak_event?post_i16(trial.r.correction*1000.):0,post_i16(gyro_bias*100.));
     /* Do not play completion tones during any intermediate stage. */
     syslog(LOG_NOTICE,"POST %s X=%d Y=%d retry=%d",name,x,y,retry);
     if(strcmp(name,"cross_accepted")==0){
@@ -627,6 +673,77 @@ static void hardware_stage(const char *name,int x,int y,int retry){
     else if(strcmp(name,"entry_trace")==0)hub_display_char('T');
     else if(strncmp(name,"pivot",5)==0)hub_display_char('P');
 }
+/* Same direct USB CDC port as the front program. No writes in the control loop.
+ * CSV rows remain in RAM after either a successful or failed/aborted export. */
+static bool post_usb_printf(const char *format,...) __attribute__((format(printf,1,2)));
+static bool post_usb_printf(const char *format,...){
+    if(!post_csv_ok)return false;
+    va_list args;va_start(args,format);
+    int len=vsnprintf(post_csv_buffer,sizeof post_csv_buffer,format,args);
+    va_end(args);
+    if(len<0||(size_t)len>=sizeof post_csv_buffer){post_csv_ok=false;return false;}
+    for(size_t sent=0;sent<(size_t)len;){
+        ER_UINT n=serial_wri_dat(2,post_csv_buffer+sent,(uint_t)((size_t)len-sent));
+        if(n<=0||(size_t)n>(size_t)len-sent){post_csv_ok=false;return false;}
+        sent+=(size_t)n;
+    }
+    return true;
+}
+static bool post_export_continue(unsigned row){
+    if(row%10u==0)dly_tsk(20000U);
+    return post_csv_ok&&!cancelled();
+}
+static bool export_post_log(void){
+    brake();
+    if(!post_log.valid){syslog(LOG_NOTICE,"POST: no stored run");return false;}
+    post_csv_ok=true;hub_display_char('D');
+    if(!post_usb_printf("\r\n# POST_LINE_TRACE_LR_EXPORT,1\r\n"
+       "# RUN,course=%c,reason=%s,X=%d,Y=%d,retries=%d,duration_us=%lu,time_offset_us=%lu\r\n",
+       last_side==1?'L':'R',last_result.reason,last_result.x,last_result.y,last_result.retries,
+       (unsigned long)post_log.last_us,(unsigned long)post_log.time_offset_us))return false;
+    post_usb_printf("# CALIBRATION,white_l_x10=%d,black_l_x10=%d,white_r_x10=%d,black_r_x10=%d,forward_mm=%d,spacing_mm=%d,wheel_mm=%d,track_mm=%d\r\n",
+       (int)lround(last_white[0]*10.),(int)lround(last_black[0]*10.),
+       (int)lround(last_white[1]*10.),(int)lround(last_black[1]*10.),
+       (int)last_forward,(int)SPACING,(int)WHEEL,(int)TRACK);
+    post_usb_printf("# STORAGE,slow_hz=10,slow_total=%lu,slow_stored=%lu,slow_overwritten=%lu,wave_target_hz=100,wave_stored=%lu,wave_dropped=%lu,wave_max_gap_us=%lu,wave_gaps_gt_15ms=%lu,event_stored=%lu,event_dropped=%lu\r\n",
+       (unsigned long)post_log.slow_total,(unsigned long)post_log.slow_count,
+       (unsigned long)(post_log.slow_total-post_log.slow_count),(unsigned long)post_log.wave_count,
+       (unsigned long)post_log.wave_dropped,(unsigned long)post_log.wave_max_gap_us,
+       (unsigned long)post_log.wave_gap_count,(unsigned long)post_log.event_count,(unsigned long)post_log.event_dropped);
+    post_usb_printf("POST_DATA_BEGIN\r\n"
+      "time_us,phase,scan_id,x,y,retry,rgb_left_r,rgb_left_g,rgb_left_b,rgb_right_r,rgb_right_g,rgb_right_b,left_count_deg,right_count_deg,yaw_deg_x10,gyro_z_dps_x10,gyro_bias_dps_x100,cmd_v_mm_s_x10,cmd_w_deg_s_x10,left_speed_dps,right_speed_dps\r\n");
+    for(uint32_t i=0;i<post_log.slow_count;i++){
+        if(!post_export_continue(i))goto interrupted;
+        const PostSlowRecord *r=post_log_slow_at(&post_log,i);
+        post_usb_printf("%lu,%s,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d\r\n",
+          (unsigned long)r->t_us,post_phase_names[r->phase],r->scan_id,r->x,r->y,r->retry,
+          r->rgb[0][0],r->rgb[0][1],r->rgb[0][2],r->rgb[1][0],r->rgb[1][1],r->rgb[1][2],
+          r->count_l,r->count_r,r->yaw_x10,r->gyro_x10,r->bias_x100,r->cmd_v_x10,r->cmd_w_x10,r->speed_l,r->speed_r);
+    }
+    post_usb_printf("POST_DATA_END\r\nPOST_WAVE_BEGIN\r\n"
+      "time_us,scan_id,rgb_left_r,rgb_left_g,rgb_left_b,rgb_right_r,rgb_right_g,rgb_right_b,encoder_mm_x2,yaw_deg_x10,left_read_offset_us,right_read_offset_us\r\n");
+    for(uint32_t i=0;i<post_log.wave_count;i++){
+        if(!post_export_continue(i))goto interrupted;
+        const PostWaveRecord *r=&post_log.wave[i];
+        post_usb_printf("%lu,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u\r\n",
+          (unsigned long)r->t_us,r->scan_id,r->rgb[0][0],r->rgb[0][1],r->rgb[0][2],
+          r->rgb[1][0],r->rgb[1][1],r->rgb[1][2],r->enc_x2,r->yaw_x10,r->left_offset_us,r->right_offset_us);
+    }
+    post_usb_printf("POST_WAVE_END\r\nPOST_EVENTS_BEGIN\r\n"
+      "time_us,phase,scan_id,x,y,retry,delta_ms,angle_mdeg,gyro_bias_dps_x100\r\n");
+    for(uint32_t i=0;i<post_log.event_count;i++){
+        if(!post_export_continue(i))goto interrupted;
+        const PostEventRecord *r=&post_log.events[i];
+        post_usb_printf("%lu,%s,%u,%u,%u,%u,%d,%d,%d\r\n",
+          (unsigned long)r->t_us,post_phase_names[r->phase],r->scan_id,r->x,r->y,r->retry,
+          r->delta_ms,r->angle_mdeg,r->bias_x100);
+    }
+    return post_usb_printf("POST_EVENTS_END\r\nPOST_EXPORT_END\r\n");
+interrupted:
+    if(post_csv_ok)post_usb_printf("\r\n# POST_EXPORT_ABORTED\r\n");
+    return false;
+}
+
 static void geometry_menu(void){
     release_buttons();
     while(true){
@@ -654,13 +771,18 @@ void main_task(intptr_t exinf){
         report_error();ext_tsk();return;
     }
     brake();
-    const char menu[]={'L','R','C','S'};int selection=0;
+    const char menu[]={'L','R','C','S','D'};int selection=0;
     for(;;){
         hub_display_char(menu[selection]);uint32_t b=buttons();
-        if(b&HUB_BUTTON_LEFT){selection=(selection+3)%4;release_buttons();}
-        else if(b&HUB_BUTTON_RIGHT){selection=(selection+1)%4;release_buttons();}
+        if(b&HUB_BUTTON_LEFT){selection=(selection+4)%5;release_buttons();}
+        else if(b&HUB_BUTTON_RIGHT){selection=(selection+1)%5;release_buttons();}
         else if(b&HUB_BUTTON_CENTER){
             release_buttons();
+            if(selection==4){
+                bool ok=export_post_log();
+                hub_display_char(ok?'O':'E');dly_tsk(700000U);
+                release_buttons();continue;
+            }
             if(selection==3){geometry_menu();continue;}
             if(selection==2){
                 if(calibrate_colors()){hub_display_char('O');hub_speaker_play_tone(660,120);}
@@ -672,9 +794,13 @@ void main_task(intptr_t exinf){
             hub_display_char(menu[selection]);
             if(!force_start()){release_buttons();continue;}
             if(!calibrate_gyro()){report_error();dly_tsk(700000U);continue;}
+            /* Clear only when a new run really starts, not on menu/export. */
+            last_side=selection==0?1:-1;last_forward=forward_mm;
+            memcpy(last_white,white,sizeof white);memcpy(last_black,black,sizeof black);
+            post_log_start(&post_log,0);
             Result r;
             bool ok=post_trace_run(selection==0?1:-1,forward_mm,hardware_sample,hardware_stage,hardware_gyro_rate,&gyro_bias,&r);
-            brake();
+            brake();last_result=r;post_log_finish(&post_log);
             if(ok&&r.x==4&&r.y==3){
                 hub_display_char('O');hub_speaker_play_tone(880,180);dly_tsk(240000U);
                 hub_speaker_play_tone(1175,250);

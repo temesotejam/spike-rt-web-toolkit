@@ -69,6 +69,9 @@ jobs:
       - name: Verify assignment copies
         run: python3 .github/scripts/test-create-assignment.py
 
+      - name: Test post-trace RAM and USB logging
+        run: bash simulation/firmware_port/run_post_log_tests.sh
+
       - name: Validate and copy applications
         shell: bash
         run: |

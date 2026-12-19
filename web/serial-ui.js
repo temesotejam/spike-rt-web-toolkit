@@ -12,6 +12,7 @@ const elements = {
   connect: document.querySelector("#serial-connect"),
   disconnect: document.querySelector("#serial-disconnect"),
   clear: document.querySelector("#serial-clear"),
+  save: document.querySelector("#serial-save"),
   log: document.querySelector("#serial-log"),
 };
 
@@ -21,6 +22,11 @@ let connection = null;
 let busy = false;
 let incomingSerialText = "";
 let serialFlushTimer = null;
+// Keep USB payload separately from the display; front + post logs may exceed the display cap.
+const MAX_CAPTURE_CHARS = 5_000_000;
+let captureChunks = [];
+let captureChars = 0;
+let captureDropped = 0;
 
 function flushSerialDisplay() {
   serialFlushTimer = null;
@@ -60,6 +66,14 @@ function appendNotice(message) {
 
 function appendSerialData(text) {
   if (!text) return;
+  const remaining = MAX_CAPTURE_CHARS - captureChars;
+  if (remaining > 0) {
+    const chunk = text.slice(0, remaining);
+    captureChunks.push(chunk);
+    captureChars += chunk.length;
+  }
+  captureDropped += Math.max(0, text.length - Math.max(0, remaining));
+  elements.save.disabled = captureChars === 0;
   incomingSerialText += text.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
   /* Avoid rebuilding a large DOM text node for every short USB packet. */
   if (serialFlushTimer === null) {
@@ -72,6 +86,7 @@ function updateControls() {
   elements.connect.disabled = busy || !available || Boolean(connection);
   elements.disconnect.disabled = busy || !connection;
   elements.clear.disabled = busy;
+  elements.save.disabled = captureChars === 0;
 }
 
 function setBusy(value) {
@@ -146,12 +161,27 @@ async function disconnectSerial() {
 
 function clearConsole() {
   incomingSerialText = "";
+  captureChunks = [];
+  captureChars = captureDropped = 0;
+  elements.save.disabled = true;
   elements.log.textContent = "";
 }
 
 elements.connect.addEventListener("click", connectSerial);
 elements.disconnect.addEventListener("click", disconnectSerial);
 elements.clear.addEventListener("click", clearConsole);
+elements.save.addEventListener("click", () => {
+  if (!captureChars) return;
+  const parts = captureDropped
+    ? [...captureChunks, "\r\n# WEB_CAPTURE_TRUNCATED,dropped_chars=" + captureDropped + "\r\n"]
+    : captureChunks;
+  const url = URL.createObjectURL(new Blob(parts, { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "spike-rt-usb-" + new Date().toISOString().replaceAll(":", "-") + ".txt";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 elements.baudRate.textContent = `${SPIKE_RT_SERIAL_BAUD_RATE} bps`;
 
 if (isWebSerialAvailable()) {
