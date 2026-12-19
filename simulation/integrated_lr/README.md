@@ -177,3 +177,39 @@ python simulation/integrated_lr/run.py --output out/focus-mount --forward 50 60 
 python simulation/integrated_lr/run.py --output out/focus-real --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j --require-all
 python simulation/integrated_lr/run.py --output out/focus-holdout --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l --require-all
 ```
+
+## 曲線を含む全体高速化（post policy 9 / front policy 36、2026-12-19）
+
+ユーザーの指示に基づき格子部分の制御・ゴール判定・赤丸到達時の引継ぎ処理は変更せず、前半ライントレースのみを高速化した。前回の指定3直線の制御（front 20）は維持する。
+
+### 改善
+- 大円への進入後・最後の曲線：既知の経路イベントで該当区間を限定し、色付き線・端切替・復帰・曖昧な黒白観測を除外。現時点の反射値差、ジャイロ／エンコーダ角速度差、旋回率、PID誤差とその変化率で加速を再資格付けする。既存の左右車輪指令を最大1.6倍（追加量、片輪上限320 deg/s）まで比例増幅して指令曲率を保つ。条件が失われたらただちに既存速度指令へ戻る。実機の最大速度や追従性能を保証する値ではない。
+- 小円：外側端ライントレースを続けると2センサとも中間反射値になる場面で減速・蛇行が頻発していた。仮の2センサ光学モデルを使い、ラインを挟んでいると推定できるときだけ左右反射値差による中心寄りの追従と、既定の旋回方向・概算半径240 mmからの旋回補助をブレンドする。中心寄り追従の基準速度は最大165 deg/s（別途比例加速・既存上限の範囲）。真値位置や画像座標は制御に使わない。
+- 中心寄り追従の許可は小円イベント4から230 mm以上かつコース正規化の符号付きYawが負方向に40°以上進んだ後、245°未満まで。入口と出口では徐々に切り替える。単純な絶対角度だけを使った試作では一部の短いセンサ前方距離で重なりから大円へ再侵入したため不採用。新しい条件は先に小円方向への実際の旋回を確認してから切り替える。両センサが校正白に近くラインの証拠がない場合は見失い・減速・復帰へ戻す。両センサの中間的反射値を有効と見なせる条件は今回の仮モデルに基づき、実機キャリブレーションで確認が必要。
+- 色の検知、ラップ出口・端切替のイベント順、距離上限、音、ゴール条件は維持。最初の直線/90°までの追加高速化も試したが、Lの一部逆向き誤差条件でイベント1以降に失敗したため採用しない。既定 front 36 は初期走行をfront 20のまま維持する。
+
+### 評価（同じ76条件）
+すべて独立した経路判定・ラインからの距離・色の通過順・6回の通過音・格子4+3本と外形・ゴール停止を含めて76/76。前回76件の赤丸までの時間は全件で短縮（各38件、0.05秒超）。
+
+| 区間（イベント間の平均時間） | L 前回 → 今回 | R 前回 → 今回 |
+|---|---:|---:|
+| 赤丸まで全体 | 97.75 → 89.63 s (8.31%短縮) | 95.32 → 87.84 s (7.85%短縮) |
+| イベント2→3（大円進入後） | 11.51 → 8.32 s | 9.92 → 7.83 s |
+| イベント4→5（小円） | 19.57 → 16.13 s | 19.59 → 15.57 s |
+| イベント7→8（最後の曲線への移行） | 11.40 → 10.21 s | 11.67 → 10.23 s |
+| 格子含む統合全体 | 191.27 → 183.38 s | 187.44 → 180.29 s |
+
+イベント間時間は固定の空間区間と同一ではない。名目55 mmの赤丸までの時間はL 90.70→82.52秒、R 88.71→82.37秒。最速候補35/37なども76/76だったが、厳しい条件での全体最大時間が235.11/226.84秒だった。候補36は221.87秒と時間余裕が大きいため採用した。前半の初期直線まで加速した44/47では74/76および72/76に落ちたため見送った。
+
+候補固定後に未使用種M/N（2671, 2903）×実取付50/55/60 mm（設定55 mm）×L/Rの12条件で新規検証した。旧front20、新front36とも12/12で、赤丸到達時間は新候補で全12件短縮。合計88/88（L44/44、R44/44）。最長統合時間239.66→221.87秒、ライン車軸最大距離16 mm、仮ゴール外形余裕最小20.97 mm（旧76条件のみでは新23.48 mm、旧24.08 mm）。格子制御を変更していなくても赤到達時の姿勢・時刻が変わるため、格子再試行回数や余裕は個別に変化する。実機での成功確率ではない。全ケースの時刻と判定、候補の比較は [validation_global_speed_20261219.json](validation_global_speed_20261219.json)。
+
+再現（post9/front36が既定。前回版は `--policy 9 --front-policy 20`）:
+```sh
+python simulation/integrated_lr/run.py --output out/global-old --forward 35 45 55 65 --disturbances nominal compound inverse postlight --require-all
+python simulation/integrated_lr/run.py --output out/global-mount --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse --require-all
+python simulation/integrated_lr/run.py --output out/global-real --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j --require-all
+python simulation/integrated_lr/run.py --output out/global-kl --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l --require-all
+python simulation/integrated_lr/run.py --output out/global-mn --forward 50 55 60 --controller-forward 55 --disturbances real_m real_n --require-all
+```
+
+ホスト候補だけの更新であり、実機用C、main、Web書き込み版は未変更。格子関連ファイルは前回版と同じ blob を維持している。
