@@ -108,7 +108,7 @@ class Plant:
         self.y=-260.;self.th=math.pi/2+rad(case.start_heading)
         self.initial_th=self.th;self.t=0.;self.wl=self.wr=self.enc_l=self.enc_r=0.
         self.log=[] if log else None;self.phase='entry';self.counts=(0,0)
-        self.outside=False
+        self.outside=False;self.first_outside=None
         self.last_raw=[0.,0.];self.last_red=[0.,0.];self.first=True
         self.obs=self.sense()
     def sense(self):
@@ -146,7 +146,9 @@ class Plant:
         self.t+=DT
         self.obs=self.sense()
         if int(round(self.t/DT))%5==0:
-            if not all(self.field.inside_floor(x,y) for x,y in self.field.footprint(self.x,self.y,self.th)):self.outside=True
+            if not all(self.field.inside_floor(x,y) for x,y in self.field.footprint(self.x,self.y,self.th)):
+                if not self.outside:self.first_outside={'t':round(self.t,3),'phase':self.phase,'x':self.x,'y':self.y,'heading_deg':deg(self.th)}
+                self.outside=True
             if self.log is not None:self.log.append(dict(t=round(self.t,3),x=self.x,y=self.y,heading_deg=deg(self.th),
                       b=self.obs.bl,d=self.obs.br,red_b=self.obs.red_l,red_d=self.obs.red_r,enc=self.obs.enc,
                       phase=self.phase,nx=self.counts[0],ny=self.counts[1],v=(self.wl+self.wr)/2))
@@ -352,7 +354,7 @@ def simulate(route,case,logged=False,entry_bias=0.,grid_speed=40.,turn_speed=45.
     return dict(route=route,case=asdict(case),success=success,reason=reason,time_s=p.t,
                 nx=c.nx,ny=c.ny,music=c.music,retries=c.retries,goal_margin_mm=margin,
                 goal_center_error_mm=dist,goal_heading_error_deg=deg(wrap(p.th-math.pi/2)),
-                outline_outside=p.outside,events=c.events,log=p.log)
+                outline_outside=p.outside,first_outside=p.first_outside,events=c.events,log=p.log)
 
 def matrix(group):
     if group=='nominal':return [Case(noise=0,gyro_noise=0),Case(name='small_noise')]
