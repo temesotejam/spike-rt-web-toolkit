@@ -1,6 +1,7 @@
 {
   "id": "PID_Line_Tracer",
   "name": "PID_Line_Tracer",
-  "description": "Two-color-sensor PID line tracer for the M_S6 driving base. Left motor A, right motor E, left color sensor B, right color sensor F, force sensor C to toggle start/stop.",
-  "origin": "https://github.com/kouhei1970/pid_exercise"
+  "description": "基本PIDライントレースの旧版（比較用）。B/Dの左右カラーセンサーの反射光差で追従し、Cポートのフォースセンサーで開始・停止。左モーターA、右モーターEの旧機体用。競技経路や格子走行の専用制御は含まない。",
+  "origin": "https://github.com/kouhei1970/pid_exercise",
+  "warning": "現在の競技機体は左E・右Aのため、この旧版をそのまま使用せず接続・駆動方向を必ず確認してください。競技試走にはPID_Line_Tracer_V2_G_Field / Post_Line_Trace_LRを選択。"
 }

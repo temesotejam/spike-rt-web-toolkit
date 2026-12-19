@@ -1,7 +1,7 @@
 {
   "id": "PID_Line_Tracer_V2",
   "name": "PID_Line_Tracer_V2",
-  "description": "SPIKE-RT V2。RGB_Iを唯一の表面センサー入力とし、同一RGBサンプルから従来反射量・ソフトウェアHSV・色分類を生成。100Hzライン制御、400HzジャイロYaw推定、10Hz CSV記録。",
+  "description": "従来の汎用境界追従・計測用V2。L/Rは左・右のライン境界選択（競技コース選択ではない）。RGB_Iから反射量・HSV・色分類、白黒・ジャイロ校正、IMU/エンコーダ、100Hz制御・400Hz IMU取得目標・10Hz CSV記録。競技の分岐・周回順序や格子走行専用処理は含まない。",
   "warning": "RGB由来の反射量で従来PID・白黒校正を維持。HSV/色分類しきい値は初期診断用で、実コースの色サンプルで要校正。CSVに左右RGBと派生HSVを出力。RGB_Iモードの100Hz実機取得安定性、RAM余裕、3分保存の実機確認が必要。",
   "origin": "https://github.com/kouhei1970/pid_exercise"
 }
