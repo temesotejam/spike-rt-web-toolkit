@@ -83,6 +83,22 @@ static bool stop(Trial *c){
     }
     return fail(c,"brake_timeout");
 }
+/* Brake immediately on the first red sample; confirm red while braking,
+ * never by commanding additional travel. A transient fails safe. */
+static bool red_stop(Trial *c){
+    double start=c->o.t,enc=c->o.enc;int stable=0,consecutive=1;bool confirmed=false;
+    for(int k=0;k<150;k++){
+        if(!step(c,0,0))return false;
+        if(c->o.red[0]||c->o.red[1]){if(++consecutive>=3)confirmed=true;}
+        else consecutive=0;
+        if(fabs(c->o.enc-enc)>120)return fail(c,"red_brake_distance");
+        if(fmax(fabs(c->o.vl),fabs(c->o.vr))<1.5){
+            if(++stable>=3&&confirmed)return true;
+        }else stable=0;
+        if(c->o.t-start>1.5)break;
+    }
+    return fail(c,confirmed?"red_brake_timeout":"red_unconfirmed");
+}
 static bool turn(Trial *c,double delta,const char *label){
     stage(c,label,0);
     if(!stop(c))return false;
@@ -187,7 +203,7 @@ static bool trace(Trial *c,bool reverse){
         if(dark>.10&&!red&&seen<10)seen++;
         if(red&&seen>=2&&(!reverse||clear>=4)){
             /* Brake in the first detecting control cycle; no extra forward step. */
-            return stop(c);
+            return red_stop(c);
         }
         if(dark>.17&&dark<.90&&!red){
             double p=c->side*(a+c->forward*cos(yaw)-lat*sin(yaw));
