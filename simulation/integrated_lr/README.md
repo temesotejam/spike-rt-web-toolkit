@@ -113,3 +113,36 @@ A–Fを開発条件としたpolicy 7は12/12。固定後に初めて実行し�
     python simulation/integrated_lr/run.py --output out/regression --forward 35 45 55 65 --compound --policy 7
     python simulation/integrated_lr/run.py --output out/extra --forward 35 45 55 65 --disturbances inverse postlight --policy 7
     python simulation/integrated_lr/run.py --output out/mount --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse --policy 7
+
+## 色付き交点・両コースの安定化と直線高速化（post policy 9 / front policy 6、2026-12-19）
+
+### 格子後半
+- 初回格子線で色付き波形を検知した場合、実測波形の起点まで後退し、初回の内側移動を28→48 mmとする。進み直す向きも格子内側に6°変え、同じ交点に再進入するリスクを低減。通常の有効な黒線はこの処理を行わない。
+- 内側移動量の累計から、次の移動許容量を格子1マス幅の30%（仮モデルでは約81 mm）以内に制限。実測アンカーのない復帰は認めない。無効な色付き波形は本数に数えず、左右の有効な黒線波形による姿勢補正を再実施する。4縦線＋90°＋3横線＋後退着地・完了音は既定のまま。
+- 旧HのLコースで停止した4本目色付き交点は、今回の候補で通過し229.54秒で完走した。
+
+### 前半
+- 小円の出口で、前進しながらの復帰中も観測した青と方位変化を保持。黒への遷移の確認は省略しない。最終端切替は角検知の状態を保持し、実際のセンサの黒白エッジが再確認できてから開始する。最終切替の待ち時間を延長する一方、移動距離上限・確認回数は維持する。
+- 最初の直線、1つ目の90°後の中間直線、赤丸前の最終直線を追加加速候補にする。色・左右センサの一致・誤差の小ささ・ジャイロとエンコーダ角速度の一致が持続する場合に限定し、旋回前に段階的に減速。中間直線では観測したジャイロ角速度による小幅操舵減衰を追加。速度指令上限520 deg/s（タイヤ径88 mm換算で約399 mm/s、実速度は別）。
+- 積極的な加速候補(front 4)は旧60条件中56条件しか合格しなかったため採用しない。front 6はより保守的な速度条件と中間直線の操舵減衰を組み合わせた候補。front 3および5も比較用に保存。
+- front_candidate.py は元の前半アプリをコンパイル時に厳密なアンカーで変更するホスト専用の候補。格子制御もホスト候補で、実機用Cやmain/Web版は未変更。
+
+### 検証
+旧60条件を同じ成功基準で再検証して57/60→60/60（L 28/30→30/30、R 29/30→30/30）。候補固定後、未使用の乱数シードI/J（各L/R）で4/4。合計64/64。I/Jは既存の重い複合誤差と同じ振幅範囲で乱数のみ新規であり、未試験の全誤差範囲を網羅しているわけではない。最大の車軸ライン距離16 mm、仮外形での最小ゴール余裕28.25 mm、最長229.54秒。旧3件すべて改善。
+
+前後とも成功した旧57条件の赤丸までの平均時間はL 99.42→98.81秒（28条件）、R 95.41→94.68秒（29条件）。R45 inverseでは余分な周回を解消し117.81→95.77秒。名目55 mmの固定評価窓における通過時間（10 Hzサンプル数×0.1秒）:
+
+| コース | 最初の直線 | 1つ目の90°後〜2つ目の90°手前 | 最終直線 |
+|---|---:|---:|---:|
+| L | 5.0→4.1 s | 7.1→8.6 s | 3.3→3.3 s |
+| R | 4.0→3.8 s | 9.4→6.5 s | 4.4→4.2 s |
+
+全体平均の高速化幅は小さく、Lの名目条件では中間直線の速度が落ちることで赤丸到達全体も94.22→96.80秒と悪化している。安定性を優先して採用した暫定候補であり、今後の重点はL中間直線の速度・方位制御の改善。前段の比較と全64ケースの判定結果・計時定義は [validation_stability_speed_20261219.json](validation_stability_speed_20261219.json)。実機の寸法、紙コップとの力学的な接触、センサ特性と照明の実測は引き続き必要。
+
+再現（後半9・前半6が既定。旧版は `--policy 7 --front-policy 0` を指定）:
+```sh
+python simulation/integrated_lr/run.py --output out/stable64-old --forward 35 45 55 65 --disturbances nominal compound inverse postlight --require-all
+python simulation/integrated_lr/run.py --output out/stable64-mount --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse --require-all
+python simulation/integrated_lr/run.py --output out/stable64-real --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h --require-all
+python simulation/integrated_lr/run.py --output out/stable64-holdout --forward 55 --disturbances real_i real_j --require-all
+```
