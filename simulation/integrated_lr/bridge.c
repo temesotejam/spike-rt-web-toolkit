@@ -53,6 +53,8 @@ static bool front_tangent(double yaw,double *direction){
     return true;
 }
 static void integrated_stage(const char *name,int nx,int ny,int retry){
+    if(!strcmp(name,"retry_align")||!strcmp(name,"cross_accepted"))
+        fprintf(stderr,"GRIDPEAK time=%.3f stage=%s %d/%d retry=%d angle=%.4f dt=%.2f truthYaw=%.4f\n",(clock_us-control_start)*1e-6,name,nx,ny,retry,trial.r.correction,trial.r.delta_ms,DEG(heading));
     printf("STAGE,%u,%s,%d,%d,%d,%.6f,%.6f,%.9f,%.6f,%.6f,%.6f,%.6f\n",
            clock_us,name,nx,ny,retry,x,y,heading,encoder[4],encoder[0],velocity[4],velocity[0]);
 }
