@@ -48,7 +48,10 @@ GitHub Pages: https://temesotejam.github.io/spike-rt-web-toolkit/
 | 項目 | 暫定値 |
 |---|---:|
 | タイヤ直径 / トレッド | 88 / 144 mm |
-| 左右カラーセンサー中心間隔 | 24 mm |
+| 左右カラーセンサー中心間隔 | 24 mm（密着方向23.6～24 mm） |
+| 本体外形（LDraw CAD） | 23.6×24.0×23.2 mm |
+| 測定距離 / 光学範囲（参照） | 高さ16 mm / 約12～16 mm、モデル中心14 mm |
+| 黒線幅 | 20 mm（暫定） |
 | 車軸中心からカラーセンサー中心 | 55 mm（メニューで35～65 mm） |
 | 格子ピッチ（図スケール由来、公式実寸ではない） | 約270.75 mm |
 | 最終直線の最大速度 | 145 mm/s |
@@ -56,6 +59,8 @@ GitHub Pages: https://temesotejam.github.io/spike-rt-web-toolkit/
 | 格子走行（巡航/計測）・位置補正 | 55/24 mm/s・40 mm/s |
 | 超信地旋回上限 | 45 deg/s |
 | 制御周期 | 10 ms目標 |
+
+[部品CAD](https://library.ldraw.org/parts/6793)、[CAD外形](https://bricksense.app/parts/37308)、[公式仕様](https://le-www-live-s.legocdn.com/sc/media/files/support/spike-prime/techspecs_techniccolorsensor-745f78a43ab95084b0f387ece6422805.pdf)、[第三者測定](https://biasedlogic.com/index.php/lego-spike-color-sensor/)に基づく。取り付け高さは実機未測定。光学範囲は中心14 mm（主ガウス4σ）を仮定し、路面反射・環境光は現場の白黒校正と左右の実波形で扱う。黒線計測バッファは240サンプル、55 mmの走行上限・ピーク幅・色・0.7°の受理条件は維持。USBには `# SENSOR_MODEL` として寸法と仮定を追加記録する。
 
 実機のセンサー値取得は逐次API呼び出しなので両センサーの実効タイムスタンプ差・通信遅延の確認が必要。紙コップ接触、実際の機体外形、実機モータ応答、IMU・エンコーダ誤差、実寸を未検証。完了音は推定位置と停止条件を満たしたことを意味し、機体全体が指定枠内にあることを外部センサで検証したものではない。特にセンサー実寸が35 mm程度の場合、従来Python仮想検証では格子進入の失敗が多かった。ユーザーが実機を使える時点で機体寸法と実走行で調整する。
 

@@ -21,6 +21,14 @@
 - 後半競技の後半：詳しくは [Post_Line_Trace_LR の使い方](#post_line_trace_lr) および [実機試験手順](../../docs/post-line-trace-hardware-trial.md)。
 - 開発・検証記録：[統合シミュレーションからの独立実機コード移植](../../simulation/firmware_port/README.md)。
 
+### カラーセンサー寸法（2026-12-19 更新）
+
+B/Dを隙間なく横並びにする構成。SPIKE Prime 45605（部品37308）の[LDrawモデル](https://library.ldraw.org/parts/6793)と[BrickSenseのCAD外形](https://bricksense.app/parts/37308)から外形23.6×24.0×23.2 mm、3スタッド基準のレンズ中心間隔24 mmを採用します。密着方向・隙間による23.6～24 mmの差は誤差範囲。実機未計測です。黒線幅20 mmは暫定値です。
+
+[LEGO公式仕様](https://le-www-live-s.legocdn.com/sc/media/files/support/spike-prime/techspecs_techniccolorsensor-745f78a43ab95084b0f387ece6422805.pdf)の推奨距離16 mm・100 Hzと、[第三者の横断測定](https://biasedlogic.com/index.php/lego-spike-color-sensor/)の高さ16 mmでの観測範囲約12～16 mmを参照。仮光学モデルは中心14 mm（主ガウス成分の4σ、σ=3.5 mm）とし、12/16 mmも試験します。実機はRGBの白黒校正と観測波形を使用し、光学応答が既知と仮定しません。実際の路面からの高さ・車軸からの前方距離は要測定（後者は暫定55 mm）。幅20 mmの線を中央に跨ぐとレンズ中心は左右とも線外ですが、測定範囲は黒線と重なり得ます。初期配置表は従来通り片側黒・片側白です。
+
+前半・後半のUSB出力に `# SENSOR_MODEL` を追加し、寸法・参照高さ・仮測定範囲・100 Hz目標を記録します。格子の補正角は引き続き左右中心間隔24 mmで算出し、黒線の検出時の波形バッファを240点に拡張（55 mm移動上限、ピーク幅・角度の受理条件は維持）。
+
 ### L/Rコースの初期配置
 
 **進行方向を向いた機体自身の左右**で説明します（コース図を正面から見た左右ではありません）。B＝左カラーセンサー、D＝右カラーセンサーです。機体の前方を黒線の接線方向（最初は直線と平行）に向け、下表の片側センサーだけが黒線側になるように置きます。

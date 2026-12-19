@@ -20,12 +20,29 @@
 #define TRACK 144.0
 #define WHEEL 88.0
 #define PITCH 270.7470315
-#define SPACING 24.0
+/* SPIKE Prime 45605 / 37308: LDraw body envelope, 3-stud mount.
+ * Footprint estimate at a 16 mm working distance, NOT measured on this robot.
+ * 14 mm nominal = 4 sigma of the central Gaussian; 12..16 mm uncertainty.
+ * Keep live white/black calibration; no assumption that the actual height is 16 mm. */
+#define COLOR_SENSOR_SPACING_MM   24.0
+#define COLOR_SENSOR_BODY_X10_MM  236
+#define COLOR_SENSOR_BODY_Y10_MM  240
+#define COLOR_SENSOR_BODY_Z10_MM  232
+#define COLOR_SENSOR_REFERENCE_HEIGHT_MM 16
+#define COLOR_SENSOR_FOOTPRINT_MIN_MM 12
+#define COLOR_SENSOR_FOOTPRINT_NOMINAL_MM 14
+#define COLOR_SENSOR_FOOTPRINT_MAX_MM 16
+#define COLOR_SENSOR_SAMPLE_HZ 100U
+#define COLOR_LINE_WIDTH_MM 20
+#define SPACING COLOR_SENSOR_SPACING_MM
 #define GRID_SPEED 40.0
 #define REVERSE_SPEED 32.0
 #define TURN_SPEED RAD(45.0)
 #define N_HISTORY 180
-#define N_PULSE 160
+/* At 24 mm/s and 100 Hz, a 20 mm stripe plus a 16 mm optical
+ * footprint can need 150 samples even before tails and deceleration.
+ * Provision 240 samples, retain independent 55 mm travel and peak-width gates. */
+#define N_PULSE 240
 
 typedef struct {
     double t, enc, yaw, dark[2], vl, vr;
@@ -136,7 +153,9 @@ static bool move(Trial *c,double dist,const char *label){
     }
     return fail(c,"move_timeout");
 }
-/* Precomputed optical lookup; avoids long floating-point initialization on Hub. */
+/* Nominal 14 mm footprint: sigma=3.5 mm, 20 mm stripe, provisional 0.2
+ * broad surround. Same calibrated-hypothesis lookup as before; do not
+ * impose this response on real RGB data. White/black endpoints are live. */
 static const float flank[261]={
     1.00000000f, 0.99998826f, 0.99995297f, 0.99989389f, 0.99981064f, 0.99970267f, 0.99956927f, 0.99940961f, 0.99922266f, 0.99900727f,
     0.99876211f, 0.99848571f, 0.99817643f, 0.99783250f, 0.99745198f, 0.99703278f, 0.99657265f, 0.99606921f, 0.99551990f, 0.99492204f,
@@ -256,7 +275,7 @@ static bool peak(Trial *c,Pulse *p,double *position,double *time){
         if(w>0){if(!n)first=z->s;last=z->s;n++;ws+=w;ps+=w*z->s;ts+=w*z->t;}
     }
     if(n<3||hi-lo<.40||ws<=0)return fail(c,"weak_pulse");
-    if(last-first<=7||last-first>=44)return fail(c,"pulse_width");
+    if(last-first<=7||last-first>=COLOR_LINE_WIDTH_MM+COLOR_SENSOR_FOOTPRINT_MAX_MM+8)return fail(c,"pulse_width");
     *position=ps/ws;*time=ts/ws;return true;
 }
 /* Re-estimate stationary bias without resetting the integrated yaw. The
@@ -705,6 +724,12 @@ static bool export_post_log(void){
        (int)lround(last_white[0]*10.),(int)lround(last_black[0]*10.),
        (int)lround(last_white[1]*10.),(int)lround(last_black[1]*10.),
        (int)last_forward,(int)SPACING,(int)WHEEL,(int)TRACK);
+    post_usb_printf("# SENSOR_MODEL,sensor_spacing_x10_mm=%d,body_x10_mm=%d/%d/%d,ref_height_mm=%d,footprint_mm=%d/%d/%d,sample_hz=%u,line_width_mm=%d\r\n",
+           (int)(COLOR_SENSOR_SPACING_MM*10), COLOR_SENSOR_BODY_X10_MM,
+           COLOR_SENSOR_BODY_Y10_MM, COLOR_SENSOR_BODY_Z10_MM,
+           COLOR_SENSOR_REFERENCE_HEIGHT_MM, COLOR_SENSOR_FOOTPRINT_MIN_MM,
+           COLOR_SENSOR_FOOTPRINT_NOMINAL_MM, COLOR_SENSOR_FOOTPRINT_MAX_MM,
+           COLOR_SENSOR_SAMPLE_HZ, COLOR_LINE_WIDTH_MM);
     post_usb_printf("# STORAGE,slow_hz=10,slow_total=%lu,slow_stored=%lu,slow_overwritten=%lu,wave_target_hz=100,wave_stored=%lu,wave_dropped=%lu,wave_max_gap_us=%lu,wave_gaps_gt_15ms=%lu,event_stored=%lu,event_dropped=%lu\r\n",
        (unsigned long)post_log.slow_total,(unsigned long)post_log.slow_count,
        (unsigned long)(post_log.slow_total-post_log.slow_count),(unsigned long)post_log.wave_count,

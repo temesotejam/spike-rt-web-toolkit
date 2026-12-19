@@ -349,11 +349,26 @@
 #define LEFT_MOTOR              PBIO_PORT_ID_E
 #define RIGHT_MOTOR             PBIO_PORT_ID_A
 
+/* SPIKE Prime 45605 / 37308: LDraw body envelope, 3-stud mount.
+ * Footprint estimate at a 16 mm working distance, NOT measured on this robot.
+ * 14 mm nominal = 4 sigma of the central Gaussian; 12..16 mm uncertainty.
+ * Keep live white/black calibration; no assumption that the actual height is 16 mm. */
+#define COLOR_SENSOR_SPACING_MM   24.0
+#define COLOR_SENSOR_BODY_X10_MM  236
+#define COLOR_SENSOR_BODY_Y10_MM  240
+#define COLOR_SENSOR_BODY_Z10_MM  232
+#define COLOR_SENSOR_REFERENCE_HEIGHT_MM 16
+#define COLOR_SENSOR_FOOTPRINT_MIN_MM 12
+#define COLOR_SENSOR_FOOTPRINT_NOMINAL_MM 14
+#define COLOR_SENSOR_FOOTPRINT_MAX_MM 16
+#define COLOR_SENSOR_SAMPLE_HZ 100U
+#define COLOR_LINE_WIDTH_MM 20
+
 /* 制御タイミング */
 #ifndef ROUTE_ADAPTIVE_FF_DIAGNOSTICS
 #define ROUTE_ADAPTIVE_FF_DIAGNOSTICS 0
 #endif
-#define CONTROL_PERIOD_US       10000U
+#define CONTROL_PERIOD_US       (1000000U / COLOR_SENSOR_SAMPLE_HZ)
 #define CONTROL_DT_MIN_US       1000U
 #define CONTROL_DT_MAX_US       50000U
 
@@ -1007,6 +1022,12 @@ static bool export_latest_data(pup_device_t *sensor)
            "kp_x1000=%ld,ki_x1000=%ld,kd_x1000=%ld\r\n",
            (int)WHEEL_DIAMETER_MM, (int)WHEEL_TRACK_MM,
            (long)(KP * 1000.0f), (long)(KI * 1000.0f), (long)(KD * 1000.0f));
+    usb_printf("# SENSOR_MODEL,sensor_spacing_x10_mm=%d,body_x10_mm=%d/%d/%d,ref_height_mm=%d,footprint_mm=%d/%d/%d,sample_hz=%u,line_width_mm=%d\r\n",
+           (int)(COLOR_SENSOR_SPACING_MM*10), COLOR_SENSOR_BODY_X10_MM,
+           COLOR_SENSOR_BODY_Y10_MM, COLOR_SENSOR_BODY_Z10_MM,
+           COLOR_SENSOR_REFERENCE_HEIGHT_MM, COLOR_SENSOR_FOOTPRINT_MIN_MM,
+           COLOR_SENSOR_FOOTPRINT_NOMINAL_MM, COLOR_SENSOR_FOOTPRINT_MAX_MM,
+           COLOR_SENSOR_SAMPLE_HZ, COLOR_LINE_WIDTH_MM);
     usb_printf("# RUN,valid=%d,total_samples=%lu,stored_samples=%lu,"
            "overwritten_samples=%lu,duration_ms=%lu,end_reason=%s\r\n",
            latest_run_valid ? 1 : 0,
