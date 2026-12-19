@@ -187,9 +187,9 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
         # the real logs compare encoder/IMU, not ground truth.
         # Deterministic seeds, signed initial yaw/offset, full-run rolling slip,
         # differential motor response, asynchronous optical sampling, gyro drift.
-        sign=-1 if disturbance in ("real_b","real_d","real_f","real_h","real_j") else 1
-        seed={"real_a":103,"real_b":271,"real_c":499,"real_d":733,"real_e":811,"real_f":977,"real_g":1237,"real_h":1429,"real_i":1709,"real_j":1901}[disturbance]
-        heavy=disturbance in ("real_c","real_d","real_e","real_f","real_g","real_h","real_i","real_j")
+        sign=-1 if disturbance in ("real_b","real_d","real_f","real_h","real_j","real_l") else 1
+        seed={"real_a":103,"real_b":271,"real_c":499,"real_d":733,"real_e":811,"real_f":977,"real_g":1237,"real_h":1429,"real_i":1709,"real_j":1901,"real_k":2039,"real_l":2311}[disturbance]
+        heavy=disturbance in ("real_c","real_d","real_e","real_f","real_g","real_h","real_i","real_j","real_k","real_l")
         lat+=sign*(3 if not heavy else 5);hd+=sign*(1.5 if not heavy else 2.5)
         delta=.0038 if not heavy else .006
         rx,ry=geo[route]["red"]
@@ -326,9 +326,9 @@ def main():
     a.add_argument('--routes',choices=['L','R'],nargs='+',default=['L','R']);a.add_argument('--compound',action='store_true')
     a.add_argument('--policy',type=int,choices=range(10),default=9,
                    help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery; 4 robust stop and remeasure; 5 peak-time yaw anchor; 6 55/24 mm/s transit/measurement; 7 inward reverse trace and later-line recovery; 8 color-entry directional retry; 9 pitch-bounded larger color avoidance")
-    a.add_argument('--front-policy',type=int,choices=range(8),default=6,help='0 unchanged app; 3 stable lap/crossing recovery; 4-7 straight-speed trials (6 selected)')
+    a.add_argument('--front-policy',type=int,choices=range(23),default=20,help='0 unchanged app; 3 lap/crossing recovery; 6 previous stable speed; 8-22 focused straight-speed trials (20 selected)')
     a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
-    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j'],
+    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j','real_k','real_l'],
                    help="explicit scenario list; overrides --compound")
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
