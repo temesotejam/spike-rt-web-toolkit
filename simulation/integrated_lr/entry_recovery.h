@@ -4,7 +4,10 @@
  * Only the existing measured observations, turns, straight moves and peak
  * validator are used. No map truth / marker coordinates are available here. */
 static double entry_bad_anchor,entry_inward_mm;
+#include "robust_crossing_v4.h"
+#include "robust_crossing.h"
 static bool first_cross_window(Trial *c,bool axis_x,bool local,double initial_gate){
+    if(post_policy>=4)return robust_window(c,axis_x,1,local,initial_gate);
     double budget=local?180.:(axis_x?600.:315.);
     for(int attempt=0;attempt<5;attempt++){
         stage(c,axis_x?(local?"x_remeasure":"x_measure"):"y_measure",attempt);
@@ -98,4 +101,29 @@ static bool first_y_after_entry_shift(Trial *c){
     double gate=fmax(25.,85.-entry_inward_mm);
     fprintf(stderr,"INTEGRATED y gate_mm=%.2f measured_inward_mm=%.2f\n",gate,entry_inward_mm);
     return first_cross_window(c,false,false,gate);
+}
+
+/* Same bounded, sensor-anchored recovery for later vertical lines, only for
+ * invalid measured waveforms. The line counter is not advanced on failure.
+ * A maximum total ~56 mm inward shift prevents repeated blind wandering. */
+static bool later_x_recover(Trial *c,int num){
+    if(robust_window(c,true,num,false,155.))return true;
+    for(int i=0;i<2 && entry_inward_mm<40.;i++){
+        const char *reason=c->r.reason;
+        if(!recoverable_entry_reason(reason))return false;
+        double first=entry_bad_anchor;
+        for(int j=0;j<2;j++)if(c->pulse[j].n>=2)first=fmin(first,c->pulse[j].data[0].s);
+        if(!isfinite(first))return false;
+        c->r.reason=NULL;if(!stop(c))return false;
+        double retreat=c->o.enc-first+70.;
+        if(retreat<35||retreat>220)return fail(c,"entry_recovery_bounds");
+        c->r.retries++;
+        if(!move(c,-retreat,"entry_recovery_back")||!turn(c,c->side*PI/2,"entry_shift_turn"))return false;
+        double before=c->o.enc;
+        if(!move(c,28.,"entry_shift_interior"))return false;
+        entry_inward_mm+=fmax(0.,c->o.enc-before);
+        if(!turn(c,-c->side*PI/2,"entry_shift_restore"))return false;
+        if(robust_window(c,true,num,true,27.))return true;
+    }
+    return false;
 }
