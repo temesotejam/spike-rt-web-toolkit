@@ -56,6 +56,61 @@ static double light_gain_delta=0,light_offset=0,light_asym=0,light_tint=0;
 static double light_flicker=0,light_noise=0;
 static unsigned light_seed=1U;
 static double true_travel=0,encoder_travel=0,true_yaw=0,encoder_yaw=0;
+/* Optional reproducible plant-only uncertainty. Fixed time ticks make the
+ * physical disturbance independent of firmware sampling/number of reads. */
+static double realism=0, motor_tau_asym=0, low_speed_ripple=0, rolling_wander=0;
+static double gyro_noise_amp=0,gyro_wander_amp=0,slip_burst_amp=0;
+static double sensor_skew_mm=0, cup_yaw_deg=0,cup_x=0,cup_y=0;
+static unsigned realism_seed=1,phys_rng=1;
+static double drift_l=0,drift_r=0,gyro_wander=0,gyro_noise=0,burst_l=0,burst_r=0;
+static uint32_t phys_next=0,burst_until=0,cup_until=0;
+static bool cup_triggered=false;
+static double cup_rate=0;
+static uint32_t sensor_period[2],sensor_delay[2],sensor_next[2];
+static bool sensor_valid[2];
+static pup_color_rgb_t sensor_cache[2];
+typedef struct {uint32_t t;double x,y,h;} PoseHist;
+static PoseHist pose_hist[128];static unsigned pose_n=0,pose_cursor=0;
+static double phys_rand(void){
+    phys_rng=1664525U*phys_rng+1013904223U;
+    return 2.0*((phys_rng>>8)/16777215.0)-1.0;
+}
+static void remember_pose(void){
+    pose_hist[pose_cursor]=(PoseHist){clock_us,x,y,heading};
+    pose_cursor=(pose_cursor+1)%128;if(pose_n<128)pose_n++;
+}
+static PoseHist old_pose(uint32_t target){
+    PoseHist now={clock_us,x,y,heading};
+    for(unsigned i=0;i<pose_n;i++){
+        PoseHist p=pose_hist[(pose_cursor+127-i)%128];
+        if(p.t<=target){
+            if(now.t<=p.t)return p;
+            double f=(double)(target-p.t)/(now.t-p.t);
+            return (PoseHist){target,p.x+f*(now.x-p.x),p.y+f*(now.y-p.y),p.h+f*(now.h-p.h)};
+        }
+        now=p;
+    }
+    return now;
+}
+static void realism_tick(void){
+    if(!realism || clock_us<phys_next)return;
+    phys_next=clock_us+10000U;
+    /* Low-frequency rolling-resistance / effective-radius variation, bounded
+       fast gyro noise plus slower bias wander, and independent short slip. */
+    drift_l=.96*drift_l+.04*phys_rand()*rolling_wander;
+    drift_r=.96*drift_r+.04*phys_rand()*rolling_wander;
+    gyro_wander=gyro_wander_amp*(.65*sin(clock_us*1e-6*.57+realism_seed*.73)+.35*sin(clock_us*1e-6*.131+realism_seed*1.41));
+    gyro_noise=gyro_noise_amp*phys_rand();
+    if(clock_us>=burst_until){
+        burst_l=burst_r=0;
+        if(phys_rand()>0.985){
+            double amp=slip_burst_amp*(.55+.45*fabs(phys_rand()));
+            if(phys_rand()>0)burst_l=amp;else burst_r=amp;
+            burst_until=clock_us+100000U+(uint32_t)(fabs(phys_rand())*250000U);
+        }
+    }
+}
+
 static double disturbance_time(void){
     return control_active?fmax(0.0,((double)clock_us-control_start-host_start_wait_us-200000.0)*1e-6):0.0;
 }
@@ -184,12 +239,37 @@ static double line_distance(double sx,double sy){
 /* Measured motor time constant; speed/count units are degrees/s and degrees. */
 static void advance(uint32_t us){
     while(us){uint32_t step=us>host_step_limit_us?host_step_limit_us:us;double dt=step*1e-6;
-        for(int p=0;p<5;p++){double old=velocity[p];velocity[p]+=(commands[p]-old)*(1-exp(-dt/host_tau));encoder[p]+=(old+velocity[p])*0.5*dt;}
+        realism_tick();
+        for(int p=0;p<5;p++){
+            double old=velocity[p],cmd=commands[p],tau=host_tau;
+            if(realism && (p==4||p==0)){
+                double sign=p==4?1.:-1.;
+                tau*=1.+sign*motor_tau_asym;
+                /* Motor feedback sees actual shaft motion. Modest speed
+                   tracking ripple is larger near low-speed commands. */
+                double low=fmax(0.,1.-fabs(cmd)/130.);
+                cmd*=1.+low*low_speed_ripple*sin(2.*3.141592653589793*(p==4?1.7:2.1)*clock_us*1e-6+realism_seed*sign);
+            }
+            velocity[p]+=(cmd-old)*(1-exp(-dt/tau));encoder[p]+=(old+velocity[p])*0.5*dt;
+        }
         if(plant_mode){
             double el=velocity[4]*3.141592653589793*88/360,er=velocity[0]*3.141592653589793*88/360;
             double slip=window_strength(disturbance_time(),slip_start,slip_duration,.05);
             double l=el*wheel_scale_l*(1.0-slip*slip_l),r=er*wheel_scale_r*(1.0-slip*slip_r);
+            if(realism){l*=1.+drift_l-burst_l;r*=1.+drift_r-burst_r;}
             double w=(r-l)/(144*track_scale),v=(r+l)/2;
+            /* A hypothetical finite-duration angular disturbance from cup
+               contact. Not a cup collision/force model; trigger by physical
+               proximity of the front body, not a controller stage. */
+            if(realism && cup_yaw_deg!=0 && !cup_triggered && v>20){
+                double fx=x+(sensor_forward+15)*cos(heading),fy=y+(sensor_forward+15)*sin(heading);
+                if(hypot(origin_x+fx/4-cup_x,origin_y-fy/4-cup_y)<9.0){
+                    cup_triggered=true;cup_until=clock_us+250000U;
+                    cup_rate=cup_yaw_deg*3.141592653589793/180/.25;
+                    fprintf(stderr,"HOST CUP_PROXY start_us=%u yaw_deg=%.2f\n",clock_us,cup_yaw_deg);
+                }
+            }
+            if(cup_triggered && clock_us<cup_until)w+=cup_rate;
             if(control_active){
                 true_travel+=v*dt;encoder_travel+=(el+er)*.5*dt;
                 true_yaw+=w*dt*180/3.141592653589793;
@@ -198,7 +278,7 @@ static void advance(uint32_t us){
             yaw_dps=w*180/3.141592653589793;
             x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
         }
-        clock_us+=step;us-=step;
+        clock_us+=step;us-=step;if(realism)remember_pose();
         while(imu_active && clock_us>=next_imu){
             const uint32_t since_start=clock_us-control_start;
             const bool dropout=control_active && gyro_dropout_length_us>0U &&
@@ -237,7 +317,12 @@ pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_dev
 pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup_color_rgb_t){100,100,100};
     double half_spacing=course_rgb?sensor_half_spacing_mm:20.0;
     double lat=d->port==1?half_spacing:-half_spacing;
-    double sx=x+sensor_forward*cos(heading)-lat*sin(heading),sy=y+sensor_forward*sin(heading)+lat*cos(heading);
+    int idx=d->port==1?0:1;
+    if(realism && sensor_valid[idx] && clock_us<sensor_next[idx])return sensor_cache[idx];
+    PoseHist p={clock_us,x,y,heading};
+    if(realism && sensor_delay[idx])p=old_pose(clock_us>sensor_delay[idx]?clock_us-sensor_delay[idx]:0);
+    double fw=sensor_forward+(realism?(idx==0?sensor_skew_mm:-sensor_skew_mm):0.);
+    double sx=p.x+fw*cos(p.h)-lat*sin(p.h),sy=p.y+fw*sin(p.h)+lat*cos(p.h);
     pup_color_rgb_t value;
     if(course_rgb)value=raster_sensor(sx,sy,d->port);
     else {
@@ -248,6 +333,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
         value=(pup_color_rgb_t){rgb,rgb,rgb};
     }
     value=apply_light(value,d->port);
+    if(realism){sensor_valid[idx]=true;sensor_next[idx]=clock_us+sensor_period[idx];sensor_cache[idx]=value;}
     int reflection=((int)value.r+(int)value.g+(int)value.b)*100/3072;
     if(d->port==1){sensor_reflection_b=reflection;sensor_rgb_b[0]=value.r;sensor_rgb_b[1]=value.g;sensor_rgb_b[2]=value.b;}
     if(d->port==3){sensor_reflection_d=reflection;sensor_rgb_d[0]=value.r;sensor_rgb_d[1]=value.g;sensor_rgb_d[2]=value.b;}
@@ -270,7 +356,7 @@ void hub_speaker_stop(void){
 void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
-void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)(yaw_dps+gyro_bias+(control_active && clock_us-control_start>host_start_wait_us+200000U ? gyro_run_drift : 0.0));}
+void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)(yaw_dps+gyro_bias+(realism?gyro_wander+gyro_noise:0)+(control_active && clock_us-control_start>host_start_wait_us+200000U ? gyro_run_drift : 0.0));}
 int main(int argc,char **argv){(void)argv;
     optical_model=(int)read_env_signed("HOST_OPTICAL_MODEL",0,0,2);
     optical_sigma_mm=read_env_signed("HOST_OPTICAL_SIGMA_MM",3.0,1.0,10.0);
@@ -283,6 +369,22 @@ int main(int argc,char **argv){(void)argv;
         fputs("Invalid sensor calibration endpoints\n",stderr);return 2;
     }
     host_tau=read_env_signed("HOST_MOTOR_TAU",host_tau,0.005,1);
+    realism=read_env_signed("HOST_REALISM",0,0,1);
+    realism_seed=(unsigned)read_env_signed("HOST_REALISM_SEED",1,1,2147483647);phys_rng=realism_seed;
+    motor_tau_asym=read_env_signed("HOST_MOTOR_TAU_ASYM",0,-.45,.45);
+    low_speed_ripple=read_env_signed("HOST_LOW_SPEED_RIPPLE",0,0,.3);
+    rolling_wander=read_env_signed("HOST_ROLLING_WANDER",0,0,.1);
+    slip_burst_amp=read_env_signed("HOST_SLIP_BURST",0,0,.25);
+    gyro_noise_amp=read_env_signed("HOST_GYRO_NOISE_DPS",0,0,5);
+    gyro_wander_amp=read_env_signed("HOST_GYRO_WANDER_DPS",0,0,2);
+    sensor_skew_mm=read_env_signed("HOST_SENSOR_SKEW_MM",0,-2,2);
+    sensor_period[0]=(uint32_t)(1000*read_env_signed("HOST_SENSOR_PERIOD_B_MS",0,0,40));
+    sensor_period[1]=(uint32_t)(1000*read_env_signed("HOST_SENSOR_PERIOD_D_MS",0,0,40));
+    sensor_delay[0]=(uint32_t)(1000*read_env_signed("HOST_SENSOR_DELAY_B_MS",0,0,40));
+    sensor_delay[1]=(uint32_t)(1000*read_env_signed("HOST_SENSOR_DELAY_D_MS",0,0,40));
+    cup_yaw_deg=read_env_signed("HOST_CUP_YAW_DEG",0,-12,12);
+    cup_x=read_env_signed("HOST_CUP_X",0,0,2000);cup_y=read_env_signed("HOST_CUP_Y",0,0,2000);
+
     wheel_scale_l=read_env_signed("HOST_WHEEL_SCALE_L",wheel_scale_l,0.5,1.5);
     wheel_scale_r=read_env_signed("HOST_WHEEL_SCALE_R",wheel_scale_r,0.5,1.5);
     sensor_forward=read_env_signed("HOST_SENSOR_FORWARD_MM",sensor_forward,1,100);
