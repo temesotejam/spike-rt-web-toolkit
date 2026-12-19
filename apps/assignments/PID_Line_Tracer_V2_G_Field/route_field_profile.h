@@ -11,6 +11,10 @@
 #ifndef POST_TRACE_STANDALONE
 #define POST_TRACE_STANDALONE 1
 #endif
+/* User confirmed cup contact at red; disable extra forward travel. */
+#ifndef POST_TRACE_NO_ADVANCE
+#define POST_TRACE_NO_ADVANCE 1
+#endif
 #define ROUTE_LINE_WIDTH_MM 20.0f
 #ifndef ROUTE_SEQUENCE_EXPERIMENT
 #define ROUTE_SEQUENCE_EXPERIMENT 1

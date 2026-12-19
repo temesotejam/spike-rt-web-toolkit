@@ -67,6 +67,12 @@
 #ifndef POST_TRACE_STANDALONE
 #define POST_TRACE_STANDALONE 0
 #endif
+#ifndef POST_TRACE_NO_ADVANCE
+#define POST_TRACE_NO_ADVANCE 0
+#endif
+#if POST_TRACE_NO_ADVANCE && ROUTE_FIELD_MODE
+#include "post_trace_stop.h"
+#endif
 #if POST_TRACE_STANDALONE && ROUTE_FIELD_MODE
 #include "post_trace_entry.h"
 #define POST_TRACE_ENTRY_MAX_MM 2000.0f
@@ -577,7 +583,8 @@ typedef enum {
     RUN_END_GOAL_TIMEOUT,
     RUN_END_POST_TRACE_READY,
     RUN_END_POST_TRACE_BAD_START,
-    RUN_END_POST_TRACE_ENTRY_LIMIT
+    RUN_END_POST_TRACE_ENTRY_LIMIT,
+    RUN_END_POST_TRACE_STOP_LIMIT
 } run_end_reason_t;
 
 typedef enum {
@@ -736,6 +743,9 @@ static unsigned latest_crossing_count = 0U;
 static unsigned latest_crossing_mask = 0U;
 static int32_t latest_goal_advance_mmx10 = 0;
 static uint32_t latest_goal_advance_ms = 0U;
+static int32_t latest_post_brake_mmx10=0, latest_post_brake_yaw_x10=0;
+static uint32_t latest_post_brake_ms=0U;
+static unsigned latest_post_red_mask=0U;
 static bool imu_available = false;
 static volatile uint32_t control_tick_overruns = 0;
 /* Owned by the 400 Hz task, except for short atomic Main snapshots/resets. */
@@ -825,6 +835,9 @@ static void clear_latest_run_log(void)
     latest_crossing_mask = 0U;
     latest_goal_advance_mmx10 = 0;
     latest_goal_advance_ms = 0U;
+    latest_post_brake_mmx10=latest_post_brake_yaw_x10=0;
+    latest_post_brake_ms=0U;
+    latest_post_red_mask=0U;
 }
 
 static void append_run_log(
@@ -929,6 +942,7 @@ static const char *run_end_reason_name(run_end_reason_t reason)
     case RUN_END_POST_TRACE_READY:    return "POST_TRACE_READY";
     case RUN_END_POST_TRACE_BAD_START:return "POST_TRACE_BAD_START";
     case RUN_END_POST_TRACE_ENTRY_LIMIT:return "POST_TRACE_ENTRY_LIMIT";
+    case RUN_END_POST_TRACE_STOP_LIMIT:return "POST_TRACE_STOP_LIMIT";
     case RUN_END_NONE:
     default:                         return "NONE";
     }
@@ -1043,7 +1057,9 @@ static bool export_latest_data(pup_device_t *sensor)
     usb_printf("# ROUTE_FIELD,mode=%s,crossings_confirmed=%u,crossing_event_mask=%u,goal_advance_mmx10=%ld,goal_advance_ms=%lu\r\n",
         latest_field_mode ? (latest_right_boundary ? "R" : "L") : "OFF", latest_crossing_count, latest_crossing_mask,
         (long)latest_goal_advance_mmx10, (unsigned long)latest_goal_advance_ms);
-    usb_printf("# POST_TRACE_ENTRY,standalone=%d\r\n", POST_TRACE_STANDALONE ? 1 : 0);
+    usb_printf("# POST_TRACE_ENTRY,standalone=%d,no_advance=%d,red_sensor_mask=%u,brake_travel_mmx10=%ld,brake_yaw_x10=%ld,brake_ms=%lu\r\n",
+        POST_TRACE_STANDALONE ? 1 : 0, POST_TRACE_NO_ADVANCE ? 1 : 0, latest_post_red_mask,
+        (long)latest_post_brake_mmx10,(long)latest_post_brake_yaw_x10,(unsigned long)latest_post_brake_ms);
     usb_printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
     usb_printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
     usb_printf("# COLOR_CLASS,0=UNKNOWN,1=BLACK,2=WHITE,3=RED,4=YELLOW,5=GREEN,6=BLUE,7=OTHER\r\n");
@@ -2505,6 +2521,9 @@ void Main(intptr_t exinf)
         route_cross_tone_t cross_tone = {0};
 #if ROUTE_FIELD_MODE
         field_goal_t field_goal = {0};
+#if POST_TRACE_NO_ADVANCE
+        post_trace_stop_t post_stop={0};
+#endif
 #if POST_TRACE_STANDALONE
         post_trace_entry_t post_entry = {0};
 #endif
@@ -2635,7 +2654,7 @@ void Main(intptr_t exinf)
     unsigned int run_log_ticks = 0;
      syslog(LOG_NOTICE, "PID V2: boundary=%s; force C starts/stops", right_boundary ? "RIGHT" : "LEFT");
 #if ROUTE_FIELD_MODE
-     if (route_enabled) syslog(LOG_NOTICE, "FIELD %s: competition course, nominal line 20 mm, 25 mm red-goal advance, C to stop", right_boundary ? "R" : "L");
+     if (route_enabled) syslog(LOG_NOTICE, "FIELD %s: competition course, nominal line 20 mm, red-goal %s, C to stop", right_boundary ? "R" : "L", POST_TRACE_NO_ADVANCE ? "brake" : "advance");
 #endif
 
     while (1) {
@@ -2776,6 +2795,9 @@ void Main(intptr_t exinf)
                 segment_launch_uncertain=false;dist_near_ticks=0;dist_extra=0.0f;speed_yaw_residual=0;speed_uncertain_ticks=0;
 #if ROUTE_FIELD_MODE
                 field_goal = (field_goal_t){0};
+#if POST_TRACE_NO_ADVANCE
+                post_stop=(post_trace_stop_t){0};
+#endif
 #if POST_TRACE_STANDALONE
                 post_trace_entry_reset(&post_entry, now_hrt, 0.0f);
 #endif
@@ -3041,7 +3063,60 @@ void Main(intptr_t exinf)
             }
 #endif
             const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,
-                now_hrt, odometry.distance_mm, 3U, ROUTE_GOAL_ADVANCE_MM, ROUTE_GOAL_LIMIT_US);
+                now_hrt, odometry.distance_mm, 3U, POST_TRACE_NO_ADVANCE ? 0.0f : ROUTE_GOAL_ADVANCE_MM, ROUTE_GOAL_LIMIT_US);
+#if POST_TRACE_NO_ADVANCE
+            /* The machine nose has already reached the cup on red. Brake on
+             * the first armed candidate, keep braking through confirmation,
+             * and do not issue any additional forward command. */
+            if ((armed && red) || goal == FIELD_GOAL_REACHED) {
+                if (post_stop.status == POST_STOP_IDLE) {
+                    const unsigned mask=(color_left.color==COLOR_CLASS_RED?1U:0U)|
+                        (color_right.color==COLOR_CLASS_RED?2U:0U);
+                    post_trace_stop_begin(&post_stop,now_hrt,odometry.distance_mm,
+                        odometry.heading_rad*ODOM_RAD_TO_DEG,mask);
+                    syslog(LOG_NOTICE,"POST TRACE red candidate; brake without advance");
+                }
+                const pbio_error_t l=pup_motor_brake(motor_left);
+                const pbio_error_t r=pup_motor_brake(motor_right);
+                if(l!=PBIO_SUCCESS || r!=PBIO_SUCCESS){
+                    latest_run_end_reason=RUN_END_MOTOR_ERROR;
+                    latest_run_error_code=RUN_ERROR_MOTOR_COMMAND;
+                    latest_run_error_left=(int32_t)l;
+                    latest_run_error_right=(int32_t)r;
+                    latest_run_error_elapsed_ms=(uint32_t)(now_hrt-run_start_hrt)/1000U;
+                    latest_run_end_hrt=now_hrt;
+                    break;
+                }
+                const post_stop_status_t stop=post_trace_stop_update(&post_stop,now_hrt,
+                    odometry.distance_mm,odometry.heading_rad*ODOM_RAD_TO_DEG,
+                    odometry.measured_left_dps,odometry.measured_right_dps,
+                    goal==FIELD_GOAL_REACHED,8.0f,5U,120.0f,1500000U);
+                latest_post_red_mask=post_stop.red_sensor_mask;
+                latest_post_brake_mmx10=(int32_t)(post_stop.drift_mm*10.0f);
+                latest_post_brake_yaw_x10=(int32_t)(post_stop.delta_heading_deg*10.0f);
+                latest_post_brake_ms=(uint32_t)(now_hrt-post_stop.start_us)/1000U;
+                if(stop==POST_STOP_READY || stop==POST_STOP_LIMIT){
+                    latest_run_end_reason=stop==POST_STOP_READY?RUN_END_POST_TRACE_READY:RUN_END_POST_TRACE_STOP_LIMIT;
+                    latest_run_end_hrt=now_hrt;
+                    syslog(LOG_NOTICE,"POST TRACE %s; coast_mmx10=%ld yaw_x10=%ld brake_ms=%lu",
+                        run_end_reason_name(latest_run_end_reason),(long)latest_post_brake_mmx10,
+                        (long)latest_post_brake_yaw_x10,(unsigned long)latest_post_brake_ms);
+                    /* Safe placeholder: bonus navigation will consume this local
+                     * stopped pose without resetting or returning to menu. */
+                    break;
+                }
+                continue;
+            } else if (goal==FIELD_GOAL_WAIT && post_stop.status!=POST_STOP_IDLE) {
+                /* Transient red: discard the candidate and resume line tracking. */
+                post_stop=(post_trace_stop_t){0};
+                latest_post_red_mask=0U;
+                latest_post_brake_mmx10=latest_post_brake_yaw_x10=0;
+                latest_post_brake_ms=0U;
+                pid_initialized=false;
+                integral=0.0f;
+                derivative_filtered=0.0f;
+            }
+#endif
             if (goal != FIELD_GOAL_WAIT && old_goal == FIELD_GOAL_WAIT)
                 syslog(LOG_NOTICE, "FIELD red confirmed; bounded goal advance");
             if (goal != FIELD_GOAL_WAIT) {
@@ -3054,9 +3129,8 @@ void Main(intptr_t exinf)
                 latest_run_end_reason = goal == FIELD_GOAL_REACHED ? RUN_END_RED_GOAL : RUN_END_GOAL_TIMEOUT;
 #if POST_TRACE_STANDALONE
                 if (goal == FIELD_GOAL_REACHED) {
-                    /* Per user, the nose has touched the cup by red detection.
-                     * Keep existing bounded advance; brake at this placeholder
-                     * until bonus navigation is implemented. */
+                    /* Legacy positive-advance A/B behavior only. The branch
+                     * default handles immediate braking before this block. */
                     latest_run_end_reason = RUN_END_POST_TRACE_READY;
                     syslog(LOG_NOTICE, "POST TRACE READY: bonus-navigation handoff (braked)");
                 }

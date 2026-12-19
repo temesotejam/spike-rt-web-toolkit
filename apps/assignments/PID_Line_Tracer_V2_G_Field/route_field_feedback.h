@@ -43,7 +43,9 @@ static inline field_goal_status_t field_goal_update(field_goal_t *goal,
     if (goal->status == FIELD_GOAL_WAIT) {
         if (!armed || !red) goal->red_ticks = 0U;
         else if (++goal->red_ticks >= confirm_ticks) {
-            goal->status = FIELD_GOAL_ADVANCE;
+            /* Zero advance reaches the target in this very tick. No motor
+             * command for an intermediate forward state is necessary. */
+            goal->status = advance_mm <= 0.0f ? FIELD_GOAL_REACHED : FIELD_GOAL_ADVANCE;
             goal->start_mm = distance_mm;
             goal->start_us = now_us;
         }
