@@ -146,3 +146,34 @@ python simulation/integrated_lr/run.py --output out/stable64-mount --forward 50 
 python simulation/integrated_lr/run.py --output out/stable64-real --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h --require-all
 python simulation/integrated_lr/run.py --output out/stable64-holdout --forward 55 --disturbances real_i real_j --require-all
 ```
+
+## 指定3直線の重点高速化（post policy 9 / front policy 20、2026-12-19）
+
+前回の64条件を回帰セットとして固定し、Lの1つ目の90°後の中間直線、L/Rの最終直線だけを優先して改善した。格子制御およびそれ以外の加速条件、色付き交点の回復、イベント順序・赤検知・音の判定は従来と同じ。前半・格子後半の連続走行を最終成功判定に用いる。
+
+- L中間直線：検知した1つ目の角から100～1250 mmの範囲で、黒白の非対称性が強く色・交差・復帰に該当しない場合だけ、正規化反射値の連続的な誤差と角速度減衰を使用する。僅かな方位変化が反射値の平坦な領域で累積し、反対側のエッジや重なりに入って急操舵・減速する現象を抑える。
+- L/R最終直線：最後の青を基準に同様に強い黒白の観測を要求する。加速確認を40→26制御周期（約0.4→0.26秒）に短縮、追加加速指令の立上りを220→460 deg/s²、追加加速の車輪指令上限を610 deg/s（88 mm径換算約468 mm/s）に変更。すべて同時に適用するわけではなく、直線の低旋回・黒白コントラスト・センサとオドメトリの一致度に応じて計算する。赤丸前の従来の距離テーパ、見失い時の減速・復帰・停止条件を維持する。L最終はオドメトリに不確かさがない場合のみ追加角速度ゲインを弱め、R最終は反射値和の目標を最大8（0〜100尺度を2つ足した値）だけ外側の肩へずらすことで、平坦な黒値からの回復を早める。取付値・光学特性が未実測のため、この反射値目標は仮設定。
+- 初動や累積オドメトリに不確かさがあっても、指定3区間だけ現在の強い黒白観測と短時間の角速度一致で再資格付けできる。加速許可が失われた場合は元の速度制御へ復帰。地図上の真値位置は制御入力に使わない。
+- 別候補8〜22を比較。旧64条件の合格数が減った候補9、13、15等は不採用。候補20はLの安定した制御とR最終直線に限定した肩の補正を組み合わせたもの。ホスト専用 `front_candidate.py` と `run.py` の既定値として保存。実機用C、main、Web書込プログラムは未変更。
+
+### 評価結果
+旧64条件で64/64を維持（L32/32、R32/32）。候補20固定後に種K/L（2039、2311）とセンサ実取付距離50/55/60 mm（制御用設定55 mm）の組合せ12条件を追加し、新条件12/12。前回候補6は新条件11/12（R50 mm・Kで後半時間超過）。今回全76条件で76/76（L38/38、R38/38）；全条件で物理順序、音、仮外形内停止、240秒制限を満たした。車軸からラインまでの最大距離16 mm、仮ゴール外形余裕最小24.08 mm、最長239.66秒（L 60 mm、設定55 mm、L種）。最長条件は時間上限まで0.34秒しか余裕がなく、実機適用前に後半の時間余裕も拡大する必要がある。
+
+前回と同じ各32条件での指定区間通過時間（10 Hz固定空間窓、平均）：
+
+| 区間 | 前回 | 今回 | 短縮率 |
+|---|---:|---:|---:|
+| L中間直線 | 7.90 s | 6.23 s | 21.1% |
+| L最終直線 | 3.54 s | 3.36 s | 5.1% |
+| R最終直線 | 4.54 s | 3.86 s | 15.1% |
+
+赤丸までの平均はL 99.23→97.10秒、R 95.06→94.28秒。名目55 mmの固定窓はL中間8.6→5.4秒、L最終3.3→3.1秒、R最終4.2→3.4秒。全条件が速くなったわけではなく、特にL最終直線は32条件のうち13条件で通過時間が延びている。安定性維持を優先し、さらなる速度改善の対象とする。K/Lは既存の重い物理・光学誤差と同じ振幅範囲での新規の乱数と取付誤差の組合せであり、実測による確率保証ではない。詳細は [validation_focused_straights_20261219.json](validation_focused_straights_20261219.json)。
+
+再現（post 9/front 20が既定。前回版は明示的に `--policy 9 --front-policy 6`）:
+
+```sh
+python simulation/integrated_lr/run.py --output out/focus-old --forward 35 45 55 65 --disturbances nominal compound inverse postlight --require-all
+python simulation/integrated_lr/run.py --output out/focus-mount --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse --require-all
+python simulation/integrated_lr/run.py --output out/focus-real --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j --require-all
+python simulation/integrated_lr/run.py --output out/focus-holdout --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l --require-all
+```
