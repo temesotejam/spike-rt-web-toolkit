@@ -1,5 +1,42 @@
 # L/R 統合シミュレーション（2026-12-19）
 
+## 最新版：センサー実寸・光学範囲の反映（2026-12-19）
+
+main の実機2アプリ（コミット `ef854b48d40b5d6673bc505d7e8ca9e1a1e78e37`）と同一のCソースを使用する。前半の policy116・後半の policy9 は既にCに移植済みなので、**前半パッチを適用しない（--front-policy 0）、後半 policy9 のみ**。これ以前の実験・候補は旧コミット `bbe1b24d8ec316b16886e566b2e52e286e5b0796` で再現する。下の過去節にある旧policy番号のコマンドは旧コミット向け。
+
+- 45605 / 37308 の[LDraw CAD](https://library.ldraw.org/parts/6793)・[外形寸法](https://bricksense.app/parts/37308)から筐体23.6×24×23.2 mm、中心間隔24 mmを採用。身体外形評価にはセンサー筐体を24 mm角の保守的な面積として含める（既存の機体前部包絡内）。
+- [公式仕様](https://le-www-live-s.legocdn.com/sc/media/files/support/spike-prime/techspecs_techniccolorsensor-745f78a43ab95084b0f387ece6422805.pdf)の推奨距離16 mm・100Hzと[高さ16 mmの第三者測定](https://biasedlogic.com/index.php/lego-spike-color-sensor/)の観測幅12～16 mmを参照。中心14 mmを主ガウス成分の4σ（σ=3.5 mm）と定義、12/16 mmをσ=3/4 mmでモデル化。ガウス＋0.2の広域負サラウンドは仮説のまま（実測のPSFではない）。真の高さ・前方距離、黒線幅20 mmは未測定。
+- 実機側の補正角分母は24 mm固定。実機ではセンサから取得した値と白黒校正を使い、シミュレーションの真の幅や位置はコントローラに渡さない。黒線波形バッファは240点に拡張、既存の55 mm進行上限、ピーク幅・色・角度判定を維持。
+- 前半から格子へのホスト引継ぎでは適応白黒差が走行前校正差の半分未満に縮小したセンサーに限り、走行前の実測校正ペアを使用。照明変動中の片側の過大な正規化暗さにより波形が未武装となる2件を解消した。実機は現時点では別アプリであり、後半独立版は自身の校正値を使用する。将来の実機統合にもこの引継ぎガードを移植する必要がある。
+
+### 走行結果
+
+| ケース | 合格 |
+|---|---:|
+| 初回：前方55 mm・L/R・照明/車輪/IMU/初期姿勢等8条件・光学12/14/16 mm・間隔23.6/24 mm | 94/96 |
+| 引継ぎガード・波形容量更新後、同じ96条件 | 96/96 |
+| 追加：実取付50/60 mm・制御55 mm、L/R、複合4条件、光学12/16 mm、間隔23.6/24 mm | 63/64 |
+| 新規・追加合計 | 159/160 |
+| 既存の名目光学14 mm / 間隔24 mmの148条件を全件再試験 | 148/148 |
+
+全160件の前半はマーカー順序・小円周回・横断音・線逸脱評価を満たした。失敗1件はR・真前方50 mm・real_w・光学12 mm・間隔23.6 mm：格子4+2本で再試行11回、競技時間240秒上限に達し停止（完了音なし）。制限を緩めて成功とは判定しない。前方55 mm、24 mm間隔、14 mm光学幅の名目走行は L 152.27 s、R 156.47 s。赤検知のログ時刻は起動からの時計のため、総競技時間とは基準が異なる。仮外形のゴール余裕は L 48.9 mm、R 50.6 mm。
+
+全条件・各判定の記録：[validation_sensor_geometry_20261219.json](validation_sensor_geometry_20261219.json)。出力ディレクトリには各ケースの軌跡CSV・ログ・詳細JSONも保存される。
+
+再現（リポジトリ直下）:
+
+```sh
+python simulation/integrated_lr/run.py --output out/sensor-geometry --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24 --require-all
+python simulation/integrated_lr/run.py --output out/sensor-mount --forward 50 60 --controller-forward 55 --disturbances real_q real_r real_w real_x --footprint-mm 12 16 --spacing-mm 23.6 24
+python simulation/integrated_lr/render.py out/sensor-geometry
+```
+
+実機試験・SPIKE-RTターゲットのRAM/周期確認は別途必要。シミュレーション内の合格率を実機成功率とはみなさない。
+
+---
+
+## 過去の開発記録（旧コミット）
+
 ## 目的・範囲
 
 競技開始時のライントレースから赤丸到達、180°超信地旋回、後退トレース・赤再検知、90°旋回、縦線4本／横線3本での反復姿勢補正、ゴールマスへ後退停止・完了音条件まで、**一つの連続した閉ループ仮想走行**で検証する。

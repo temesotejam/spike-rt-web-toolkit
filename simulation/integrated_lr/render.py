@@ -9,7 +9,7 @@ def main():
     try:font=ImageFont.truetype("DejaVuSans.ttf",18)
     except OSError:font=ImageFont.load_default()
     for r in summary['cases']:
-        key=f"{r['route']}_{r['forward']:g}_{r['controller_forward']:g}_{r['disturbance']}"
+        key=r.get("case_key",f"{r['route']}_{r['forward']:g}_{r['controller_forward']:g}_{r['disturbance']}")
         with (root/(key+'.csv')).open() as f:
             points=[(int(float(z['time_us'])),float(z['x_px']),float(z['y_px'])) for z in csv.DictReader(f)]
         im=source.copy();d=ImageDraw.Draw(im)

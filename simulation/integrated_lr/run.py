@@ -5,6 +5,13 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt
 
+# 37308 CAD envelope; footprint estimate at 16 mm reference height.
+SENSOR_BODY_MM=(23.6,24.0,23.2)
+SENSOR_SPACING_MM=24.0
+SENSOR_FOOTPRINT_MM=14.0
+SENSOR_FOOTPRINT_RANGE_MM=(12.0,16.0)
+SENSOR_REFERENCE_HEIGHT_MM=16.0
+SENSOR_SAMPLE_HZ=100
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 DEFAULT_APP=ROOT/'apps/assignments/PID_Line_Tracer_V2_G_Field'
@@ -130,10 +137,16 @@ def compile_host(app,post,work,front_policy=0):
                     normalized_left,normalized_right, color_left.color != COLOR_CLASS_BLUE && color_right.color != COLOR_CLASS_BLUE);
             }
             if (armed && red) {
+                /* Do not pass a collapsed adaptive contrast to the grid.
+                 * At less than half of the live stationary calibration span,
+                 * use that sensor's original measured white/black pair. */
                 extern void integrated_red_handoff(int,float,float,float,float,float,float);
                 if (!imu_estimator.bias_valid) { pup_motor_brake(motor_left); pup_motor_brake(motor_right); syslog(LOG_ERROR,"INTEGRATED IMU invalid"); break; }
                 integrated_red_handoff(right_boundary?-1:1,imu_estimator.yaw_deg,imu_estimator.z_bias_dps,
-                    adaptive_white_left,adaptive_black_left,adaptive_white_right,adaptive_black_right);
+                    (adaptive_white_left-adaptive_black_left >= .5f*(saved_calibration.white_left-saved_calibration.black_left))?adaptive_white_left:saved_calibration.white_left,
+                    (adaptive_white_left-adaptive_black_left >= .5f*(saved_calibration.white_left-saved_calibration.black_left))?adaptive_black_left:saved_calibration.black_left,
+                    (adaptive_white_right-adaptive_black_right >= .5f*(saved_calibration.white_right-saved_calibration.black_right))?adaptive_white_right:saved_calibration.white_right,
+                    (adaptive_white_right-adaptive_black_right >= .5f*(saved_calibration.white_right-saved_calibration.black_right))?adaptive_black_right:saved_calibration.black_right);
             }
 '''
     (work/'front.c').write_text(source.replace(anchor,hook+anchor))
@@ -145,21 +158,26 @@ def compile_host(app,post,work,front_policy=0):
                     '-I',str(app),'-I',str(post.parent),str(work/'front.c'),str(work/'host.c'),'-lm','-o',str(exe)],check=True)
     return exe
 
-def footprint(x,y,heading,forward):
+def footprint(x,y,heading,forward,spacing_mm=SENSOR_SPACING_MM):
     co,si=math.cos(heading),math.sin(heading)
     return [(x+(f*co-l*si)/4,y-(f*si+l*co)/4) for a,b,c,d in
-            [(-68,max(63,forward+15),-56,56),(-44,44,-84,-60),(-44,44,60,84)]
+            [(-68,max(63,forward+15),-56,56),(-44,44,-84,-60),(-44,44,60,84),
+             # Sensor bodies (24 mm conservative square projection), inside
+             # the pre-existing enclosing front/body rectangle.
+             *[(forward-max(SENSOR_BODY_MM)/2,forward+max(SENSOR_BODY_MM)/2,
+                l-max(SENSOR_BODY_MM)/2,l+max(SENSOR_BODY_MM)/2)
+               for l in (-spacing_mm/2,spacing_mm/2)]]
             for f in (a,b) for l in (c,d)]
 
-def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0,front_policy=0):
+def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0,front_policy=0,footprint_mm=SENSOR_FOOTPRINT_MM,spacing_mm=SENSOR_SPACING_MM):
     name="left_route" if route=='L' else "right_route";items=wp[name];start=items[0];goal=items[-1]
     sx,sy=start['point_px'];hd=float(start['heading_image_deg'])
     # Reproduce course start placement from previous validated tests.
     lat=28 if route=='R' else 0
     env={k:v for k,v in os.environ.items() if not k.startswith("HOST_")}
     params={"HOST_FIELD_MODE":"1","HOST_BOUNDARY_MODE":"RIGHT" if route=='R' else "LEFT",
-       "HOST_START_WAIT_US":"1500000","HOST_SENSOR_CENTER_SPACING_MM":"24","HOST_OPTICAL_MODEL":"2",
-       "HOST_OPTICAL_SIGMA_MM":"3.5","HOST_OPTICAL_SURROUND":".2","HOST_SENSOR_FORWARD_MM":str(forward),
+       "HOST_START_WAIT_US":"1500000","HOST_SENSOR_CENTER_SPACING_MM":str(spacing_mm),"HOST_OPTICAL_MODEL":"2",
+       "HOST_OPTICAL_FOOTPRINT_MM":str(footprint_mm),"HOST_OPTICAL_SIGMA_MM":str(footprint_mm/4),"HOST_OPTICAL_SURROUND":".2","HOST_SENSOR_FORWARD_MM":str(forward),
        "INTEGRATED_CONTROLLER_FORWARD_MM":str(controller),"INTEGRATED_POLICY":str(policy)}
     if disturbance=="compound":
         lat+=3;hd+=2
@@ -233,7 +251,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     args=[str(exe),'run','plant','long',str(out/'course.ppm'),str(sx),str(sy),str(hd),
           *map(str,goal['point_px']),str(goal.get('goal_radius_px',12)), "240"]
     p=subprocess.run(args,env=env,capture_output=True,text=True,timeout=90)
-    key=f"{route}_{forward:g}_{controller:g}_{disturbance}"
+    key=f"{route}_{forward:g}_{controller:g}_{disturbance}" + (f"_spot{footprint_mm:g}_spacing{spacing_mm:g}" if (footprint_mm,spacing_mm)!=(SENSOR_FOOTPRINT_MM,SENSOR_SPACING_MM) else "")
     (out/(key+'.stdout')).write_text(p.stdout);(out/(key+'.log')).write_text(p.stderr)
     traces=[];stages=[];res=None;odom=None
     for l in p.stdout.splitlines():
@@ -302,7 +320,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     outside=None
     if red and len(tr):
         for z in tr[tr[:,0]>=red['time_us']]:
-            if not all(inside(x,y) for x,y in footprint(z[1],z[2],z[3],forward)):
+            if not all(inside(x,y) for x,y in footprint(z[1],z[2],z[3],forward,spacing_mm)):
                 outside=dict(time_us=int(z[0]),x=float(z[1]),y=float(z[2]));break
     # Independent truth-side verification of all seven accepted crossings.
     # Compare centre-of-sensors after braking to expected distinct grid line.
@@ -324,9 +342,9 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     margin=None;success=False
     if res:
         a,b,c,d=geo[route]['bounds']
-        margin=4*min(min(x-a,c-x,y-b,d-y) for x,y in footprint(res['x'],res['y'],res['heading'],forward))
+        margin=4*min(min(x-a,c-x,y-b,d-y) for x,y in footprint(res['x'],res['y'],res['heading'],forward,spacing_mm))
         success=bool(front_ok and res['music'] and res['nx']==4 and res['ny']==3 and margin>=0 and outside is None and res['time']<=240 and cross_truth_ok)
-    row=dict(route=route,forward=forward,controller_forward=controller,disturbance=disturbance,
+    row=dict(case_key=key,route=route,footprint_mm=footprint_mm,spacing_mm=spacing_mm,forward=forward,controller_forward=controller,disturbance=disturbance,
              first_ok=front_ok,events=events,markers=hits,lap=lap,max_line_mm=maxline*4,ordered_mm=None if ordered_error is None else ordered_error*4,sound_ok=sound_ok,red=red,
              result=res,success=success,policy=policy,front_policy=front_policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
     (out/(key+'.json')).write_text(json.dumps(row,indent=2))
@@ -337,24 +355,31 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
 def main():
     a=argparse.ArgumentParser(description=__doc__);a.add_argument('--app',type=Path,default=DEFAULT_APP)
     a.add_argument('--post',type=Path,default=DEFAULT_POST);a.add_argument('--output',type=Path,required=True)
-    a.add_argument('--forward',type=float,nargs='+',default=[35,55]);a.add_argument('--controller-forward',type=float)
+    a.add_argument('--forward',type=float,nargs='+',default=[55]);a.add_argument('--controller-forward',type=float)
     a.add_argument('--routes',choices=['L','R'],nargs='+',default=['L','R']);a.add_argument('--compound',action='store_true')
     a.add_argument('--policy',type=int,choices=range(10),default=9,
                    help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery; 4 robust stop and remeasure; 5 peak-time yaw anchor; 6 55/24 mm/s transit/measurement; 7 inward reverse trace and later-line recovery; 8 color-entry directional retry; 9 pitch-bounded larger color avoidance")
-    a.add_argument('--front-policy',type=int,choices=range(118),default=116,help='0 unchanged app; 36 global speed; 75 landmark FF; 76-117 robustness and adaptive FF trials (116 selected)')
+    a.add_argument('--front-policy',type=int,choices=range(118),default=0,help='0: current ported firmware, without patching; historical policies require the historical commit')
     a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
     a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j','real_k','real_l','real_m','real_n','real_o','real_p','real_q','real_r','real_s','real_t','real_u','real_v','real_w','real_x'],
                    help="explicit scenario list; overrides --compound")
+    a.add_argument('--footprint-mm',type=float,nargs='+',default=[SENSOR_FOOTPRINT_MM],help='central 4-sigma optical width at reference height; sweep 12 14 16')
+    a.add_argument('--spacing-mm',type=float,nargs='+',default=[SENSOR_SPACING_MM],help='true lens centre spacing; controller still uses nominal 24')
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
-    args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
+    args=a.parse_args()
+    if args.front_policy!=0 or args.policy!=9:a.error('current ported firmware requires --front-policy 0 --policy 9; use historical commit for other policies')
+    if any(not 8<=x<=24 for x in args.footprint_mm) or any(not 20<=x<=28 for x in args.spacing_mm):a.error('invalid footprint or spacing')
+    out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     base,geo,wp=raster(out,args.solid_red);refs=reference_paths(out);rows=[]
     with tempfile.TemporaryDirectory() as tmp:
         exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp),args.front_policy)
         for forward in args.forward:
             for route in args.routes:
                 for dist in (args.disturbances or (['nominal','compound'] if args.compound else ['nominal'])):
-                    rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy))
-    (out/'summary.json').write_text(json.dumps(dict(solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,geometry=geo,cases=rows),indent=2))
+                    for spot in args.footprint_mm:
+                        for spacing in args.spacing_mm:
+                            rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy,spot,spacing))
+    (out/'summary.json').write_text(json.dumps(dict(sensor_model=dict(body_mm=SENSOR_BODY_MM,reference_height_mm=SENSOR_REFERENCE_HEIGHT_MM,sample_hz=SENSOR_SAMPLE_HZ,nominal_footprint_mm=SENSOR_FOOTPRINT_MM,range_mm=SENSOR_FOOTPRINT_RANGE_MM,nominal_spacing_mm=SENSOR_SPACING_MM),solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,geometry=geo,cases=rows),indent=2))
     if args.require_all and not all(r['success'] for r in rows):raise SystemExit(1)
 
 if __name__=='__main__':main()

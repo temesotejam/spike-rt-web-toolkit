@@ -2,9 +2,7 @@
  * No changes to the firmware source files themselves. */
 #define POST_TRACE_HOST
 #include "Post_Line_Trace_LR.c"
-static int post_policy; // 0..3 original, 4..6 realism candidates
-#include "entry_recovery.h"
-#include "inward_trace.h"
+
 
 static double post_yaw,post_bias;
 static uint32_t post_last_clock;
@@ -82,30 +80,14 @@ static int integrated_sample(double v,double w,Observation *o){
     }
     return 1;
 }
-/* Re-estimate the gyro offset while the vehicle is actually stopped.
- * Uses only observed wheel speeds and the gyro; never the truth yaw. */
-static bool refresh_bias(Trial *c){
-    if(!stop(c))return false;
-    double sum=0;int n=0;
-    for(int k=0;k<100;k++){
-        if(!step(c,0,0))return false;
-        if(fmax(fabs(c->o.vl),fabs(c->o.vr))<.35 && k>=30){
-            float gyro[3];hub_imu_get_angular_velocity(gyro);
-            if(isfinite(gyro[2])){sum+=gyro[2];n++;}
-        }
-        if(n>=30)break;
-    }
-    if(n<30)return fail(c,"stationary_bias_unavailable");
-    double estimate=sum/n;
-    if(fabs(estimate-post_bias)>2.0)return fail(c,"stationary_bias_outlier");
-    fprintf(stderr,"INTEGRATED bias previous=%.5f new=%.5f\n",post_bias,estimate);
-    post_bias=estimate;stage(c,"gyro_recalibrated",0);
-    return true;
+static double host_gyro_rate(void){
+    float a[3];hub_imu_get_angular_velocity(a);return a[2];
 }
 static bool resume_bonus(Trial *c,int side,double forward){
     memset(c,0,sizeof(*c));
     c->read=integrated_sample;c->stage=integrated_stage;c->side=side;c->forward=forward;c->stall_start=-1;
     c->start_time=(clock_us-control_start)*1e-6;
+    c->gyro_rate=host_gyro_rate;c->gyro_bias=&post_bias;
     // Red candidate was already confirmed to be armed by the main controller.
     // Brake immediately, with no additional commanded travel.
     c->o.t=c->start_time;c->o.yaw=post_yaw;
@@ -114,31 +96,17 @@ static bool resume_bonus(Trial *c,int side,double forward){
     c->o.vr=(PI*WHEEL/360.)*pup_motor_get_speed(&motors[0]);
     if(!red_stop(c))return false;
     stage(c,"red1_stopped",0);
-    if(post_policy>=1 && !refresh_bias(c))return false;
+    if(!refresh_bias(c))return false;
     c->origin=c->o.yaw;
-    if(post_policy>=2){
-        double direction;
-        if(front_tangent(c->o.yaw,&direction))c->origin=direction;
-    }
-    if(!turn(c,side*PI,"pivot180")||!(post_policy>=7?inward_trace(c,true):trace(c,true)))return false;
-    stage(c,"red2_stopped",0);
-    if(post_policy>=4&&!refresh_bias(c))return false;
-    if(!turn(c,side*PI/2,"pivot90_grid"))return false;
-    if(post_policy>=3){
-        if(!first_cross_recover(c))return false;
-        for(int i=2;i<=4;i++)if(!(post_policy>=7?later_x_recover(c,i):post_policy>=4?robust_window(c,true,i,false,155.):crossing(c,true,i)))return false;
-    }else for(int i=1;i<=4;i++)if(!crossing(c,true,i))return false;
-    if(!centre(c,"back_into_goal_column")||!turn(c,side*PI/2,"pivot90_goal"))return false;
-    if(post_policy>=3 && entry_inward_mm>0){
-        if(!first_y_after_entry_shift(c))return false;
-        for(int i=2;i<=3;i++)if(!(post_policy>=4?robust_window(c,false,i,false,155.):crossing(c,false,i)))return false;
-    }else for(int i=1;i<=3;i++)if(!(post_policy>=4?robust_window(c,false,i,false,i==1?85.:155.):crossing(c,false,i)))return false;
-    if(!centre(c,"back_into_goal")||!stop(c))return false;
-    c->r.reason="complete";stage(c,"complete",0);post_music=true;return true;
+    double direction;
+    if(front_tangent(c->o.yaw,&direction))c->origin=direction;
+    bool ok=post_trace_after_red(c);
+    post_music=ok;
+    return ok;
 }
 void integrated_red_handoff(int side,float gyro_yaw_deg,float gyro_bias_dps,
                             float bw,float bb,float dw,float db){
-    post_policy=(int)read_env_signed("INTEGRATED_POLICY",0,0,9);
+    if((int)read_env_signed("INTEGRATED_POLICY",9,0,9)!=9)abort();
     post_yaw=RAD(gyro_yaw_deg);post_bias=gyro_bias_dps;post_last_clock=clock_us;
     post_cal_white[0]=bw;post_cal_black[0]=bb;post_cal_white[1]=dw;post_cal_black[1]=db;
     double controller_forward=read_env_signed("INTEGRATED_CONTROLLER_FORWARD_MM",55,35,65);

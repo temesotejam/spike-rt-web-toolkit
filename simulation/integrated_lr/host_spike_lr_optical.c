@@ -32,7 +32,10 @@ static int course_w,course_h;
  * 0: existing integer box footprint, 1: Gaussian + bilinear, 2: Gaussian
  * with broad negative surround to probe edge overshoot sensitivity. */
 static int optical_model=0;
-static double optical_sigma_mm=3.0, optical_surround=0.25;
+/* Main-response width is defined as 4 sigma (about 95% of the 1-D
+ * Gaussian weighting); the optional broad surround is a separate hypothesis.
+ * This is not a hard-edged optical spot or a measured PSF. */
+static double optical_sigma_mm=3.5, optical_surround=0.25;
 /* Reflectance endpoints are actual prior calibration pairs (scale 0..100).
  * Set separately for each sensor; keep the historical pair as defaults.
  * Optical shape and endpoints are independent; RGB chromatic response is
@@ -359,7 +362,9 @@ void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
 void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)(yaw_dps+gyro_bias+(realism?gyro_wander+gyro_noise:0)+(control_active && clock_us-control_start>host_start_wait_us+200000U ? gyro_run_drift : 0.0));}
 int main(int argc,char **argv){(void)argv;
     optical_model=(int)read_env_signed("HOST_OPTICAL_MODEL",0,0,2);
-    optical_sigma_mm=read_env_signed("HOST_OPTICAL_SIGMA_MM",3.0,1.0,10.0);
+    optical_sigma_mm=read_env_signed("HOST_OPTICAL_SIGMA_MM",3.5,1.0,10.0);
+    if(getenv("HOST_OPTICAL_FOOTPRINT_MM"))
+        optical_sigma_mm=read_env_signed("HOST_OPTICAL_FOOTPRINT_MM",14.0,4.0,40.0)/4.0;
     optical_surround=read_env_signed("HOST_OPTICAL_SURROUND",0.25,0.0,0.7);
     sensor_b_white=read_env_signed("HOST_SENSOR_B_WHITE",sensor_b_white,0,100);
     sensor_b_black=read_env_signed("HOST_SENSOR_B_BLACK",sensor_b_black,0,100);
