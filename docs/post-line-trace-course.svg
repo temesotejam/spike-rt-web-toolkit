@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1016 374" width="1016" height="374" role="img" aria-label="Confirmed L and R post-line-trace course top area">
+<title>後半競技の後半 L/R コース確定図</title>
+<desc>資料1、3ページとユーザー確認に基づく。格子と停止区画および赤丸を示す。赤丸以降の経路は未定。</desc>
+<rect width="1016" height="374" fill="#f4f5f6"/>
+<g font-family="sans-serif" font-size="17" fill="#202124" text-anchor="middle"><text x="254" y="23" font-weight="bold">L コース</text><text x="762" y="23" font-weight="bold">R コース</text></g>
+<g transform="translate(0 36)">
+<rect x="4" y="0" width="1008" height="312" fill="#258d40" stroke="#2d4332" stroke-width="2"/>
+<rect x="29" y="18" width="468" height="294" fill="#fff"/>
+<rect x="519" y="18" width="465" height="294" fill="#fff"/>
+<rect x="89" y="280" width="349" height="32" fill="#258d40"/>
+<rect x="575" y="280" width="349" height="32" fill="#258d40"/>
+<path d="M467 0V312 M545 0V312" stroke="#141414" stroke-width="4" fill="none"/>
+<rect x="298" y="53" width="61" height="61" fill="#d5edff" stroke="#0073c6" stroke-width="2"/>
+<line x1="166" y1="51" x2="166" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="231" y1="51" x2="231" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="296" y1="51" x2="296" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="361" y1="51" x2="361" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="166" y1="51" x2="361" y2="51" stroke="#161616" stroke-width="3.5"/>
+<line x1="166" y1="116" x2="361" y2="116" stroke="#161616" stroke-width="3.5"/>
+<line x1="166" y1="181" x2="361" y2="181" stroke="#161616" stroke-width="3.5"/>
+<line x1="166" y1="245" x2="361" y2="245" stroke="#161616" stroke-width="3.5"/>
+<circle cx="166" cy="51" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="231" cy="51" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="296" cy="51" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="361" cy="51" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="166" cy="116" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="231" cy="116" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="296" cy="116" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="361" cy="116" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="166" cy="181" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<circle cx="231" cy="181" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<circle cx="296" cy="181" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<circle cx="361" cy="181" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<circle cx="166" cy="245" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<circle cx="231" cy="245" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<circle cx="296" cy="245" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<circle cx="361" cy="245" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<g fill="#07568e" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle"><text x="328.5" y="81.5">停止</text><text x="328.5" y="96.5">エリア</text></g>
+<path d="M59 312V235" stroke="#111" stroke-width="4" fill="none"/>
+<circle cx="59" cy="235" r="10" fill="#fff" stroke="#df332e" stroke-width="4"/><circle cx="59" cy="235" r="4.5" fill="#4f4538"/>
+<path d="M59 307V259 M52 271L59 259L66 271" stroke="#df9212" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="5 4"/>
+<path d="M70 235H73" stroke="#b62b25" stroke-width="1.5"/>
+<g font-family="sans-serif" font-size="12"><text x="77" y="228" text-anchor="start" fill="#b62b25" font-weight="bold">赤丸・紙コップ</text><text x="77" y="245" text-anchor="start" fill="#b62b25">開発対象の開始</text><rect x="74" y="286" width="210" height="22" rx="4" fill="#fff4da"/><text x="80" y="301" text-anchor="start" fill="#a46408" font-weight="bold">短いライン追従から試験開始</text></g>
+<rect x="654" y="53" width="61" height="61" fill="#d5edff" stroke="#0073c6" stroke-width="2"/>
+<line x1="652" y1="51" x2="652" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="717" y1="51" x2="717" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="782" y1="51" x2="782" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="847" y1="51" x2="847" y2="245" stroke="#161616" stroke-width="3.5"/>
+<line x1="652" y1="51" x2="847" y2="51" stroke="#161616" stroke-width="3.5"/>
+<line x1="652" y1="116" x2="847" y2="116" stroke="#161616" stroke-width="3.5"/>
+<line x1="652" y1="181" x2="847" y2="181" stroke="#161616" stroke-width="3.5"/>
+<line x1="652" y1="245" x2="847" y2="245" stroke="#161616" stroke-width="3.5"/>
+<circle cx="652" cy="51" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="717" cy="51" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="782" cy="51" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="847" cy="51" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="652" cy="116" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="717" cy="116" r="7.5" fill="#fff" stroke="#127dcc" stroke-width="3.2"/>
+<circle cx="782" cy="116" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="847" cy="116" r="7.5" fill="#fff" stroke="#e83e36" stroke-width="3.2"/>
+<circle cx="652" cy="181" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<circle cx="717" cy="181" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<circle cx="782" cy="181" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<circle cx="847" cy="181" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<circle cx="652" cy="245" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<circle cx="717" cy="245" r="7.5" fill="#fff" stroke="#28ad60" stroke-width="3.2"/>
+<circle cx="782" cy="245" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<circle cx="847" cy="245" r="7.5" fill="#fff" stroke="#eac400" stroke-width="3.2"/>
+<g fill="#07568e" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle"><text x="684.5" y="81.5">停止</text><text x="684.5" y="96.5">エリア</text></g>
+<path d="M954 312V235" stroke="#111" stroke-width="4" fill="none"/>
+<circle cx="954" cy="235" r="10" fill="#fff" stroke="#df332e" stroke-width="4"/><circle cx="954" cy="235" r="4.5" fill="#4f4538"/>
+<path d="M954 307V259 M947 271L954 259L961 271" stroke="#df9212" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="5 4"/>
+<path d="M943 235H940" stroke="#b62b25" stroke-width="1.5"/>
+<g font-family="sans-serif" font-size="12"><text x="936" y="228" text-anchor="end" fill="#b62b25" font-weight="bold">赤丸・紙コップ</text><text x="936" y="245" text-anchor="end" fill="#b62b25">開発対象の開始</text><rect x="732" y="286" width="210" height="22" rx="4" fill="#fff4da"/><text x="936" y="301" text-anchor="end" fill="#a46408" font-weight="bold">短いライン追従から試験開始</text></g>
+<circle cx="652" cy="51" r="8.5" fill="#4f4538" stroke="#d9ae60" stroke-width="2"/>
+</g><text x="508" y="368" font-family="sans-serif" font-size="13" text-anchor="middle" fill="#3c4043">図は競技資料の配置を再構成。試験開始距離・実寸・赤丸以降の走行経路は未確定。</text></svg>
