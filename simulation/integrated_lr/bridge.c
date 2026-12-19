@@ -138,7 +138,7 @@ static bool resume_bonus(Trial *c,int side,double forward){
 }
 void integrated_red_handoff(int side,float gyro_yaw_deg,float gyro_bias_dps,
                             float bw,float bb,float dw,float db){
-    post_policy=(int)read_env_signed("INTEGRATED_POLICY",0,0,7);
+    post_policy=(int)read_env_signed("INTEGRATED_POLICY",0,0,9);
     post_yaw=RAD(gyro_yaw_deg);post_bias=gyro_bias_dps;post_last_clock=clock_us;
     post_cal_white[0]=bw;post_cal_black[0]=bb;post_cal_white[1]=dw;post_cal_black[1]=db;
     double controller_forward=read_env_signed("INTEGRATED_CONTROLLER_FORWARD_MM",55,35,65);
