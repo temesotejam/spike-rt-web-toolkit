@@ -120,9 +120,128 @@ def patch_front(source, policy):
             steering+=clamp_float(.7f*route_heading.rate_dps,-15.0f,15.0f);
         }
         /* Avoid abrupt reversals at a shallow merge or on reacquisition. */""")
-    if policy>=7:
+    if policy==7:
         # Use additional speed only in middle/final straights, preserving the
         # original first-corner entry conditions. Keep the tight measurement gate.
         replace('if(route_corner.initial_count==0U && odometry.distance_mm>=240.0f)',
                 'if(false && route_corner.initial_count==0U && odometry.distance_mm>=240.0f)')
+    if policy>=8:
+        # Target only the requested segments. Move the reflection setpoint
+        # a little onto the outer shoulder rather than a saturated plateau.
+        # The shoulder provides signed optical feedback earlier than the
+        # original white/black sum=100 (no geometric truth is available).
+        replace('        const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);',
+            """        float focus_mid_rel=odometry.distance_mm-first_corner_mm;
+        float focus_post_rel=odometry.distance_mm-lr_last_blue_mm;
+        float focus_window=0.0f;
+        bool focus_mid=route_enabled && !right_boundary && route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 &&
+          route_corner.initial_count==1U && first_corner_mm>0 && !route_corner.turning &&
+          focus_mid_rel>=100.0f && focus_mid_rel<1250.0f;
+        bool focus_final=route_enabled && route_seq.state==ROUTE_SEQ_DONE && route_cross.status==EDGE_ACQUIRED &&
+          final_corner_mm>0 && lr_final_blue_seen && focus_post_rel>=65.0f && focus_post_rel<880.0f;
+        if(focus_mid)focus_window=fminf(clamp_float((focus_mid_rel-100.0f)/120.0f,0,1),
+                                  clamp_float((1250.0f-focus_mid_rel)/240.0f,0,1));
+        if(focus_final)focus_window=fminf(clamp_float((focus_post_rel-65.0f)/100.0f,0,1),
+                                    clamp_float((880.0f-focus_post_rel)/260.0f,0,1));
+        bool focus_visible=focus_window>0 && !recovery && recovery_resume_hrt==0U &&
+          !route_settling && !route_partial && !blue_left && !blue_right && !blue_junction_override &&
+          !opposite && !boundary_lost && !transition_uncertain && !both_dark_uncertain &&
+          route_cross.status!=EDGE_CROSSING &&
+          (active_right_boundary?normalized_right-normalized_left:normalized_left-normalized_right)>=40.0f &&
+          fabsf(odometry.curvature_per_m)<1.5f;
+        if(focus_visible){
+            float shoulder=FOCUS_SHOULDER*focus_window;
+            error=sign*((normalized_left+normalized_right)-100.0f-shoulder)*0.5f;
+        }
+        const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);""")
+        replace('float shoulder=FOCUS_SHOULDER*focus_window;', f'float shoulder={18.0 if policy in (8,10,12) else 0.0:.1f}f*focus_window;')
+        # Additional rate damping in both target windows; reduce yaw excursions
+        # through an optically flat plateau. No change outside them.
+        replace('        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */',
+            """        if(focus_visible){
+            steering+=clamp_float(FOCUS_DAMP*route_heading.rate_dps,-22.0f,22.0f);
+        }
+        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */""")
+        replace('FOCUS_DAMP', '(focus_final && !right_boundary?1.0f:2.2f)' if policy==13 else ('1.0f' if policy in (8,9,10) else '2.2f'))
+        if policy>=10:
+            # Allow locally qualified extra speed even after a bad launch, but
+            # never ignore current disagreement or lost evidence.
+            replace('local_contrast>=68.0f && base_speed>=150 && !segment_launch_uncertain && !middle_odo_uncertain',
+                'local_contrast>=68.0f && base_speed>=150 && ((!segment_launch_uncertain && !middle_odo_uncertain) || (focus_visible && fabsf(route_heading.rate_dps-odometry.encoder_yaw_rate_deg_s)<0.8f))')
+            replace('float local_cap=520.0f;', 'float local_cap=(focus_visible?570.0f:520.0f);')
+        if policy>=13:
+            # Measure eligibility and command profile only in target windows.
+            replace('        /* Multiply both wheel commands rather than reducing curvature. */',
+              """        if((focus_mid || focus_final) && ((now_hrt/10000U)%20U)==0U)
+            syslog(LOG_NOTICE,"FOCUS t=%lu M=%d F=%d rel=%ld w=%ld visible=%d matched=%d err=%ld yr=%ld add=%ld hi=%ld norm=%ld,%ld",
+             (unsigned long)now_hrt,focus_mid,focus_final,(long)(focus_mid?focus_mid_rel:focus_post_rel),
+             (long)(focus_window*100),focus_visible,matched,(long)(error*10),(long)(route_heading.rate_dps*10),
+             (long)local_fast_add,(long)local_hi,(long)normalized_left,(long)normalized_right);
+        /* Multiply both wheel commands rather than reducing curvature. */""")
+    if 14<=policy<=16:
+        # Final straight only: learn a local orientation from sustained
+        # direct optical evidence. Use short-horizon fused yaw, never map
+        # pose or an absolute heading. Reset when the line is lost.
+        replace('unsigned local_fast_ticks=0; float local_fast_add=0;',
+                'unsigned local_fast_ticks=0; float local_fast_add=0; unsigned final_ref_ticks=0; float final_ref_yaw=0;')
+        replace('local_fast_ticks=0;local_fast_add=0;late_t6_uncertain=false;',
+                'local_fast_ticks=0;local_fast_add=0;final_ref_ticks=0;final_ref_yaw=0;late_t6_uncertain=false;')
+        replace('        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */',
+            """        if(!focus_final || recovery || boundary_lost || blue_left || blue_right ||
+              fabsf(route_heading.rate_dps-odometry.encoder_yaw_rate_deg_s)>2.5f)
+            final_ref_ticks=0;
+        if(focus_final && focus_visible && matched && fabsf(error)<12.0f &&
+            fabsf(route_heading.rate_dps)<4.0f &&
+            fabsf(route_heading.rate_dps-odometry.encoder_yaw_rate_deg_s)<1.2f &&
+            focus_post_rel>=100.0f && final_ref_ticks<30U){
+            if(final_ref_ticks==0U)final_ref_yaw=route_heading.yaw_deg;
+            else final_ref_yaw+=(route_heading.yaw_deg-final_ref_yaw)/(float)(final_ref_ticks+1U);
+            ++final_ref_ticks;
+        }else if(final_ref_ticks<30U)final_ref_ticks=0;
+        if(focus_final && focus_visible && final_ref_ticks>=30U){
+            float yaw_err=route_heading.yaw_deg-final_ref_yaw;
+            if(fabsf(yaw_err)>7.0f)final_ref_ticks=0;
+            else {
+                /* Shift the local reference slowly under optical feedback;
+                 * prevents gyro bias from fighting a persistent line error. */
+                final_ref_yaw-=clamp_float(REF_ADAPT*error,-2.0f,2.0f)*dt;
+                steering+=focus_window*clamp_float(REF_GAIN*yaw_err,-22.0f,22.0f);
+            }
+        }
+        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */""")
+        replace('REF_ADAPT', '0.32f' if policy in (14,15) else '0.55f')
+        replace('REF_GAIN', '4.5f' if policy in (14,15) else '7.0f')
+        if policy==15:
+            # When local heading is anchored, use earlier, stronger
+            # acceleration but taper it ahead of the shortest observed
+            # approach to red. No increase when the optical edge is lost.
+            replace('float local_cap=(focus_visible?570.0f:520.0f);',
+                    'float local_cap=(focus_final && final_ref_ticks>=30U?620.0f:(focus_visible?570.0f:520.0f));')
+            replace('float post_limit=segment_launch_uncertain?405.0f:500.0f;',
+                    'float post_limit=(focus_final && final_ref_ticks>=30U && focus_visible)?530.0f:(segment_launch_uncertain?405.0f:500.0f);')
+    if policy>=17:
+        # Final-only acceleration test: retain direct edge confirmation and
+        # existing taper-to-red, but avoid waiting twice to ramp once stable.
+        # L/R middle behaviour remains identical to policy 11.
+        replace('local_fast_add+220.0f*dt','local_fast_add+(focus_final && focus_visible?FOCUS_RAMP:220.0f)*dt')
+        replace('FOCUS_RAMP','460.0f' if policy>=19 or policy==17 else '330.0f')
+        replace('float local_cap=(focus_visible?570.0f:520.0f);',
+                'float local_cap=(focus_final && focus_visible?FOCUS_CAP:(focus_visible?570.0f:520.0f));')
+        replace('FOCUS_CAP','610.0f' if policy>=19 or policy==17 else '590.0f')
+        if policy>=18:
+            replace('post_rel>=120.0f)','post_rel>=80.0f)')
+            replace('local_fast_ticks>=40U?','local_fast_ticks>=(focus_final && focus_visible?26U:40U)?')
+        if policy>=19:
+            # Preserve the stricter L setting for any observed odometry drift.
+            replace('steering+=clamp_float(2.2f*route_heading.rate_dps,-22.0f,22.0f);',
+                    'steering+=clamp_float((focus_final && !right_boundary && !middle_odo_uncertain && !segment_launch_uncertain?1.0f:2.2f)*route_heading.rate_dps,-22.0f,22.0f);')
+    if policy>=20:
+        # Only R final: try a small reflectance target shift onto the
+        # observable shoulder with the preceding control unchanged.
+        replace('float shoulder=0.0f*focus_window;',
+                'float shoulder=(focus_final && right_boundary?R_SHOULDER:0.0f)*focus_window;')
+        replace('R_SHOULDER', '8.0f' if policy==20 else ('14.0f' if policy==21 else '18.0f'))
+        if policy>=21:
+            replace('focus_final && !right_boundary && !middle_odo_uncertain && !segment_launch_uncertain?1.0f:2.2f',
+                    '(focus_final && right_boundary) || (focus_final && !right_boundary && !middle_odo_uncertain && !segment_launch_uncertain)?1.0f:2.2f')
     return source
