@@ -187,9 +187,9 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
         # the real logs compare encoder/IMU, not ground truth.
         # Deterministic seeds, signed initial yaw/offset, full-run rolling slip,
         # differential motor response, asynchronous optical sampling, gyro drift.
-        sign=-1 if disturbance in ("real_b","real_d","real_f","real_h","real_j","real_l","real_n","real_p") else 1
-        seed={"real_a":103,"real_b":271,"real_c":499,"real_d":733,"real_e":811,"real_f":977,"real_g":1237,"real_h":1429,"real_i":1709,"real_j":1901,"real_k":2039,"real_l":2311,"real_m":2671,"real_n":2903,"real_o":3163,"real_p":3461}[disturbance]
-        heavy=disturbance in ("real_c","real_d","real_e","real_f","real_g","real_h","real_i","real_j","real_k","real_l","real_m","real_n","real_o","real_p")
+        sign=-1 if disturbance in ("real_b","real_d","real_f","real_h","real_j","real_l","real_n","real_p","real_r","real_t","real_v","real_x") else 1
+        seed={"real_a":103,"real_b":271,"real_c":499,"real_d":733,"real_e":811,"real_f":977,"real_g":1237,"real_h":1429,"real_i":1709,"real_j":1901,"real_k":2039,"real_l":2311,"real_m":2671,"real_n":2903,"real_o":3163,"real_p":3461,"real_q":3761,"real_r":4093,"real_s":4421,"real_t":4783,"real_u":5099,"real_v":5471,"real_w":5801,"real_x":6199}[disturbance]
+        heavy=disturbance in ("real_c","real_d","real_e","real_f","real_g","real_h","real_i","real_j","real_k","real_l","real_m","real_n","real_o","real_p","real_q","real_r","real_s","real_t","real_u","real_v","real_w","real_x")
         lat+=sign*(3 if not heavy else 5);hd+=sign*(1.5 if not heavy else 2.5)
         delta=.0038 if not heavy else .006
         rx,ry=geo[route]["red"]
@@ -208,6 +208,21 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
           HOST_LIGHT_OFFSET=str(sign*1.5),HOST_LIGHT_GAIN_DELTA=str(sign*.018),
           HOST_LIGHT_ASYM=str(sign*.3),HOST_LIGHT_NOISE=".4" if not heavy else ".65",HOST_LIGHT_SEED=str(seed),
           HOST_CUP_YAW_DEG=str(sign*(2.0 if not heavy else 4.0)),HOST_CUP_X=str(rx),HOST_CUP_Y=str(ry))
+        if disturbance in ("real_s","real_t","real_u","real_v","real_w","real_x"):
+            # Independent sign combinations, asynchronous optical timing
+            # not simply mirrored with the wheel-scale or starting pose.
+            params.update(HOST_GYRO_DRIFT_DPS=str(-sign*.09),HOST_LIGHT_OFFSET=str(-sign*1.5),
+                HOST_LIGHT_GAIN_DELTA=str(-sign*.018),HOST_LIGHT_ASYM=str(-sign*.3),
+                HOST_SENSOR_PERIOD_B_MS="9",HOST_SENSOR_PERIOD_D_MS="13",
+                HOST_SENSOR_DELAY_B_MS="7",HOST_SENSOR_DELAY_D_MS="5")
+        if disturbance in ("real_w","real_x"):
+            # Common wheel-scale uncertainty accumulates distance error even
+            # with equal average drive command. Independent gyro/lighting signs
+            # above remain; all amplitudes are unmeasured stress hypotheses.
+            params.update(HOST_WHEEL_SCALE_L=str((1+sign*.008)*(1+sign*delta)),
+                          HOST_WHEEL_SCALE_R=str((1+sign*.008)*(1-sign*delta)))
+
+
     a=math.radians(float(start['heading_image_deg']))
     # Preserve the prior sensor-relative placement when changing the ONE
     # physical mounting position for the entire run, not just at the seam.
@@ -326,9 +341,9 @@ def main():
     a.add_argument('--routes',choices=['L','R'],nargs='+',default=['L','R']);a.add_argument('--compound',action='store_true')
     a.add_argument('--policy',type=int,choices=range(10),default=9,
                    help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery; 4 robust stop and remeasure; 5 peak-time yaw anchor; 6 55/24 mm/s transit/measurement; 7 inward reverse trace and later-line recovery; 8 color-entry directional retry; 9 pitch-bounded larger color avoidance")
-    a.add_argument('--front-policy',type=int,choices=range(76),default=75,help='0 unchanged app; 20 focused straights; 36 global speed; 48-75 landmark FF trials (75 selected)')
+    a.add_argument('--front-policy',type=int,choices=range(118),default=116,help='0 unchanged app; 36 global speed; 75 landmark FF; 76-117 robustness and adaptive FF trials (116 selected)')
     a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
-    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j','real_k','real_l','real_m','real_n','real_o','real_p'],
+    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j','real_k','real_l','real_m','real_n','real_o','real_p','real_q','real_r','real_s','real_t','real_u','real_v','real_w','real_x'],
                    help="explicit scenario list; overrides --compound")
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)

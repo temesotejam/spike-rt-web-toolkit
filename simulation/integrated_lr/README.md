@@ -246,3 +246,40 @@ python simulation/integrated_lr/run.py --output out/ff-real --forward 55 --distu
 python simulation/integrated_lr/run.py --output out/ff-klmn --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l real_m real_n --require-all
 python simulation/integrated_lr/run.py --output out/ff-op --forward 50 55 60 --controller-forward 55 --disturbances real_o real_p --require-all
 ```
+
+## 走行中の局所補正・累積誤差への頑健化（post policy 9 / front policy 116、2026-12-19）
+
+安定性を最優先し、前回合格した100条件の成功判定・走行順序・実体軌跡評価・240秒上限は変更しない。フィードフォワードはあくまで観測されたラインのフィードバックへの補助であり、全区間の絶対推定位置、模擬真値XY、理想軌跡には依存させない。
+
+### 更新内容
+
+- **局所曲率の適応補正**：イベント2/7の確認済み起点は前回方式を保持し、追加で速度と融合角速度から局所曲率の比率を推定する。強い光学観測・誤差15未満・誤差変化率180未満・新鮮なIMUサンプルによる融合・エンコーダ角速度残差1.8 deg/s未満・実測相当の前進速度55 mm/s超のときだけ学習する。0.40 sの一次遅れで平滑化し、18連続周期後に名目FFへ最大14%の補正を加える（推定比率0.80〜1.20、反映率0.70）。目印が変わるか有効観測を失った時点で推定を1へ初期化して補正を解除。前回からの名目FFの許可条件も保持し、ライン喪失・色・切替・大きい角速度不一致で通常制御に退避する。無効なIMUをエンコーダとの差ゼロとして学習に利用しない。絶対Yawや絶対距離の累積誤差を直接ゼロへ置き換える処理ではない。
+- 小円中心寄り追従：イベント4の青→黒からの既存許可条件を保持。強い中心寄り観測、過渡でない状態、角速度の一致が続いたときだけ名目半径240 mmに対する局所曲率の推定比0.85〜1.15を45%反映（補正最大6.75%）。無効な観測では即リセット。既知曲率の名目値、光学フィードバック、速度・方向判定を併用する。
+- 小円／大円の強い観測条件だけ片輪上限を一時285 deg/sにし、従来225 deg/sで切り落とされていた操舵余裕を確保。小円の基準速度215 deg/s候補を採用。前回の比例加速や見失い時の制約は維持。実機最大速度・摩擦限界を保証する値ではない。
+- 追加誤差T・L実取付60 mm（設定55 mm）で前版がイベント1後に両センサ白になり、端の切替が約290 msで打ち切られた。初回端切替に限定して連続不可視許容150→450 ms（250/350 msでは失敗）に変更。不可視中は従来の低速復帰のみで、端切替補助を解放。元の総時間・総距離上限は延長・リセットせず、正しい黒白エッジの連続3観測でのみ取得を確定する。失敗判定の削除や未観測切替ではない。
+- 最初の直線のさらなる加速、過大な小円の付加加速・補正等は試作し、失敗・悪化した候補を採用しない。格子制御と赤丸引継ぎは変更しない。実機用C、main、Web書込み版は未変更。
+
+### 検証結果
+
+前回100条件で100/100を維持。Q/R（3761/4093）とS/T（4421/4783、独立したIMUドリフト・照明符号および取得周期/遅延の組合せ）を各3種のセンサ距離×L/Rで追加：前版23/24→今回24/24。候補116を選択してからU/V（5099/5471）とW/X（5801/6199、双方の車輪スケールに共通±0.8%を追加）を同じ取付3条件×L/Rで評価：各12/12。合計148/148（各L/R 74/74、前版147/148）。すべて独立した経路・9マーカー・イベント1〜8・6通過音・4+3線・機体外形・時間を判定。各誤差振幅は仮説であり実機の測定許容範囲ではない。
+
+| 評価（前回100条件） | L 前回 → 今回 | R 前回 → 今回 |
+|---|---:|---:|
+| 赤丸到達・平均 | 87.71 → 86.62 s | 85.88 → 84.68 s |
+| 小円イベント4→5・平均 | 15.80 → 15.02 s | 15.71 → 14.73 s |
+| 統合全体・平均 | 186.07 → 184.70 s | 182.01 → 180.80 s |
+
+比較可能な147条件全体では赤丸平均87.445→86.320秒（1.29%短縮、128条件で0.05秒超短縮、16条件で0.05秒超延長、3条件は同等）。統合全体平均189.08→185.75秒。W/Xの12条件は全体終了時の累積エンコーダ距離差最大148.01 mm（全148条件で累積エンコーダYaw差最大71.30°）を確認した。これは **生のエンコーダ積分と模擬真値の差** であって制御に使う推定方位の瞬間誤差ではない。補正によって絶対位置が真値と一致したことを意味せず、目印とラインにより完走した結果である。W/Xだけの統合平均203.57→186.35秒、最長231.85→208.18秒。格子制御不変でも到達姿勢・時刻により再試行数は変動する。
+
+全148条件における車軸の最大ライン距離16.49→16.49 mm（上限24 mmを維持）、最長統合時間231.85→228.48秒（旧100条件だけでは219.27→228.48秒）、仮ゴール外形余裕最小20.05→19.31 mm。全件の成功は維持したが、個別のゴール余裕や時間が全件改善したわけではない。実機で絶対に不安定にならないことを保証するものではなく、カラーセンサ・車輪・IMU・摩擦の実測が必要。詳細は [validation_adaptive_ff_20261219.json](validation_adaptive_ff_20261219.json)。
+
+再現（post9/front116既定、前版はfront75を指定）:
+```sh
+python simulation/integrated_lr/run.py --output out/ad-old --forward 35 45 55 65 --disturbances nominal compound inverse postlight --require-all
+python simulation/integrated_lr/run.py --output out/ad-mount --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse --require-all
+python simulation/integrated_lr/run.py --output out/ad-real --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j --require-all
+python simulation/integrated_lr/run.py --output out/ad-klmn --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l real_m real_n --require-all
+python simulation/integrated_lr/run.py --output out/ad-op --forward 50 55 60 --controller-forward 55 --disturbances real_o real_p --require-all
+python simulation/integrated_lr/run.py --output out/ad-qrst --forward 50 55 60 --controller-forward 55 --disturbances real_q real_r real_s real_t --require-all
+python simulation/integrated_lr/run.py --output out/ad-uvwx --forward 50 55 60 --controller-forward 55 --disturbances real_u real_v real_w real_x --require-all
+```
