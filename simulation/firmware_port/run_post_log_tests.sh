@@ -9,6 +9,8 @@ for mode in standalone integrated; do
     cc -std=c11 -O2 -Wall -Wextra -Werror "${flags[@]}" -I"$app" "$here/test_post_run_log.c" -o "$tmp/test"
     "$tmp/test"
 done
+cc -std=c11 -O2 -Wall -Wextra -Werror -I"$app" "$here/test_grid_peak.c" -lm -o "$tmp/peak"
+"$tmp/peak"
 cp "$here/post_usb_mock_api.h" "$tmp/host_spike.h"
 for f in kernel.h t_syslog.h spike/pup/motor.h spike/pup/colorsensor.h spike/pup/forcesensor.h spike/hub/button.h spike/hub/display.h spike/hub/speaker.h spike/hub/imu.h serial/serial.h syssvc/serial.h; do
     mkdir -p "$tmp/$(dirname "$f")"

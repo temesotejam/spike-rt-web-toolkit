@@ -306,21 +306,22 @@ static bool robust_peak(Trial *c,Pulse *p,double *position,double *time){
     if(!peak(c,p,&dummy_pos,&dummy_time))return false; // original color/width/strength gates
     double lo=1e9,hi=-1e9;
     for(int i=0;i<p->n;i++){lo=fmin(lo,p->data[i].d);hi=fmax(hi,p->data[i].d);}
+    /* Time-integrated centroids reduce sensitivity to repeated encoder counts
+     * and average all samples rather than picking a few noisy crossings.
+     * Several relative levels reduce sensitivity to absolute contrast. */
     double pos=0,tm=0;int n=0;
-    // At multiple normalized heights use entry/exit edges, interpolated in
-    // encoder-distance and sample time. Averaging guards a noisy single apex.
     for(int k=0;k<3;k++){
-        double h=lo+(.46+.11*k)*(hi-lo);
-        int a=-1,b=-1;
+        double h=lo+(.42+.11*k)*(hi-lo);
+        double ps=0,ts=0,ws=0;
         for(int i=1;i<p->n;i++){
-            if(p->data[i-1].d<h&&p->data[i].d>=h&&a<0)a=i;
-            if(p->data[i-1].d>=h&&p->data[i].d<h)b=i;
+            Sample u=p->data[i-1],v=p->data[i];
+            double dt=v.t-u.t;
+            if(dt<=0)continue;
+            // Use temporal quadrature, rather than quantized ds weighting.
+            double w0=fmax(0.,u.d-h)*dt*.5,w1=fmax(0.,v.d-h)*dt*.5;
+            ps+=w0*u.s+w1*v.s;ts+=w0*u.t+w1*v.t;ws+=w0+w1;
         }
-        if(a<1||b<=a)continue;
-        Sample u=p->data[a-1],v=p->data[a],w=p->data[b-1],z=p->data[b];
-        double f=(h-u.d)/(v.d-u.d),g=(h-w.d)/(z.d-w.d);
-        pos+=.5*(u.s+f*(v.s-u.s)+w.s+g*(z.s-w.s));
-        tm+=.5*(u.t+f*(v.t-u.t)+w.t+g*(z.t-w.t));n++;
+        if(ws>0){pos+=ps/ws;tm+=ts/ws;n++;}
     }
     if(n<2){*position=dummy_pos;*time=dummy_time;return true;}
     *position=pos/n;*time=tm/n;return true;
