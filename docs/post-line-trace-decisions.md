@@ -149,3 +149,11 @@
 - Python試作を本ブランチの `simulation/post_line_trace/` に保存した。既存mainおよび実機ファームウェアを変更していない。
 
 関連：[範囲定義](post-line-trace-scope.md)／[競技要求](post-line-trace-competition-requirements.md)／[試験版アプリ](../apps/assignments/PID_Line_Tracer_V2_G_Field/README.md)。
+
+## 7. 独立実機試験ファームウェア（2026-12-19）
+
+- §4および§6に記載された「実機ファームウェア未実装」の状態を更新。`apps/assignments/Post_Line_Trace_LR/Post_Line_Trace_LR.c` に一連の後半動作をCで実装し、旧ライントレースとは独立した試験アプリとして保持。既存の前半アプリへは統合していない。
+- ユーザーの判断に従いセンサー前方距離は55 mm暫定、35～65 mmをHubのSメニューで調整可。実寸確認は実機利用時に行う。赤検知後は追加前進なし、赤候補検知と同時に制動し制動中に3連続確認。
+- CコントローラそのものをPython仮想機体に接続し、55 mmで通常条件4/4、通常誤差84/84のゴール成立と緊急中断を確認。`tests/test_post_trace_firmware.py` 参照。実際のSPIKE-RT API、実機・紙コップ・外形の検証は別で必要。
+- mainには独立したアプリを追加して従来のWeb書き込みページに登録した。前半アプリは変更していない。ビルド・配信はActionsで行う。
+- 操作手順と暫定寸法・安全制限は [実機試験版](post-line-trace-hardware-trial.md) に明記。
