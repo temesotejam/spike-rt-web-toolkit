@@ -180,6 +180,32 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
                       HOST_LIGHT_START_S="100",HOST_LIGHT_DURATION_S="45",HOST_LIGHT_RAMP_S="2",
                       HOST_LIGHT_OFFSET="-2",HOST_LIGHT_GAIN_DELTA="-.025",HOST_LIGHT_ASYM=".4",
                       HOST_LIGHT_NOISE=".20",HOST_LIGHT_SEED="29")
+    elif disturbance.startswith("real"):
+        # Explicit hypothesis scenarios. Not fitted tolerances or probabilities:
+        # the real logs compare encoder/IMU, not ground truth.
+        # Deterministic seeds, signed initial yaw/offset, full-run rolling slip,
+        # differential motor response, asynchronous optical sampling, gyro drift.
+        sign=-1 if disturbance in ("real_b","real_d","real_f","real_h") else 1
+        seed={"real_a":103,"real_b":271,"real_c":499,"real_d":733,"real_e":811,"real_f":977,"real_g":1237,"real_h":1429}[disturbance]
+        heavy=disturbance in ("real_c","real_d","real_e","real_f","real_g","real_h")
+        lat+=sign*(3 if not heavy else 5);hd+=sign*(1.5 if not heavy else 2.5)
+        delta=.0038 if not heavy else .006
+        rx,ry=geo[route]["red"]
+        # Cup proxy deliberately has independent sign from course direction.
+        params.update(HOST_REALISM="1",HOST_REALISM_SEED=str(seed),
+          HOST_WHEEL_SCALE_L=str(1+sign*delta),HOST_WHEEL_SCALE_R=str(1-sign*delta),
+          HOST_TRACK_SCALE=str(1+sign*.008),HOST_MOTOR_TAU_ASYM=str(sign*.12),
+          HOST_LOW_SPEED_RIPPLE=".06",HOST_ROLLING_WANDER=".035",
+          HOST_SLIP_BURST=".045" if not heavy else ".075",
+          HOST_GYRO_DRIFT_DPS=str(sign*.09),HOST_GYRO_NOISE_DPS=".25" if not heavy else ".5",
+          HOST_GYRO_WANDER_DPS=".10" if not heavy else ".19",
+          HOST_SENSOR_PERIOD_B_MS="8" if sign>0 else "12",HOST_SENSOR_PERIOD_D_MS="12" if sign>0 else "8",
+          HOST_SENSOR_DELAY_B_MS="4" if sign>0 else "7",HOST_SENSOR_DELAY_D_MS="7" if sign>0 else "4",
+          HOST_SENSOR_SKEW_MM=str(sign*.15 if not heavy else sign*.30),
+          HOST_LIGHT_START_S="8",HOST_LIGHT_DURATION_S="220",HOST_LIGHT_RAMP="3",
+          HOST_LIGHT_OFFSET=str(sign*1.5),HOST_LIGHT_GAIN_DELTA=str(sign*.018),
+          HOST_LIGHT_ASYM=str(sign*.3),HOST_LIGHT_NOISE=".4" if not heavy else ".65",HOST_LIGHT_SEED=str(seed),
+          HOST_CUP_YAW_DEG=str(sign*(2.0 if not heavy else 4.0)),HOST_CUP_X=str(rx),HOST_CUP_Y=str(ry))
     a=math.radians(float(start['heading_image_deg']))
     # Preserve the prior sensor-relative placement when changing the ONE
     # physical mounting position for the entire run, not just at the seam.
@@ -192,7 +218,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     p=subprocess.run(args,env=env,capture_output=True,text=True,timeout=90)
     key=f"{route}_{forward:g}_{controller:g}_{disturbance}"
     (out/(key+'.stdout')).write_text(p.stdout);(out/(key+'.log')).write_text(p.stderr)
-    traces=[];stages=[];res=None
+    traces=[];stages=[];res=None;odom=None
     for l in p.stdout.splitlines():
         t=l.split(',')
         if t[0]=='TRACE':
@@ -201,6 +227,8 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
             stages.append(dict(time_us=int(t[1]),stage=t[2],x_count=int(t[3]),y_count=int(t[4]),retry=int(t[5]),
                 x=sx+float(t[6])/4,y=sy-float(t[7])/4,heading=float(t[8]),enc_L=float(t[9]),enc_R=float(t[10]),
                 speed_L=float(t[11]),speed_R=float(t[12])))
+        if t[0]=='ODOM':
+            odom=dict(zip(("true_mm","encoder_mm","true_yaw_deg","encoder_yaw_deg"),map(float,t[1:])))
         if t[0]=='RESULT':
             res=dict(reason=t[1],nx=int(t[2]),ny=int(t[3]),retries=int(t[4]),music=bool(int(t[5])),
                 x=sx+float(t[6])/4,y=sy-float(t[7])/4,heading=float(t[8]),vl=float(t[9]),vr=float(t[10]),time=float(t[11]))
@@ -259,14 +287,31 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
         for z in tr[tr[:,0]>=red['time_us']]:
             if not all(inside(x,y) for x,y in footprint(z[1],z[2],z[3],forward)):
                 outside=dict(time_us=int(z[0]),x=float(z[1]),y=float(z[2]));break
+    # Independent truth-side verification of all seven accepted crossings.
+    # Compare centre-of-sensors after braking to expected distinct grid line.
+    # This position is AFTER stripe exit/braking, so allow a 45 mm window;
+    # cannot be confused with adjacent lines at ~271 mm pitch.
+    accepted=[];gx=sorted(geo[route]["xs"],reverse=route=="R");gy=sorted(geo[route]["ys"],reverse=True)[1:]  # starts inside bottom row
+    for st in stages:
+        if st["stage"]!="cross_accepted":continue
+        h=st["heading"];sensor_x=st["x"]+forward*math.cos(h)/4;sensor_y=st["y"]-forward*math.sin(h)/4
+        is_x=st["y_count"]==0;idx=(st["x_count"] if is_x else st["y_count"])-1
+        seq=gx if is_x else gy;pos=sensor_x if is_x else sensor_y
+        err=4*abs(pos-seq[idx]) if 0<=idx<len(seq) else None
+        ideal=(0 if route=="L" else math.pi) if is_x else math.pi/2
+        yaw_err=abs(math.degrees(math.remainder(h-ideal,2*math.pi)))
+        accepted.append(dict(axis="x" if is_x else "y",idx=idx+1,line_offset_after_stop_mm=err,heading_error_deg=yaw_err,
+                             nearest_correct=bool(err is not None and err<=45 and int(np.argmin(np.abs(np.array(seq)-pos)))==idx)))
+    cross_truth_ok=(len(accepted)==7 and [(v["axis"],v["idx"]) for v in accepted]==
+                    [("x",i) for i in range(1,5)]+[("y",i) for i in range(1,4)] and all(v["nearest_correct"] for v in accepted))
     margin=None;success=False
     if res:
         a,b,c,d=geo[route]['bounds']
         margin=4*min(min(x-a,c-x,y-b,d-y) for x,y in footprint(res['x'],res['y'],res['heading'],forward))
-        success=bool(front_ok and res['music'] and res['nx']==4 and res['ny']==3 and margin>=0 and outside is None and res['time']<=240)
+        success=bool(front_ok and res['music'] and res['nx']==4 and res['ny']==3 and margin>=0 and outside is None and res['time']<=240 and cross_truth_ok)
     row=dict(route=route,forward=forward,controller_forward=controller,disturbance=disturbance,
              first_ok=front_ok,events=events,markers=hits,lap=lap,max_line_mm=maxline*4,ordered_mm=None if ordered_error is None else ordered_error*4,sound_ok=sound_ok,red=red,
-             result=res,success=success,policy=policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,stages=stages,host_returncode=p.returncode)
+             result=res,success=success,policy=policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
     (out/(key+'.json')).write_text(json.dumps(row,indent=2))
     print(key,"front",front_ok,"events",events,"result",res and res['reason'],"counts",res and (res['nx'],res['ny']),
           "success",success,"margin",margin,flush=True)
@@ -277,10 +322,10 @@ def main():
     a.add_argument('--post',type=Path,default=DEFAULT_POST);a.add_argument('--output',type=Path,required=True)
     a.add_argument('--forward',type=float,nargs='+',default=[35,55]);a.add_argument('--controller-forward',type=float)
     a.add_argument('--routes',choices=['L','R'],nargs='+',default=['L','R']);a.add_argument('--compound',action='store_true')
-    a.add_argument('--policy',type=int,choices=range(4),default=3,
-                   help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery")
+    a.add_argument('--policy',type=int,choices=range(8),default=7,
+                   help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery; 4 robust stop and remeasure; 5 peak-time yaw anchor; 6 55/24 mm/s transit/measurement; 7 inward reverse trace and later-line recovery")
     a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
-    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight'],
+    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h'],
                    help="explicit scenario list; overrides --compound")
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
