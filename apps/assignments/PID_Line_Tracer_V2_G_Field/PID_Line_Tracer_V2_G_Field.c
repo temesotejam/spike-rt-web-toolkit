@@ -64,6 +64,14 @@
 #define ROUTE_FIELD_MODE 0
 #endif
 #include "route_field_feedback.h"
+#ifndef POST_TRACE_STANDALONE
+#define POST_TRACE_STANDALONE 0
+#endif
+#if POST_TRACE_STANDALONE && ROUTE_FIELD_MODE
+#include "post_trace_entry.h"
+#define POST_TRACE_ENTRY_MAX_MM 2000.0f
+#define POST_TRACE_ENTRY_LIMIT_US 25000000U
+#endif
 #include "route_distance_observer.h"
 #include "route_temporal_observer.h"
 #include "route_distance_observer_ensemble.h"
@@ -566,7 +574,10 @@ typedef enum {
     RUN_END_CONTROL_ERROR,
     RUN_END_LINE_LOST,
     RUN_END_RED_GOAL,
-    RUN_END_GOAL_TIMEOUT
+    RUN_END_GOAL_TIMEOUT,
+    RUN_END_POST_TRACE_READY,
+    RUN_END_POST_TRACE_BAD_START,
+    RUN_END_POST_TRACE_ENTRY_LIMIT
 } run_end_reason_t;
 
 typedef enum {
@@ -915,6 +926,9 @@ static const char *run_end_reason_name(run_end_reason_t reason)
     case RUN_END_LINE_LOST:           return "LINE_LOST";
     case RUN_END_RED_GOAL:            return "RED_GOAL";
     case RUN_END_GOAL_TIMEOUT:        return "GOAL_TIMEOUT";
+    case RUN_END_POST_TRACE_READY:    return "POST_TRACE_READY";
+    case RUN_END_POST_TRACE_BAD_START:return "POST_TRACE_BAD_START";
+    case RUN_END_POST_TRACE_ENTRY_LIMIT:return "POST_TRACE_ENTRY_LIMIT";
     case RUN_END_NONE:
     default:                         return "NONE";
     }
@@ -1029,6 +1043,7 @@ static bool export_latest_data(pup_device_t *sensor)
     usb_printf("# ROUTE_FIELD,mode=%s,crossings_confirmed=%u,crossing_event_mask=%u,goal_advance_mmx10=%ld,goal_advance_ms=%lu\r\n",
         latest_field_mode ? (latest_right_boundary ? "R" : "L") : "OFF", latest_crossing_count, latest_crossing_mask,
         (long)latest_goal_advance_mmx10, (unsigned long)latest_goal_advance_ms);
+    usb_printf("# POST_TRACE_ENTRY,standalone=%d\r\n", POST_TRACE_STANDALONE ? 1 : 0);
     usb_printf("# LINE_STATE,0=BOTH_WHITE,1=B_DARK,2=D_DARK,3=BOTH_DARK,4=TRANSITION\r\n");
     usb_printf("# MOTION_STATE,0=STRAIGHT,1=TURNING_LEFT,2=TURNING_RIGHT\r\n");
     usb_printf("# COLOR_CLASS,0=UNKNOWN,1=BLACK,2=WHITE,3=RED,4=YELLOW,5=GREEN,6=BLUE,7=OTHER\r\n");
@@ -2490,6 +2505,9 @@ void Main(intptr_t exinf)
         route_cross_tone_t cross_tone = {0};
 #if ROUTE_FIELD_MODE
         field_goal_t field_goal = {0};
+#if POST_TRACE_STANDALONE
+        post_trace_entry_t post_entry = {0};
+#endif
 #endif
 #if ROUTE_SEQUENCE_EXPERIMENT
         unsigned crossing_event = 0U;
@@ -2758,6 +2776,9 @@ void Main(intptr_t exinf)
                 segment_launch_uncertain=false;dist_near_ticks=0;dist_extra=0.0f;speed_yaw_residual=0;speed_uncertain_ticks=0;
 #if ROUTE_FIELD_MODE
                 field_goal = (field_goal_t){0};
+#if POST_TRACE_STANDALONE
+                post_trace_entry_reset(&post_entry, now_hrt, 0.0f);
+#endif
 #endif
 #if ROUTE_SEQUENCE_EXPERIMENT
                 crossing_event = 0U;
@@ -2798,6 +2819,16 @@ void Main(intptr_t exinf)
                 route_lap_exit_reset(&route_lap_exit);
 #endif
                 active_right_boundary = right_boundary;
+#if POST_TRACE_STANDALONE && ROUTE_FIELD_MODE
+                /* Seed the final-straight route state, not the goal state.
+                 * Earlier route events are skipped without fake crossings. */
+                route_seq.state = ROUTE_SEQ_DONE;
+                route_seq.edge = ROUTE_EDGE_OUTER;
+                route_cross.status = EDGE_ACQUIRED;
+                route_cross.target_right = route_active_right_boundary(right_boundary, route_seq.edge);
+                active_right_boundary = route_cross.target_right;
+                syslog(LOG_NOTICE, "POST TRACE final straight: waiting for physical line evidence");
+#endif
 #endif
                 if (imu_available && loc_cpu() == E_OK) {
                     imu_estimator.yaw_deg = 0.0f;
@@ -2978,9 +3009,37 @@ void Main(intptr_t exinf)
 #if ROUTE_FIELD_MODE
         if (route_enabled) {
             const field_goal_status_t old_goal = field_goal.status;
-            const bool armed = route_seq.state == ROUTE_SEQ_DONE &&
+            bool armed = route_seq.state == ROUTE_SEQ_DONE &&
                 route_cross.status == EDGE_ACQUIRED && !route_settling;
             const bool red = color_left.color == COLOR_CLASS_RED || color_right.color == COLOR_CLASS_RED;
+#if POST_TRACE_STANDALONE
+            if (field_goal.status == FIELD_GOAL_WAIT) {
+                const post_entry_status_t previous = post_entry.status;
+                const post_entry_status_t entry = post_trace_entry_update(&post_entry,
+                    now_hrt, odometry.distance_mm,
+                    !blue_left && !blue_right && !recovery &&
+                        post_trace_entry_edge(right_boundary, normalized_left, normalized_right),
+                    red, 3U, POST_TRACE_ENTRY_MAX_MM, POST_TRACE_ENTRY_LIMIT_US);
+                if (entry == POST_ENTRY_BAD_START || entry == POST_ENTRY_LIMIT) {
+                    pup_motor_brake(motor_left);
+                    pup_motor_brake(motor_right);
+                    latest_run_end_reason = entry == POST_ENTRY_BAD_START ?
+                        RUN_END_POST_TRACE_BAD_START : RUN_END_POST_TRACE_ENTRY_LIMIT;
+                    latest_run_end_hrt = now_hrt;
+                    syslog(LOG_WARNING, "POST TRACE abort: %s", run_end_reason_name(latest_run_end_reason));
+                    break;
+                }
+                armed = armed && entry == POST_ENTRY_ARMED;
+                if (entry == POST_ENTRY_ARMED && previous != POST_ENTRY_ARMED)
+                    syslog(LOG_NOTICE, "POST TRACE final straight acquired; red detection armed");
+                /* Brake if incorrectly placed on red before seeing the line. */
+                if (red && entry == POST_ENTRY_WAIT_LINE) {
+                    pup_motor_brake(motor_left);
+                    pup_motor_brake(motor_right);
+                    continue;
+                }
+            }
+#endif
             const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,
                 now_hrt, odometry.distance_mm, 3U, ROUTE_GOAL_ADVANCE_MM, ROUTE_GOAL_LIMIT_US);
             if (goal != FIELD_GOAL_WAIT && old_goal == FIELD_GOAL_WAIT)
@@ -2993,6 +3052,15 @@ void Main(intptr_t exinf)
                 pup_motor_brake(motor_left);
                 pup_motor_brake(motor_right);
                 latest_run_end_reason = goal == FIELD_GOAL_REACHED ? RUN_END_RED_GOAL : RUN_END_GOAL_TIMEOUT;
+#if POST_TRACE_STANDALONE
+                if (goal == FIELD_GOAL_REACHED) {
+                    /* Per user, the nose has touched the cup by red detection.
+                     * Keep existing bounded advance; brake at this placeholder
+                     * until bonus navigation is implemented. */
+                    latest_run_end_reason = RUN_END_POST_TRACE_READY;
+                    syslog(LOG_NOTICE, "POST TRACE READY: bonus-navigation handoff (braked)");
+                }
+#endif
                 latest_run_end_hrt = now_hrt;
                 syslog(LOG_NOTICE, "FIELD goal stop status=%s travel_mmx10=%ld elapsed_ms=%lu",
                     goal == FIELD_GOAL_REACHED ? "RED_GOAL" : "GOAL_TIMEOUT",

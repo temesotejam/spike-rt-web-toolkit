@@ -7,6 +7,10 @@
  * The 20 mm stripe is a participant-reported specification, not a verified
  * official course dimension. */
 #define ROUTE_FIELD_MODE 1
+/* Branch-only test: 0 restores complete competition route. */
+#ifndef POST_TRACE_STANDALONE
+#define POST_TRACE_STANDALONE 1
+#endif
 #define ROUTE_LINE_WIDTH_MM 20.0f
 #ifndef ROUTE_SEQUENCE_EXPERIMENT
 #define ROUTE_SEQUENCE_EXPERIMENT 1

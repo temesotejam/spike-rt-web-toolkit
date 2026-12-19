@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/build-pd-practice-zip
+      - feature/post-line-trace
     paths:
       - "apps/**"
       - "web/**"
@@ -39,6 +40,12 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Verify post-line-trace entry state machine
+        if: github.ref == 'refs/heads/feature/post-line-trace'
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Iapps/assignments/PID_Line_Tracer_V2_G_Field tests/post_trace_entry_test.c -lm -o /tmp/post_trace_entry_test
+          /tmp/post_trace_entry_test
 
       - name: Checkout SPIKE-RT read-only
         uses: actions/checkout@v6
