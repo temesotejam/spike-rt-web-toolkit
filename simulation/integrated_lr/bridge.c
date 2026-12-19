@@ -2,13 +2,15 @@
  * No changes to the firmware source files themselves. */
 #define POST_TRACE_HOST
 #include "Post_Line_Trace_LR.c"
+static int post_policy; // 0..3 original, 4..6 realism candidates
 #include "entry_recovery.h"
+#include "inward_trace.h"
 
 static double post_yaw,post_bias;
 static uint32_t post_last_clock;
 static double post_cal_white[2],post_cal_black[2];
 static bool post_music;
-static int post_policy; // 0 baseline, 1 stationary bias, 2 bias+tangent, 3 refined
+
 typedef struct {double d,x,y,yaw;} FrontPoint;
 static FrontPoint front_history[500];static int front_n;
 static double front_x,front_y,front_dist,front_yaw;
@@ -118,24 +120,25 @@ static bool resume_bonus(Trial *c,int side,double forward){
         double direction;
         if(front_tangent(c->o.yaw,&direction))c->origin=direction;
     }
-    if(!turn(c,side*PI,"pivot180")||!trace(c,true))return false;
+    if(!turn(c,side*PI,"pivot180")||!(post_policy>=7?inward_trace(c,true):trace(c,true)))return false;
     stage(c,"red2_stopped",0);
+    if(post_policy>=4&&!refresh_bias(c))return false;
     if(!turn(c,side*PI/2,"pivot90_grid"))return false;
     if(post_policy>=3){
         if(!first_cross_recover(c))return false;
-        for(int i=2;i<=4;i++)if(!crossing(c,true,i))return false;
+        for(int i=2;i<=4;i++)if(!(post_policy>=7?later_x_recover(c,i):post_policy>=4?robust_window(c,true,i,false,155.):crossing(c,true,i)))return false;
     }else for(int i=1;i<=4;i++)if(!crossing(c,true,i))return false;
     if(!centre(c,"back_into_goal_column")||!turn(c,side*PI/2,"pivot90_goal"))return false;
     if(post_policy>=3 && entry_inward_mm>0){
         if(!first_y_after_entry_shift(c))return false;
-        for(int i=2;i<=3;i++)if(!crossing(c,false,i))return false;
-    }else for(int i=1;i<=3;i++)if(!crossing(c,false,i))return false;
+        for(int i=2;i<=3;i++)if(!(post_policy>=4?robust_window(c,false,i,false,155.):crossing(c,false,i)))return false;
+    }else for(int i=1;i<=3;i++)if(!(post_policy>=4?robust_window(c,false,i,false,i==1?85.:155.):crossing(c,false,i)))return false;
     if(!centre(c,"back_into_goal")||!stop(c))return false;
     c->r.reason="complete";stage(c,"complete",0);post_music=true;return true;
 }
 void integrated_red_handoff(int side,float gyro_yaw_deg,float gyro_bias_dps,
                             float bw,float bb,float dw,float db){
-    post_policy=(int)read_env_signed("INTEGRATED_POLICY",0,0,3);
+    post_policy=(int)read_env_signed("INTEGRATED_POLICY",0,0,7);
     post_yaw=RAD(gyro_yaw_deg);post_bias=gyro_bias_dps;post_last_clock=clock_us;
     post_cal_white[0]=bw;post_cal_black[0]=bb;post_cal_white[1]=dw;post_cal_black[1]=db;
     double controller_forward=read_env_signed("INTEGRATED_CONTROLLER_FORWARD_MM",55,35,65);
@@ -147,6 +150,7 @@ void integrated_red_handoff(int side,float gyro_yaw_deg,float gyro_bias_dps,
     printf("RESULT,%s,%d,%d,%d,%d,%.6f,%.6f,%.9f,%.6f,%.6f,%.6f\n",
            trial.r.reason?trial.r.reason:"aborted",trial.r.x,trial.r.y,trial.r.retries,
            post_music,x,y,heading,velocity[4],velocity[0],(clock_us-control_start)*1e-6);
+    printf("ODOM,%.6f,%.6f,%.6f,%.6f\n",true_travel,encoder_travel,true_yaw,encoder_yaw);
     fflush(stdout);
     exit(ok?0:3);
 }
