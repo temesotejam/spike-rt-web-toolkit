@@ -1,14 +1,18 @@
 /*
- * Post_Line_Trace_LR — independent L/R hardware trial, not the competition main.
+ * Post_Line_Trace_LR — independent L/R hardware trial, integrated policy 9 port.
  * C force sensor: start/release and emergency stop; Hub center cancels during run.
  * Coordinates: v in mm/s, angular velocity in rad/s (positive CCW).
  * Nominal geometry and optical profile are provisional, NOT surveyed/field measured.
+ * The 55/24 mm/s scan, multi-height pulse centres, gyro bias refresh and
+ * bounded color-intersection recovery are ported from the integrated policy.
  * Build with POST_TRACE_HOST for a callback interface to the existing Python plant.
  */
 #include <stdint.h>
 #include <stdbool.h>
 #include <math.h>
 #include <string.h>
+
+#define POST_GRID_POLICY 9
 
 #define PI 3.14159265358979323846
 #define RAD(x) ((x)*PI/180.0)
@@ -28,6 +32,7 @@ typedef struct {
     int red[2], colored[2];
 } Observation;
 typedef int (*SampleFn)(double v, double w, Observation *o);
+typedef double (*GyroRateFn)(void);
 typedef void (*StageFn)(const char *stage, int x, int y, int retry);
 typedef struct {
     int x,y,retries;
@@ -46,6 +51,8 @@ typedef struct {
     Result r;
     SampleFn read;
     StageFn stage;
+    GyroRateFn gyro_rate;
+    double *gyro_bias;
     int side;
     double forward, offset, origin, start_time, last_anchor, stall_start;
     Fit hist[N_HISTORY];
@@ -213,7 +220,7 @@ static bool trace(Trial *c,bool reverse){
             if(k%15==0&&n>20&&fabs(c->hist[n-1].enc-c->hist[0].enc)>(reverse?35:55))
                 fit_offset(c,n,reverse);
         }
-        double err=red?0:clip(inverse_outer(clip(dark,.015,.98))+10,-9,9);
+        double err=red?0:clip(inverse_outer(clip(dark,.015,.98))+(reverse?5.:10.),-9,9);
         double w=c->side*.034*err-3.9*(o->yaw-(target-c->offset));
         if(!step(c,(dark>.14||reverse)?v:75.,clip(w,-RAD(70),RAD(70))))return false;
         if(fabs(c->o.enc-start)>(reverse?350:620)||c->o.t-t>18)break;
@@ -252,67 +259,237 @@ static bool peak(Trial *c,Pulse *p,double *position,double *time){
     if(last-first<=7||last-first>=44)return fail(c,"pulse_width");
     *position=ps/ws;*time=ts/ws;return true;
 }
-static bool crossing(Trial *c,bool axis_x,int num){
-    double budget=num==1?(axis_x?600:315):390;
+/* Re-estimate stationary bias without resetting the integrated yaw. The
+ * gyro-rate callback provides a measured sensor sample, never the true pose. */
+static bool refresh_bias(Trial *c){
+    if(!c->gyro_rate || !c->gyro_bias)return fail(c,"stationary_bias_unavailable");
+    if(!stop(c))return false;
+    double sum=0;int n=0;
+    for(int k=0;k<100;k++){
+        if(!step(c,0,0))return false;
+        if(fmax(fabs(c->o.vl),fabs(c->o.vr))<.35 && k>=30){
+            double rate=c->gyro_rate();
+            if(isfinite(rate)){sum+=rate;n++;}
+        }
+        if(n>=30)break;
+    }
+    if(n<30)return fail(c,"stationary_bias_unavailable");
+    double estimate=sum/n;
+    if(fabs(estimate-*c->gyro_bias)>2.0)return fail(c,"stationary_bias_outlier");
+    *c->gyro_bias=estimate;
+    stage(c,"gyro_recalibrated",0);
+    return true;
+}
+static double entry_bad_anchor,entry_inward_mm;
+static double scan_hist_t[2200],scan_hist_yaw[2200];
+static bool robust_peak(Trial *c,Pulse *p,double *position,double *time){
+    double dummy_pos,dummy_time;
+    if(!peak(c,p,&dummy_pos,&dummy_time))return false; // original color/width/strength gates
+    double lo=1e9,hi=-1e9;
+    for(int i=0;i<p->n;i++){lo=fmin(lo,p->data[i].d);hi=fmax(hi,p->data[i].d);}
+    double pos=0,tm=0;int n=0;
+    // At multiple normalized heights use entry/exit edges, interpolated in
+    // encoder-distance and sample time. Averaging guards a noisy single apex.
+    for(int k=0;k<3;k++){
+        double h=lo+(.46+.11*k)*(hi-lo);
+        int a=-1,b=-1;
+        for(int i=1;i<p->n;i++){
+            if(p->data[i-1].d<h&&p->data[i].d>=h&&a<0)a=i;
+            if(p->data[i-1].d>=h&&p->data[i].d<h)b=i;
+        }
+        if(a<1||b<=a)continue;
+        Sample u=p->data[a-1],v=p->data[a],w=p->data[b-1],z=p->data[b];
+        double f=(h-u.d)/(v.d-u.d),g=(h-w.d)/(z.d-w.d);
+        pos+=.5*(u.s+f*(v.s-u.s)+w.s+g*(z.s-w.s));
+        tm+=.5*(u.t+f*(v.t-u.t)+w.t+g*(z.t-w.t));n++;
+    }
+    if(n<2){*position=dummy_pos;*time=dummy_time;return true;}
+    *position=pos/n;*time=tm/n;return true;
+}
+/* Motion controller deliberately decelerates before line detection.
+ * 40/55 mm/s on open floor; 24 mm/s through the stripe. Retry from ~40 mm
+ * ahead of line, at the SAME measurement speed, not creeping indefinitely. */
+static bool robust_window(Trial *c,bool axis_x,int num,bool local,double initial_gate){
+    double budget=local?180.:(num==1?(axis_x?600.:315.):390.);
     for(int attempt=0;attempt<5;attempt++){
-        stage(c,axis_x?"x_measure":"y_measure",attempt);
-        if(!stop(c))return false;
-        double ref=c->o.yaw,start=c->o.enc,time=c->o.t;
-        double gate=attempt?27.:(num==1?(axis_x?260.:85.):155.);
+        stage(c,axis_x?(local?"x_remeasure":"x_measure"):"y_measure",attempt);
+        if(!refresh_bias(c))return false;
+        const double ref=c->o.yaw,start=c->o.enc,time=c->o.t;
         memset(c->pulse,0,sizeof(c->pulse));
         for(int j=0;j<2;j++)c->pulse[j].base=c->o.dark[j];
-        bool seen=false;
-        for(int k=0;k<2000;k++){
-            if(!step(c,GRID_SPEED,clip(5.0*(ref-c->o.yaw),-RAD(30),RAD(30))))return false;
+        bool seen=false;int color_ticks=0;
+        /* Static bounded workspace: not on the 4 KiB task stack. */
+        int hist_n=0;
+        entry_bad_anchor=INFINITY;
+        const double gate=(attempt||local)?16.:initial_gate;
+        // Pitch and distance gate derived from observed previous line, not
+        // absolute map coordinates. Slow only in approximate measurement zone.
+        double slow_at=(attempt||local)?0.:(num==1?(axis_x?initial_gate+125.:fmax(0.,initial_gate+38.)):215.);
+        for(int k=0;k<2200;k++){
             double progress=c->o.enc-start;
+            double speed=(progress>=slow_at||c->pulse[0].state||c->pulse[1].state)?24.:55.;
+            if(!step(c,speed,clip(6.0*(ref-c->o.yaw),-RAD(30),RAD(30))))return false;
+            progress=c->o.enc-start;
+            scan_hist_t[hist_n]=c->o.t;scan_hist_yaw[hist_n++]=c->o.yaw;
             for(int j=0;j<2;j++)if(!observe_pulse(c,&c->pulse[j],j,progress,gate))return false;
+            double first=INFINITY;
+            for(int j=0;j<2;j++)if(c->pulse[j].n>=2)first=fmin(first,c->pulse[j].data[0].s);
+            if(isfinite(first)&&c->o.enc-first>55.){entry_bad_anchor=first;return fail(c,"pulse_too_long");}
+            bool color=false;
+            if(progress>=gate)for(int j=0;j<2;j++)
+                if(c->o.colored[j]&&c->o.dark[j]-c->pulse[j].base>.16)color=true;
+            if(axis_x&&color){
+                if(++color_ticks>=3){entry_bad_anchor=fmin(first,c->o.enc);return fail(c,"colored_crossing");}
+            }else color_ticks=0;
             if(fabs(c->o.yaw-ref)>RAD(4))return fail(c,"heading_changed");
             if(c->pulse[0].state==2&&c->pulse[1].state==2){seen=true;break;}
-            if(progress>budget||c->o.t-time>20)break;
+            if(progress>budget||c->o.t-time>(local?12:22))break;
         }
         if(!seen)return fail(c,"line_not_seen");
         double a,b,ta,tb;
-        if(!peak(c,&c->pulse[0],&a,&ta)||!peak(c,&c->pulse[1],&b,&tb))return false;
+        if(!robust_peak(c,&c->pulse[0],&a,&ta)||!robust_peak(c,&c->pulse[1],&b,&tb))return false;
         double centre=(a+b)/2,angle=atan((b-a)/SPACING);
+        double midtime=(ta+tb)/2,measure_yaw=c->o.yaw;
+        for(int i=1;i<hist_n;i++)if(scan_hist_t[i]>=midtime){
+            double f=clip((midtime-scan_hist_t[i-1])/(scan_hist_t[i]-scan_hist_t[i-1]),0,1);
+            measure_yaw=scan_hist_yaw[i-1]+f*(scan_hist_yaw[i]-scan_hist_yaw[i-1]);break;
+        }
+        double target=measure_yaw+angle;
         if(!stop(c))return false;
         c->r.correction=DEG(angle);c->r.delta_ms=(tb-ta)*1000;
         if(fabs(angle)>RAD(22))return fail(c,"angle_unreliable");
         if(fabs(angle)<=RAD(.7)){
-            c->last_anchor=centre;
-            if(axis_x)c->r.x++;else c->r.y++;
+            c->last_anchor=centre;if(axis_x)c->r.x++;else c->r.y++;
             stage(c,"cross_accepted",attempt);return true;
         }
         if(attempt==4)break;
         c->r.retries++;
-        double back=c->o.enc-centre+65.;
+        double back=c->o.enc-centre+44.;
         if(back<30||back>150)return fail(c,"retry_back_distance");
-        if(!move(c,-back,"retry_back")||!turn(c,.95*angle,"retry_align"))return false;
-        budget=150.;
+        if(!refresh_bias(c)||!move(c,-back,"retry_back")||!refresh_bias(c))return false;
+        // Correct against the heading measured AT the waveform, not the
+        // heading after the reverse manoeuvre. The latter may have drifted.
+        double correction=target-c->o.yaw;
+        if(fabs(correction)>RAD(22))return fail(c,"angle_unreliable");
+        if(!turn(c,correction,"retry_align"))return false;
+        budget=130.;
     }
     return fail(c,"retry_limit");
+}
+
+static bool recoverable_entry_reason(const char *s){
+    return s&&(!strcmp(s,"pulse_too_long")||!strcmp(s,"colored_crossing")||
+           !strcmp(s,"weak_pulse")||!strcmp(s,"pulse_width")||!strcmp(s,"line_not_seen"));
+}
+static bool first_cross_recover(Trial *c){
+    entry_inward_mm=0;
+    if(robust_window(c,true,1,false,260.))return true;
+    for(int i=0;i<2;i++){
+        const char *reason=c->r.reason;
+        if(!recoverable_entry_reason(reason))return false;
+        // An actual measured waveform must anchor the retry.
+        double first=entry_bad_anchor;
+        for(int j=0;j<2;j++)if(c->pulse[j].n>=2)
+            first=fmin(first,c->pulse[j].data[0].s);
+        if(!isfinite(first))return false;
+        c->r.reason=NULL;
+        if(!stop(c))return false;
+        double retreat=c->o.enc-first+70.;
+        if(retreat<35||retreat>220)return fail(c,"entry_recovery_bounds");
+        c->r.retries++;
+        if(!move(c,-retreat,"entry_recovery_back")||
+           !turn(c,c->side*PI/2,"entry_shift_turn"))return false;
+        double before=c->o.enc;
+        double shift;
+        {
+            const double cap=.30*PITCH;
+            double desired=(i==0 && !strcmp(reason,"colored_crossing") && entry_inward_mm<1.)?48.:28.;
+            shift=fmin(desired,cap-entry_inward_mm);
+            if(shift<18.)return fail(c,"entry_recovery_bounds");
+        }
+        if(!move(c,shift,"entry_shift_interior"))return false;
+        entry_inward_mm+=fmax(0.,c->o.enc-before);
+        /* First-line colored crossing means the bottom-row approach may
+         * be angled toward its outer corner. Aim modestly inward on the
+         * retry, before using valid dual-sensor waveform alignment. */
+        double inward=(i==0 && !strcmp(reason,"colored_crossing"))?RAD(6.):0.;
+        if(!turn(c,-c->side*(PI/2-inward),"entry_shift_restore"))return false;
+        if(robust_window(c,true,1,true,27.))return true;
+    }
+    return false;
+}
+
+/* Each measured interior shift consumes part of the initial distance to
+ * the first horizontal line. Rebase only the arming gate; the same
+ * three distinct horizontal lines and peak criteria remain mandatory. */
+static bool first_y_after_entry_shift(Trial *c){
+    double gate=fmax(25.,85.-entry_inward_mm);
+    return robust_window(c,false,1,false,gate);
+}
+
+/* Same bounded, sensor-anchored recovery for later vertical lines, only for
+ * invalid measured waveforms. The line counter is not advanced on failure.
+ * The cumulative shift budget is ~56 mm for policy 7/8, or 0.30 grid pitch
+ * for policy 9; each next move is limited by measured prior shifts. */
+static bool later_x_recover(Trial *c,int num){
+    if(robust_window(c,true,num,false,155.))return true;
+    for(int i=0;i<2 && entry_inward_mm<(.30*PITCH-18.);i++){
+        const char *reason=c->r.reason;
+        if(!recoverable_entry_reason(reason))return false;
+        double first=entry_bad_anchor;
+        for(int j=0;j<2;j++)if(c->pulse[j].n>=2)first=fmin(first,c->pulse[j].data[0].s);
+        if(!isfinite(first))return false;
+        c->r.reason=NULL;if(!stop(c))return false;
+        double retreat=c->o.enc-first+70.;
+        if(retreat<35||retreat>220)return fail(c,"entry_recovery_bounds");
+        c->r.retries++;
+        if(!move(c,-retreat,"entry_recovery_back")||!turn(c,c->side*PI/2,"entry_shift_turn"))return false;
+        double before=c->o.enc;
+        double shift=fmin(28.,.30*PITCH-entry_inward_mm);
+        if(shift<18.)return fail(c,"entry_recovery_bounds");
+        if(!move(c,shift,"entry_shift_interior"))return false;
+        entry_inward_mm+=fmax(0.,c->o.enc-before);
+        if(!turn(c,-c->side*PI/2,"entry_shift_restore"))return false;
+        if(robust_window(c,true,num,true,27.))return true;
+    }
+    return false;
 }
 static bool centre(Trial *c,const char *label){
     double back=c->o.enc-c->last_anchor+PITCH/2-c->forward;
     if(back<=30||back>=220)return fail(c,"invalid_back_distance");
     return move(c,-back,label);
 }
-/* Returns reason and counts. Hardware entry is separately responsible for
- * motor braking on every exit (including user cancellation or sensor failure). */
-int post_trace_run(int side,double forward,SampleFn sample,StageFn report,Result *out){
+/* Shared measured-grid policy. The caller has already braked on red,
+ * re-estimated bias and set a local origin from the final straight. */
+static bool post_trace_after_red(Trial *c){
+    if(!turn(c,c->side*PI,"pivot180")||!trace(c,true))return false;
+    stage(c,"red2_stopped",0);
+    if(!refresh_bias(c)||!turn(c,c->side*PI/2,"pivot90_grid"))return false;
+    if(!first_cross_recover(c))return false;
+    for(int i=2;i<=4;i++)if(!later_x_recover(c,i))return false;
+    if(!centre(c,"back_into_goal_column")||!turn(c,c->side*PI/2,"pivot90_goal"))return false;
+    if(entry_inward_mm>0){
+        if(!first_y_after_entry_shift(c))return false;
+        for(int i=2;i<=3;i++)if(!robust_window(c,false,i,false,155.))return false;
+    }else for(int i=1;i<=3;i++)if(!robust_window(c,false,i,false,i==1?85.:155.))return false;
+    if(!centre(c,"back_into_goal")||!stop(c))return false;
+    c->r.reason="complete";stage(c,"complete",0);return true;
+}
+/* Independent trial still starts on the final black straight. No extra
+ * advance is commanded after red. Hardware entry brakes on every return. */
+int post_trace_run(int side,double forward,SampleFn sample,StageFn report,
+                   GyroRateFn gyro_rate,double *gyro_bias,Result *out){
     Trial *c=&trial;memset(c,0,sizeof(*c));
     c->read=sample;c->stage=report;c->side=side;c->forward=forward;c->stall_start=-1;
-    if((side!=1&&side!=-1)||forward<35||forward>65||!sample){
+    c->gyro_rate=gyro_rate;c->gyro_bias=gyro_bias;
+    if((side!=1&&side!=-1)||forward<35||forward>65||!sample||!gyro_rate||!gyro_bias){
         c->r.reason="invalid_config";*out=c->r;return 0;
     }
     if(!step(c,0,0))goto done;
     c->start_time=c->o.t;c->origin=c->o.yaw;
-    if(!stop(c)||!trace(c,false)||!turn(c,side*PI,"pivot180")||
-       !trace(c,true)||!turn(c,side*PI/2,"pivot90_grid"))goto done;
-    for(int i=1;i<=4;i++)if(!crossing(c,true,i))goto done;
-    if(!centre(c,"back_into_goal_column")||!turn(c,side*PI/2,"pivot90_goal"))goto done;
-    for(int i=1;i<=3;i++)if(!crossing(c,false,i))goto done;
-    if(!centre(c,"back_into_goal")||!stop(c))goto done;
-    c->r.reason="complete";stage(c,"complete",0);
+    if(!stop(c)||!trace(c,false))goto done;
+    stage(c,"red1_stopped",0);
+    if(!refresh_bias(c)||!post_trace_after_red(c))goto done;
 done:
     c->r.time=c->o.t-c->start_time;
     if(!c->r.reason)c->r.reason="aborted";
@@ -430,6 +607,11 @@ static int hardware_sample(double v,double w,Observation *o){
     }
     return 1;
 }
+static double hardware_gyro_rate(void){
+    float a[3]={0,0,0};
+    hub_imu_get_angular_velocity(a);
+    return a[2];
+}
 static void hardware_stage(const char *name,int x,int y,int retry){
     /* Do not play completion tones during any intermediate stage. */
     syslog(LOG_NOTICE,"POST %s X=%d Y=%d retry=%d",name,x,y,retry);
@@ -491,7 +673,7 @@ void main_task(intptr_t exinf){
             if(!force_start()){release_buttons();continue;}
             if(!calibrate_gyro()){report_error();dly_tsk(700000U);continue;}
             Result r;
-            bool ok=post_trace_run(selection==0?1:-1,forward_mm,hardware_sample,hardware_stage,&r);
+            bool ok=post_trace_run(selection==0?1:-1,forward_mm,hardware_sample,hardware_stage,hardware_gyro_rate,&gyro_bias,&r);
             brake();
             if(ok&&r.x==4&&r.y==3){
                 hub_display_char('O');hub_speaker_play_tone(880,180);dly_tsk(240000U);

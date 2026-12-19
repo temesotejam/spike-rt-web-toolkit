@@ -40,6 +40,28 @@ static inline field_goal_status_t field_goal_update(field_goal_t *goal,
     bool armed, bool red, uint32_t now_us, float distance_mm,
     unsigned confirm_ticks, float advance_mm, uint32_t limit_us)
 {
+    /* Zero advance is an immediate-brake confirmation mode. A candidate
+     * starts braking on its first armed red sample, never waiting until
+     * confirmation while moving. A false red cannot restart the robot. */
+    if (advance_mm <= 0.0f) {
+        if (goal->status == FIELD_GOAL_WAIT && armed && red) {
+            goal->status = FIELD_GOAL_ADVANCE; /* braking / confirming */
+            goal->start_mm = distance_mm;
+            goal->start_us = now_us;
+            goal->red_ticks = 1U;
+        } else if (goal->status == FIELD_GOAL_ADVANCE) {
+            if (!isfinite(distance_mm) || fabsf(distance_mm-goal->start_mm)>120.0f ||
+                (uint32_t)(now_us-goal->start_us) >= limit_us) {
+                goal->status = FIELD_GOAL_TIMEOUT;
+                return goal->status;
+            }
+            if (red) ++goal->red_ticks;
+            else goal->red_ticks = 0U;
+        }
+        if (goal->status == FIELD_GOAL_ADVANCE && goal->red_ticks >= confirm_ticks)
+            goal->status = FIELD_GOAL_REACHED;
+        return goal->status;
+    }
     if (goal->status == FIELD_GOAL_WAIT) {
         if (!armed || !red) goal->red_ticks = 0U;
         else if (++goal->red_ticks >= confirm_ticks) {
