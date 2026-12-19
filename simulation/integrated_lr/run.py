@@ -112,7 +112,7 @@ def reference_paths(out):
             refs[route]=np.array([[float(z['x_px']),float(z['y_px']),float(z['heading_image_deg'])] for z in csv.DictReader(f)])
     return refs
 
-def compile_host(app,post,work):
+def compile_host(app,post,work,front_policy=0):
     inc=work/'inc';inc.mkdir()
     names=['kernel.h','kernel_cfg.h','t_syslog.h','syssvc/serial.h','serial/serial.h']
     names+=['spike/pup/'+s+'.h' for s in ('motor','colorsensor','forcesensor')]
@@ -120,6 +120,8 @@ def compile_host(app,post,work):
     for n in names:
         p=inc/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('#include "host_spike.h"\n')
     source=(app/'PID_Line_Tracer_V2_G_Field.c').read_text()
+    from front_candidate import patch_front
+    source=patch_front(source,front_policy)
     anchor='            const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,'
     assert source.count(anchor)==1,"front handoff anchor changed — review required"
     hook='''            if (armed && !red && imu_estimator.bias_valid) {
@@ -149,7 +151,7 @@ def footprint(x,y,heading,forward):
             [(-68,max(63,forward+15),-56,56),(-44,44,-84,-60),(-44,44,60,84)]
             for f in (a,b) for l in (c,d)]
 
-def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0):
+def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0,front_policy=0):
     name="left_route" if route=='L' else "right_route";items=wp[name];start=items[0];goal=items[-1]
     sx,sy=start['point_px'];hd=float(start['heading_image_deg'])
     # Reproduce course start placement from previous validated tests.
@@ -185,9 +187,9 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
         # the real logs compare encoder/IMU, not ground truth.
         # Deterministic seeds, signed initial yaw/offset, full-run rolling slip,
         # differential motor response, asynchronous optical sampling, gyro drift.
-        sign=-1 if disturbance in ("real_b","real_d","real_f","real_h") else 1
-        seed={"real_a":103,"real_b":271,"real_c":499,"real_d":733,"real_e":811,"real_f":977,"real_g":1237,"real_h":1429}[disturbance]
-        heavy=disturbance in ("real_c","real_d","real_e","real_f","real_g","real_h")
+        sign=-1 if disturbance in ("real_b","real_d","real_f","real_h","real_j") else 1
+        seed={"real_a":103,"real_b":271,"real_c":499,"real_d":733,"real_e":811,"real_f":977,"real_g":1237,"real_h":1429,"real_i":1709,"real_j":1901}[disturbance]
+        heavy=disturbance in ("real_c","real_d","real_e","real_f","real_g","real_h","real_i","real_j")
         lat+=sign*(3 if not heavy else 5);hd+=sign*(1.5 if not heavy else 2.5)
         delta=.0038 if not heavy else .006
         rx,ry=geo[route]["red"]
@@ -311,7 +313,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
         success=bool(front_ok and res['music'] and res['nx']==4 and res['ny']==3 and margin>=0 and outside is None and res['time']<=240 and cross_truth_ok)
     row=dict(route=route,forward=forward,controller_forward=controller,disturbance=disturbance,
              first_ok=front_ok,events=events,markers=hits,lap=lap,max_line_mm=maxline*4,ordered_mm=None if ordered_error is None else ordered_error*4,sound_ok=sound_ok,red=red,
-             result=res,success=success,policy=policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
+             result=res,success=success,policy=policy,front_policy=front_policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
     (out/(key+'.json')).write_text(json.dumps(row,indent=2))
     print(key,"front",front_ok,"events",events,"result",res and res['reason'],"counts",res and (res['nx'],res['ny']),
           "success",success,"margin",margin,flush=True)
@@ -322,21 +324,22 @@ def main():
     a.add_argument('--post',type=Path,default=DEFAULT_POST);a.add_argument('--output',type=Path,required=True)
     a.add_argument('--forward',type=float,nargs='+',default=[35,55]);a.add_argument('--controller-forward',type=float)
     a.add_argument('--routes',choices=['L','R'],nargs='+',default=['L','R']);a.add_argument('--compound',action='store_true')
-    a.add_argument('--policy',type=int,choices=range(8),default=7,
-                   help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery; 4 robust stop and remeasure; 5 peak-time yaw anchor; 6 55/24 mm/s transit/measurement; 7 inward reverse trace and later-line recovery")
+    a.add_argument('--policy',type=int,choices=range(10),default=9,
+                   help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery; 4 robust stop and remeasure; 5 peak-time yaw anchor; 6 55/24 mm/s transit/measurement; 7 inward reverse trace and later-line recovery; 8 color-entry directional retry; 9 pitch-bounded larger color avoidance")
+    a.add_argument('--front-policy',type=int,choices=range(8),default=6,help='0 unchanged app; 3 stable lap/crossing recovery; 4-7 straight-speed trials (6 selected)')
     a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
-    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h'],
+    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j'],
                    help="explicit scenario list; overrides --compound")
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     base,geo,wp=raster(out,args.solid_red);refs=reference_paths(out);rows=[]
     with tempfile.TemporaryDirectory() as tmp:
-        exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp))
+        exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp),args.front_policy)
         for forward in args.forward:
             for route in args.routes:
                 for dist in (args.disturbances or (['nominal','compound'] if args.compound else ['nominal'])):
-                    rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy))
-    (out/'summary.json').write_text(json.dumps(dict(solid_red=args.solid_red,policy=args.policy,geometry=geo,cases=rows),indent=2))
+                    rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy))
+    (out/'summary.json').write_text(json.dumps(dict(solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,geometry=geo,cases=rows),indent=2))
     if args.require_all and not all(r['success'] for r in rows):raise SystemExit(1)
 
 if __name__=='__main__':main()
