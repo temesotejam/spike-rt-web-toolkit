@@ -1,5 +1,14 @@
 """Host-only front controller candidates. Exact anchors protect against stale main source."""
 def patch_front(source, policy):
+    if policy >= 72:
+        return patch_extra_arc(patch_front(source,71 if policy in (73,75) else 68),policy)
+    if policy >= 64:
+        return patch_straight_anchor(patch_front(source,54),policy)
+    if policy >= 56:
+        base=52 if policy in (56,58,60,62) else 54
+        return patch_landmark_fast(patch_front(source,base),policy)
+    if policy >= 48:
+        return patch_landmark_ff(patch_front(source,36),policy)
     if policy >= 44:
         base_loop=35 if policy in (44,45) else 37
         first=39 if policy in (44,46) else 42
@@ -459,4 +468,148 @@ def patch_initial_speed(source,policy):
         # the low-evidence recovery and both 90-degree gates untouched.
         replace('bool curve_fast_ok=(curve_small || curve_large) && curve_clear &&',
             'bool curve_fast_ok=(curve_small || curve_large || (route_enabled && route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && route_corner.turning)) && curve_clear &&')
+    return source
+
+def patch_landmark_ff(source,policy):
+    """Local feedforward from completed, observed course events; never true pose."""
+    def replace(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError(f"Landmark anchor {a[:100]!r} count={source.count(a)}")
+        source=source.replace(a,b)
+    replace('unsigned curve_fast_ticks=0; float curve_fast_ratio=0;',
+            'unsigned curve_fast_ticks=0; float curve_fast_ratio=0; float ff_anchor_mm=0; unsigned ff_anchor_event=0;')
+    replace('curve_fast_ticks=0;curve_fast_ratio=0;late_t6_uncertain=false;',
+            'curve_fast_ticks=0;curve_fast_ratio=0;ff_anchor_mm=0;ff_anchor_event=0;late_t6_uncertain=false;')
+    replace('                if (event.edge_changed) {',
+            '''                if (event.edge_changed) {
+                    ff_anchor_mm=odometry.distance_mm;
+                    ff_anchor_event=event.event_number;''')
+    replace('        const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);',
+            '''        /* Start only after confirmed event 2 or 7. Fuse observed direction
+         * with a provisional radius and bounded local travel. No FF while the
+         * line is ambiguous, during a crossing, or approaching the next marker. */
+        float ff_rel=odometry.distance_mm-ff_anchor_mm;
+        bool ff_arc=(ff_anchor_event==2U && route_seq.state==ROUTE_SEQ_WAIT_FIRST_BLUE) ||
+            (ff_anchor_event==7U && route_seq.state==ROUTE_SEQ_WAIT_FINAL_90 && !route_corner.final_done);
+        float ff_window=ff_arc?fminf(clamp_float((ff_rel-100.0f)/120.0f,0,1),
+                            clamp_float((960.0f-ff_rel)/180.0f,0,1)):0;
+        float ff_sign=right_boundary?-1.0f:1.0f;
+        bool ff_ok=ff_window>0 && curve_clear && !opposite && !boundary_lost &&
+            ff_sign*route_heading.rate_dps< -4.0f &&
+            fabsf(route_heading.rate_dps)<48.0f && fabsf(error)<26.0f &&
+            fabsf(derivative_filtered)<330.0f;
+        const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);''')
+    # Steering uses lane feedback plus bounded feedforward. Keep the
+    # original small-loop policy and the original safety/sequence logic.
+    gain={48:.30,49:.50,50:.70,51:.50,52:.50,53:.35,54:.55,55:.30}[policy]
+    keep={48:.90,49:.85,50:.80,51:.85,52:.85,53:.90,54:.85,55:.95}[policy]
+    v={48:0,49:0,50:0,51:150,52:175,53:180,54:195,55:165}[policy]
+    if v:
+        replace('        float steering_limit = MAX_STEERING;',
+                f'''        if(ff_ok && fabsf(error)<19.0f && fabsf(derivative_filtered)<225.0f)
+            base_speed=(int32_t)fmaxf(base_speed,100.0f+({v}.0f-100.0f)*ff_window);
+        float steering_limit = MAX_STEERING;''')
+    replace('        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */',
+            f'''        if(ff_ok){{
+            float ff=ff_sign*base_speed*72.0f/(ff_anchor_event==2U?520.0f:620.0f);
+            steering=(1.0f-ff_window*(1.0f-{keep:.2f}f))*steering+
+                ff_window*{gain:.2f}f*ff;
+        }}
+        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */''')
+    return source
+
+def patch_landmark_fast(source,policy):
+    """Small-loop speed or turn/straight refinements from physical anchors."""
+    def replace(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError(f"Landmark fast anchor {a[:100]!r} count={source.count(a)}")
+        source=source.replace(a,b)
+    if policy in (56,57,58,59):
+        v=185 if policy in (56,57) else 200
+        replace('float target=165.0f*clamp_float','float target='+str(v)+'.0f*clamp_float')
+    if policy in (60,61,62,63):
+        # Add a bounded curve boost only after a physical 90 degree corner
+        # onset has been recognized following the intervening straight.
+        replace('bool curve_fast_ok=(curve_small || curve_large) && curve_clear &&',
+                '''bool ff_second_turn=route_enabled && route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 &&
+              route_corner.initial_count==1U && route_corner.turning && first_corner_mm>0 &&
+              odometry.distance_mm-first_corner_mm>1000.0f &&
+              (right_boundary?1.0f:-1.0f)*route_heading.rate_dps>8.0f;
+        bool curve_fast_ok=(curve_small || curve_large || ff_second_turn) && curve_clear &&''')
+        if policy in (62,63):
+            # Stronger window for later straight after first corner,
+            # still fully checked by the existing optical confidence gate.
+            replace('local_fast_add+(focus_final && focus_visible?460.0f:220.0f)*dt',
+               'local_fast_add+(focus_visible?460.0f:220.0f)*dt')
+    return source
+
+def patch_straight_anchor(source,policy):
+    """Short-horizon straight heading anchor learned only from visible line."""
+    def replace(a,b):
+        nonlocal source
+        if source.count(a)!=1: raise RuntimeError(f"Straight anchor {a[:100]!r} count={source.count(a)}")
+        source=source.replace(a,b)
+    replace('unsigned ff_anchor_event=0;',
+            'unsigned ff_anchor_event=0; unsigned straight_ticks=0; float straight_yaw=0,straight_add=0; int straight_prev_zone=0;')
+    replace('ff_anchor_event=0;late_t6_uncertain=false;',
+            'ff_anchor_event=0;straight_ticks=0;straight_yaw=0;straight_add=0;straight_prev_zone=0;late_t6_uncertain=false;')
+    mode={64:1,65:1,66:1,67:3,68:2,69:3,70:3,71:2}[policy]
+    replace('        const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);',
+            f'''        int straight_zone=0;
+        float straight_rel=0,straight_window=0;
+        if(route_enabled && route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && !route_corner.turning){{
+            if(({mode}&1) && route_corner.initial_count==0U && odometry.distance_mm>250.0f){{
+                straight_zone=1; straight_rel=odometry.distance_mm;
+                straight_window=clamp_float((1500.0f-straight_rel)/250.0f,0,1);
+            }}else if(({mode}&2) && route_corner.initial_count==1U && first_corner_mm>0){{
+                straight_zone=2;straight_rel=odometry.distance_mm-first_corner_mm;
+                if(straight_rel>140.0f)straight_window=clamp_float((1000.0f-straight_rel)/260.0f,0,1);
+            }}
+        }}
+        bool straight_valid=straight_window>0 && matched && !recovery && !opposite &&
+            recovery_resume_hrt==0 && !route_settling && !route_partial &&
+            !blue_left && !blue_right && !blue_junction_override && !boundary_lost &&
+            !transition_uncertain && !both_dark_uncertain && route_cross.status!=EDGE_CROSSING &&
+            (active_right_boundary?normalized_right-normalized_left:normalized_left-normalized_right)>65.0f &&
+            fabsf(error)<12.0f && fabsf(route_heading.rate_dps)<7.0f &&
+            fabsf(route_heading.rate_dps-odometry.encoder_yaw_rate_deg_s)<1.5f &&
+            fabsf(odometry.curvature_per_m)<1.0f;
+        if(!straight_valid || straight_zone!=straight_prev_zone)straight_ticks=0;
+        straight_prev_zone=straight_zone;
+        if(straight_valid){{
+            if(straight_ticks==0) straight_yaw=route_heading.yaw_deg;
+            if(straight_ticks<25U){{
+                straight_yaw+=remainderf(route_heading.yaw_deg-straight_yaw,360.0f)/(straight_ticks+1U);
+                ++straight_ticks;
+            }}else {{
+                straight_yaw-=clamp_float(error*.4f,-2.0f,2.0f)*dt;
+                if(fabsf(remainderf(route_heading.yaw_deg-straight_yaw,360.0f))>5.0f)straight_ticks=0;
+            }}
+        }}
+        const motion_state_t motion_state = classify_motion(odometry.encoder_yaw_rate_deg_s);''')
+    if policy in (65,66,67,69,70,71):
+        gain=3.0 if policy in (65,67,69,71) else 5.0
+        replace('        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */',
+                f'''        if(straight_valid && straight_ticks>=25U)
+            steering+=straight_window*clamp_float({gain:.1f}f*remainderf(route_heading.yaw_deg-straight_yaw,360.0f)+
+                 1.0f*route_heading.rate_dps,-22.0f,22.0f);
+        /* Avoid abrupt reversals at a shallow merge or on reacquisition. */''')
+    cap=310 if policy in (64,65,68,69,71) else 365
+    replace('        /* Secondary curve-local speed increment.',
+            f'''        float straight_hi=(float)fmaxf(left_speed,right_speed);
+        float straight_want=straight_valid && straight_ticks>=25U && left_speed>0 && right_speed>0 &&
+              fabsf(derivative_filtered)<190.0f && fabsf(steering)<22.0f?
+            fmaxf(0,{cap}.0f-straight_hi)*straight_window*clamp_float((12.0f-abs_error)/7.0f,0,1):0;
+        straight_add=fminf(straight_want,straight_add+300.0f*dt);
+        float straight_mul=1.0f+straight_add/fmaxf(1,straight_hi);
+        left_speed=(int32_t)(left_speed*straight_mul+.5f);
+        right_speed=(int32_t)(right_speed*straight_mul+.5f);
+        /* Secondary curve-local speed increment.''')
+    return source
+
+def patch_extra_arc(source,policy):
+    """Additional small-loop and outer arc acceleration trial."""
+    v=185 if policy in (72,73) else 200
+    a='float target=165.0f*clamp_float'; assert source.count(a)==1
+    source=source.replace(a,f'float target={v}.0f*clamp_float')
     return source
