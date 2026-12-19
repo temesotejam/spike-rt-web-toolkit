@@ -86,9 +86,20 @@ static bool first_cross_recover(Trial *c){
         if(!move(c,-retreat,"entry_recovery_back")||
            !turn(c,c->side*PI/2,"entry_shift_turn"))return false;
         double before=c->o.enc;
-        if(!move(c,28.,"entry_shift_interior"))return false;
+        double shift=28.;
+        if(post_policy>=9){
+            const double cap=.30*PITCH;
+            double desired=(i==0 && !strcmp(reason,"colored_crossing") && entry_inward_mm<1.)?48.:28.;
+            shift=fmin(desired,cap-entry_inward_mm);
+            if(shift<18.)return fail(c,"entry_recovery_bounds");
+        }
+        if(!move(c,shift,"entry_shift_interior"))return false;
         entry_inward_mm+=fmax(0.,c->o.enc-before);
-        if(!turn(c,-c->side*PI/2,"entry_shift_restore"))return false;
+        /* First-line colored crossing means the bottom-row approach may
+         * be angled toward its outer corner. Aim modestly inward on the
+         * retry, before using valid dual-sensor waveform alignment. */
+        double inward=(post_policy>=8 && i==0 && !strcmp(reason,"colored_crossing"))?RAD(post_policy>=9?6.:5.):0.;
+        if(!turn(c,-c->side*(PI/2-inward),"entry_shift_restore"))return false;
         if(first_cross_window(c,true,true,27.))return true;
     }
     return false;
@@ -105,10 +116,11 @@ static bool first_y_after_entry_shift(Trial *c){
 
 /* Same bounded, sensor-anchored recovery for later vertical lines, only for
  * invalid measured waveforms. The line counter is not advanced on failure.
- * A maximum total ~56 mm inward shift prevents repeated blind wandering. */
+ * The cumulative shift budget is ~56 mm for policy 7/8, or 0.30 grid pitch
+ * for policy 9; each next move is limited by measured prior shifts. */
 static bool later_x_recover(Trial *c,int num){
     if(robust_window(c,true,num,false,155.))return true;
-    for(int i=0;i<2 && entry_inward_mm<40.;i++){
+    for(int i=0;i<2 && entry_inward_mm<(post_policy>=9?.30*PITCH-18.:40.);i++){
         const char *reason=c->r.reason;
         if(!recoverable_entry_reason(reason))return false;
         double first=entry_bad_anchor;
@@ -120,7 +132,9 @@ static bool later_x_recover(Trial *c,int num){
         c->r.retries++;
         if(!move(c,-retreat,"entry_recovery_back")||!turn(c,c->side*PI/2,"entry_shift_turn"))return false;
         double before=c->o.enc;
-        if(!move(c,28.,"entry_shift_interior"))return false;
+        double shift=post_policy>=9?fmin(28.,.30*PITCH-entry_inward_mm):28.;
+        if(shift<18.)return fail(c,"entry_recovery_bounds");
+        if(!move(c,shift,"entry_shift_interior"))return false;
         entry_inward_mm+=fmax(0.,c->o.enc-before);
         if(!turn(c,-c->side*PI/2,"entry_shift_restore"))return false;
         if(robust_window(c,true,num,true,27.))return true;
