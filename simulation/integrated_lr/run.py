@@ -122,7 +122,12 @@ def compile_host(app,post,work):
     source=(app/'PID_Line_Tracer_V2_G_Field.c').read_text()
     anchor='            const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,'
     assert source.count(anchor)==1,"front handoff anchor changed — review required"
-    hook='''            if (armed && red) {
+    hook='''            if (armed && !red && imu_estimator.bias_valid) {
+                extern void integrated_front_observe(int,float,float,float,float,int);
+                integrated_front_observe(right_boundary?-1:1,odometry.distance_mm,imu_estimator.yaw_deg,
+                    normalized_left,normalized_right, color_left.color != COLOR_CLASS_BLUE && color_right.color != COLOR_CLASS_BLUE);
+            }
+            if (armed && red) {
                 extern void integrated_red_handoff(int,float,float,float,float,float,float);
                 if (!imu_estimator.bias_valid) { pup_motor_brake(motor_left); pup_motor_brake(motor_right); syslog(LOG_ERROR,"INTEGRATED IMU invalid"); break; }
                 integrated_red_handoff(right_boundary?-1:1,imu_estimator.yaw_deg,imu_estimator.z_bias_dps,
@@ -144,7 +149,7 @@ def footprint(x,y,heading,forward):
             [(-68,max(63,forward+15),-56,56),(-44,44,-84,-60),(-44,44,60,84)]
             for f in (a,b) for l in (c,d)]
 
-def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal"):
+def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0):
     name="left_route" if route=='L' else "right_route";items=wp[name];start=items[0];goal=items[-1]
     sx,sy=start['point_px'];hd=float(start['heading_image_deg'])
     # Reproduce course start placement from previous validated tests.
@@ -153,12 +158,28 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal")
     params={"HOST_FIELD_MODE":"1","HOST_BOUNDARY_MODE":"RIGHT" if route=='R' else "LEFT",
        "HOST_START_WAIT_US":"1500000","HOST_SENSOR_CENTER_SPACING_MM":"24","HOST_OPTICAL_MODEL":"2",
        "HOST_OPTICAL_SIGMA_MM":"3.5","HOST_OPTICAL_SURROUND":".2","HOST_SENSOR_FORWARD_MM":str(forward),
-       "INTEGRATED_CONTROLLER_FORWARD_MM":str(controller)}
+       "INTEGRATED_CONTROLLER_FORWARD_MM":str(controller),"INTEGRATED_POLICY":str(policy)}
     if disturbance=="compound":
         lat+=3;hd+=2
         params.update(HOST_WHEEL_SCALE_L="1.0045",HOST_WHEEL_SCALE_R=".9955",
                       HOST_GYRO_DRIFT_DPS=".12",HOST_LIGHT_START_S="12",HOST_LIGHT_DURATION_S="185",
                       HOST_LIGHT_OFFSET="2",HOST_LIGHT_GAIN_DELTA=".02",HOST_LIGHT_NOISE=".25")
+    elif disturbance=="inverse":
+        # Held-out sign-reversed start, wheel, gyro and illumination perturbations.
+        lat-=3;hd-=2
+        params.update(HOST_WHEEL_SCALE_L=".9955",HOST_WHEEL_SCALE_R="1.0045",
+                      HOST_GYRO_DRIFT_DPS="-.12",HOST_LIGHT_START_S="12",HOST_LIGHT_DURATION_S="185",
+                      HOST_LIGHT_OFFSET="-2",HOST_LIGHT_GAIN_DELTA="-.02",HOST_LIGHT_NOISE=".25",
+                      HOST_LIGHT_SEED="17")
+    elif disturbance=="postlight":
+        # Delayed lighting, unequal sensors, modest wheel/track errors. No
+        # physically measured tolerances are implied by these hypotheses.
+        lat+=1.5;hd-=1
+        params.update(HOST_WHEEL_SCALE_L=".998",HOST_WHEEL_SCALE_R="1.002",
+                      HOST_GYRO_DRIFT_DPS=".08",HOST_TRACK_SCALE="1.005",HOST_MOTOR_TAU=".115",
+                      HOST_LIGHT_START_S="100",HOST_LIGHT_DURATION_S="45",HOST_LIGHT_RAMP_S="2",
+                      HOST_LIGHT_OFFSET="-2",HOST_LIGHT_GAIN_DELTA="-.025",HOST_LIGHT_ASYM=".4",
+                      HOST_LIGHT_NOISE=".20",HOST_LIGHT_SEED="29")
     a=math.radians(float(start['heading_image_deg']))
     # Preserve the prior sensor-relative placement when changing the ONE
     # physical mounting position for the entire run, not just at the seam.
@@ -245,7 +266,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal")
         success=bool(front_ok and res['music'] and res['nx']==4 and res['ny']==3 and margin>=0 and outside is None and res['time']<=240)
     row=dict(route=route,forward=forward,controller_forward=controller,disturbance=disturbance,
              first_ok=front_ok,events=events,markers=hits,lap=lap,max_line_mm=maxline*4,ordered_mm=None if ordered_error is None else ordered_error*4,sound_ok=sound_ok,red=red,
-             result=res,success=success,goal_margin_mm=margin,post_outline_outside=outside,stages=stages,host_returncode=p.returncode)
+             result=res,success=success,policy=policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,stages=stages,host_returncode=p.returncode)
     (out/(key+'.json')).write_text(json.dumps(row,indent=2))
     print(key,"front",front_ok,"events",events,"result",res and res['reason'],"counts",res and (res['nx'],res['ny']),
           "success",success,"margin",margin,flush=True)
@@ -256,6 +277,11 @@ def main():
     a.add_argument('--post',type=Path,default=DEFAULT_POST);a.add_argument('--output',type=Path,required=True)
     a.add_argument('--forward',type=float,nargs='+',default=[35,55]);a.add_argument('--controller-forward',type=float)
     a.add_argument('--routes',choices=['L','R'],nargs='+',default=['L','R']);a.add_argument('--compound',action='store_true')
+    a.add_argument('--policy',type=int,choices=range(4),default=3,
+                   help="0 original; 1 stationary gyro bias; 2 plus front tangent; 3 plus bounded first-line recovery")
+    a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
+    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight'],
+                   help="explicit scenario list; overrides --compound")
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     base,geo,wp=raster(out,args.solid_red);refs=reference_paths(out);rows=[]
@@ -263,8 +289,9 @@ def main():
         exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp))
         for forward in args.forward:
             for route in args.routes:
-                for dist in (['nominal','compound'] if args.compound else ['nominal']):
-                    rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist))
-    (out/'summary.json').write_text(json.dumps(dict(solid_red=args.solid_red,geometry=geo,cases=rows),indent=2))
+                for dist in (args.disturbances or (['nominal','compound'] if args.compound else ['nominal'])):
+                    rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy))
+    (out/'summary.json').write_text(json.dumps(dict(solid_red=args.solid_red,policy=args.policy,geometry=geo,cases=rows),indent=2))
+    if args.require_all and not all(r['success'] for r in rows):raise SystemExit(1)
 
 if __name__=='__main__':main()
