@@ -29,12 +29,12 @@ jobs:
         run: |
           python simulation/color_sensor_led_pair/run.py \
             --output out/off --forward 55 --routes L R \
-            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0
+            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j real_k real_l real_m real_n real_o real_p real_q real_r real_s real_t real_u real_v real_w real_x flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0
       - name: Ambient subtraction - correction ON
         run: |
           python simulation/color_sensor_led_pair/run.py \
             --output out/on --forward 55 --routes L R \
-            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0 --led-correction
+            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j real_k real_l real_m real_n real_o real_p real_q real_r real_s real_t real_u real_v real_w real_x flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0 --led-correction
       - name: Render trajectories
         if: always()
         run: |
