@@ -1097,3 +1097,35 @@ GitHub Actions [run 50785581014](https://github.com/temesotejam/spike-rt-web-too
 - 50/60/100/120Hzフリッカ：照明位相による残差を評価。
 
 走行制御に反映する前に、補正値そのものの精度をこの分解で確認する。補正更新周期は固定し、走行中の周期変更は導入しない。
+
+
+## 28. 補正値の誤差分解シミュレータを追加
+
+`simulation/color_sensor_led_pair/error_decomposition.py` を追加した。これは既存の走行シミュレータとは独立した解析用モデルで、ON/OFFペアの誤差を路面位置変化・環境光変化・総合補正誤差に分けてCSV出力する。
+
+### 28.1 計算モデル
+
+- LED ON時刻t: `ON = surface(x) + ambient(t)`
+- LED OFF時刻t+Δt: `OFF = ambient(t+Δt)`
+- 補正値: `C = ON - OFF`
+- 空間誤差: `surface(x) - surface(x + vΔt)`
+- 環境光残差: `ambient(t) - ambient(t+Δt)`
+- 総合誤差: `C - surface(x)`（上記2誤差の和）
+
+### 28.2 条件
+
+- 速度: 40/55/70mm/s
+- ペア間隔: 10ms
+- 照明変動: 静的、50/60/100/120Hz
+- 路面: 均一白、均一黒、黒白境界
+- 境界初期位置: -5～+5mmを複数点
+- 照明位相: 各周波数72位相
+- RGB各チャンネル別にRMS/MAE/最大絶対誤差を出力
+
+### 28.3 制限
+
+このモデルは、白/黒RGB、環境光レベル、フリッカ振幅、境界遷移幅を明示的な仮定値で置いた解析モデルであり、SPIKE Prime 45605の実測特性ではない。特にLEDスペクトルと環境光の分光応答、センサ視野、RGB値の内部更新・保持挙動は実測で校正されていない。したがって絶対RGB誤差を実機性能として解釈せず、ON/OFF時間差・移動量・照明位相の依存性を理解するために使う。
+
+### 28.4 実行
+
+独立workflow `.github/workflows/led-correction-simulation.yml` に誤差分解ステップを追加した。成果物 `out/error-decomposition/error_decomposition.csv` と `summary.json` に保存する。コミット `c80d9fef` 時点でコードとworkflow変更を保存済み。Actions runの生成・完了はまだ確認できていないため、実行結果は未確定。
