@@ -1,7 +1,7 @@
 {
   "id": "Color_Sensor_LED_Pair_Test",
   "name": "Color Sensor LED Pair Test",
-  "description": "実験用：SPIKE PrimeカラーセンサをC/Dに接続し、RGB_Iモードを維持したままHブリッジで左右LED電源を同期ON/OFF。500msごとに切り替え、左右RGBをUSBシリアルへ記録します。",
-  "warning": "実験用ファームウェアです。C/Dにカラーセンサ45605を接続してください。A/EモーターやB Forceセンサを使用する既存プログラムとは別のテストです。50Hz動作の検証ではなく、まずLED電源遮断中のRGB取得継続を確認する低速テストです。",
+  "description": "実験用：カラーセンサをC/Dに接続し、RGB_Iを維持したまま左右LED電源を同期ON/OFF。ON/OFFそれぞれ10ms待ってRGBを取得し、左右の生値・ON-OFF差分・1ペアの実測処理時間をUSBシリアルへ記録します。",
+  "warning": "実験用ファームウェアです。C/Dにカラーセンサ45605を接続してください。BのForceセンサ、A/Eモーターはこのテストでは使用しません。10msは初期待機設定であり、実際の新規測定完了を保証しません。実機でLED状態、RGB更新、ペア周期、通信安定性を確認してください。50Hz動作は未保証です。",
   "origin": "https://github.com/springyworks/spike-rtic"
 }
