@@ -8,7 +8,7 @@ from scipy.ndimage import distance_transform_edt
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 DEFAULT_APP=ROOT/'apps/assignments/PID_Line_Tracer_V2_G_Field'
-DEFAULT_POST=ROOT/'apps/assignments/Post_Line_Trace_LR/Post_Line_Trace_LR.c'
+DEFAULT_POST=HERE/'Post_Line_Trace_LR.c'
 
 def skeleton(binary):
     image=binary.astype(np.uint8)
