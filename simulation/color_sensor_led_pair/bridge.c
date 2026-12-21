@@ -73,7 +73,7 @@ static int integrated_sample(double v,double w,Observation *o){
     o->enc=mm*((double)pup_motor_get_count(&motors[4])+pup_motor_get_count(&motors[0]))/2.;
     o->vl=mm*pup_motor_get_speed(&motors[4]);o->vr=mm*pup_motor_get_speed(&motors[0]);
     for(int j=0;j<2;j++){
-        pup_color_rgb_t z=pup_color_sensor_rgb(&devices[j?3:1]);
+        pup_color_rgb_t z=pup_color_sensor_rgb(&devices[j?3:2]);
         double r=z.r,g=z.g,b=z.b,hi=fmax(r,fmax(g,b)),lo=fmin(r,fmin(g,b)),delta=hi-lo;
         double val=(r+g+b)*100./3072.;
         o->colored[j]=hi>30.72&&delta/hi>=.20;
