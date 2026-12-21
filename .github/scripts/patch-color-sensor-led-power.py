@@ -9,6 +9,8 @@ from pathlib import Path
 ROOT = Path("spike-rt")
 DEVICE_C = ROOT / "drivers/spike/pup/pup_device.c"
 COLOR_H = ROOT / "drivers/include/spike/pup/colorsensor.h"
+PBIO_IODEV_H = ROOT / "external/libpybricks/lib/pbio/include/pbio/iodev.h"
+UARTDEV_C = ROOT / "external/libpybricks/lib/pbio/src/uartdev.c"
 
 
 def replace_once(path: Path, old: str, new: str) -> None:
@@ -143,3 +145,67 @@ pbio_error_t pup_color_sensor_led_pair_set(
 replace_once(DEVICE_C, function_anchor, function + function_anchor)
 
 print("Applied experimental PrimeHub C/D color-sensor LED pair API.")
+
+
+# Instrument the pinned Pybricks UART receiver. Count only valid DATA frames
+# for the currently selected mode, and timestamp them in Contiki clock ticks.
+# This makes "new frame arrived" distinguishable from repeatedly reading the
+# same cached bin_data. It does not change the sensor protocol or sampling rate.
+replace_once(
+    PBIO_IODEV_H,
+    "    uint8_t bin_data[PBIO_IODEV_MAX_DATA_SIZE]  __attribute__((aligned(4)));",
+    """    uint8_t bin_data[PBIO_IODEV_MAX_DATA_SIZE]  __attribute__((aligned(4)));
+    /* Experimental diagnostics: incremented when a valid frame for the
+     * selected mode replaces bin_data. Timestamp uses Contiki clock ticks. */
+    volatile uint32_t data_update_count;
+    volatile uint32_t data_update_tick;"""
+)
+
+replace_once(
+    UARTDEV_C,
+    """            if (mode == data->new_mode) {
+                memcpy(data->iodev.bin_data, data->rx_msg + 1, msg_size - 2);
+            }""",
+    """            if (mode == data->new_mode) {
+                memcpy(data->iodev.bin_data, data->rx_msg + 1, msg_size - 2);
+                data->iodev.data_update_tick = (uint32_t)clock_time();
+                data->iodev.data_update_count++;
+            }"""
+)
+
+# Expose read-only diagnostics through the SPIKE-RT PUP API. The function
+# validates the pointer and returns a coherent best-effort snapshot.
+api_anchor = "pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *pdev);"
+replace_once(
+    COLOR_H,
+    api_anchor,
+    api_anchor + """
+/**
+ * Experimental: read UART receive diagnostics for the selected sensor mode.
+ * count increments for each newly received valid DATA frame; tick is the
+ * Contiki clock tick of the most recent frame. This does not trigger a read.
+ */
+pbio_error_t pup_color_sensor_update_info(
+    pup_device_t *pdev, uint32_t *count, uint32_t *tick
+);"""
+)
+
+func_anchor = "pbio_error_t pup_device_setup_motor(pbio_port_id_t port, bool is_servo) {"
+func = """/*
+ * Experimental read-only UART update diagnostics for color-sensor tests.
+ */
+pbio_error_t pup_color_sensor_update_info(
+    pup_device_t *pdev, uint32_t *count, uint32_t *tick
+) {
+    if (pdev == NULL || count == NULL || tick == NULL) {
+        return PBIO_ERROR_INVALID_ARG;
+    }
+    *count = pdev->iodev.data_update_count;
+    *tick = pdev->iodev.data_update_tick;
+    return PBIO_SUCCESS;
+}
+
+"""
+replace_once(DEVICE_C, func_anchor, func + func_anchor)
+
+print("Applied C/D LED pair API and UART RGB update diagnostics.")
