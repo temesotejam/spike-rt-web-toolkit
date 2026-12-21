@@ -19,6 +19,10 @@ static bool plant_mode, long_mode;
 static bool host_select_right;
 static int sensor_reflection_b, sensor_reflection_d;
 static uint16_t sensor_rgb_b[3], sensor_rgb_d[3];
+static bool host_led_correction=false;
+static uint32_t pair_next_update[2]={0,0};
+static pup_color_rgb_t pair_cache[2];
+static bool pair_cache_valid[2]={false,false};
 static uint32_t host_step_limit_us=2500U;
 static uint32_t next_trace, next_imu;
 static bool imu_active, imu_dispatch, imu_token;
@@ -314,28 +318,51 @@ int32_t pup_motor_get_count(pup_motor_t *m){return (int32_t)lround(encoder[m->po
 bool pup_motor_is_stalled(pup_motor_t *m){(void)m;return false;}
 pup_device_t *pup_color_sensor_get_device(int p){if(p<0||p>=5)return NULL;devices[p].port=p;return &devices[p];}
 pup_device_t *pup_force_sensor_get_device(int p){return pup_color_sensor_get_device(p);}
-pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup_color_rgb_t){100,100,100};
+static pup_color_rgb_t host_surface_sample(int port,int idx){
     double half_spacing=course_rgb?sensor_half_spacing_mm:20.0;
-    double lat=d->port==1?half_spacing:-half_spacing;
-    int idx=d->port==1?0:1;
-    if(realism && sensor_valid[idx] && clock_us<sensor_next[idx])return sensor_cache[idx];
+    double lat=idx==0?half_spacing:-half_spacing;
     PoseHist p={clock_us,x,y,heading};
     if(realism && sensor_delay[idx])p=old_pose(clock_us>sensor_delay[idx]?clock_us-sensor_delay[idx]:0);
     double fw=sensor_forward+(realism?(idx==0?sensor_skew_mm:-sensor_skew_mm):0.);
     double sx=p.x+fw*cos(p.h)-lat*sin(p.h),sy=p.y+fw*sin(p.h)+lat*cos(p.h);
     pup_color_rgb_t value;
-    if(course_rgb)value=raster_sensor(sx,sy,d->port);
+    if(course_rgb)value=raster_sensor(sx,sy,port);
     else {
         double dist=line_distance(sx,sy);
         double norm=fmax(0,fmin(1,(dist-12)/10));
-        double black=d->port==1?sensor_b_black:sensor_d_black,white=d->port==1?sensor_b_white:sensor_d_white;
+        double black=idx==0?sensor_b_black:sensor_d_black,white=idx==0?sensor_b_white:sensor_d_white;
         uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
         value=(pup_color_rgb_t){rgb,rgb,rgb};
     }
-    value=apply_light(value,d->port);
+    return value;
+}
+pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){
+    if(!plant_mode)return (pup_color_rgb_t){100,100,100};
+    /* Adopted wiring: C=left color sensor, D=right color sensor, B=Force. */
+    int idx=d->port==2?0:1;
+    if(d->port!=2 && d->port!=3)return (pup_color_rgb_t){0,0,0};
+    if(host_led_correction && control_active){
+        if(!pair_cache_valid[idx] || clock_us>=pair_next_update[idx]){
+            pup_color_rgb_t surface=host_surface_sample(d->port,idx);
+            pup_color_rgb_t on=apply_light(surface,d->port);
+            uint32_t saved_clock=clock_us;
+            clock_us+=10000U; /* LED-OFF sample is one nominal sensor frame later. */
+            pup_color_rgb_t off=apply_light((pup_color_rgb_t){0,0,0},d->port);
+            clock_us=saved_clock;
+            pair_cache[idx]=(pup_color_rgb_t){
+                (uint16_t)fmax(0,fmin(1023,(int)on.r-(int)off.r)),
+                (uint16_t)fmax(0,fmin(1023,(int)on.g-(int)off.g)),
+                (uint16_t)fmax(0,fmin(1023,(int)on.b-(int)off.b))};
+            pair_cache_valid[idx]=true;
+            pair_next_update[idx]=clock_us+20000U; /* fixed 50 Hz correction */
+        }
+        return pair_cache[idx];
+    }
+    if(realism && sensor_valid[idx] && clock_us<sensor_next[idx])return sensor_cache[idx];
+    pup_color_rgb_t value=apply_light(host_surface_sample(d->port,idx),d->port);
     if(realism){sensor_valid[idx]=true;sensor_next[idx]=clock_us+sensor_period[idx];sensor_cache[idx]=value;}
     int reflection=((int)value.r+(int)value.g+(int)value.b)*100/3072;
-    if(d->port==1){sensor_reflection_b=reflection;sensor_rgb_b[0]=value.r;sensor_rgb_b[1]=value.g;sensor_rgb_b[2]=value.b;}
+    if(d->port==2){sensor_reflection_b=reflection;sensor_rgb_b[0]=value.r;sensor_rgb_b[1]=value.g;sensor_rgb_b[2]=value.b;}
     if(d->port==3){sensor_reflection_d=reflection;sensor_rgb_d[0]=value.r;sensor_rgb_d[1]=value.g;sensor_rgb_d[2]=value.b;}
     return value;
 }
@@ -404,6 +431,7 @@ int main(int argc,char **argv){(void)argv;
     light_flicker=read_env_signed("HOST_LIGHT_FLICKER",0,0,15);
     light_noise=read_env_signed("HOST_LIGHT_NOISE",0,0,15);
     light_seed=(unsigned)read_env_signed("HOST_LIGHT_SEED",1,1,2147483647);
+    host_led_correction=read_env_signed("HOST_LED_CORRECTION",0,0,1)>0.5;
     host_start_wait_us=(uint32_t)read_env_signed("HOST_START_WAIT_US",host_start_wait_us,200000,5000000);
     gyro_bias=read_env_signed("HOST_GYRO_BIAS_DPS",0,-5,5);
     gyro_run_drift=read_env_signed("HOST_GYRO_DRIFT_DPS",0,-5,5);
