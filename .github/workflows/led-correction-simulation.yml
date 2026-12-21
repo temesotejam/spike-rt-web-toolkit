@@ -29,12 +29,12 @@ jobs:
         run: |
           python simulation/color_sensor_led_pair/run.py \
             --output out/off --forward 55 --routes L R \
-            --disturbances nominal compound --policy 9 --front-policy 0
+            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f --policy 9 --front-policy 0
       - name: Ambient subtraction - correction ON
         run: |
           python simulation/color_sensor_led_pair/run.py \
             --output out/on --forward 55 --routes L R \
-            --disturbances nominal compound --policy 9 --front-policy 0 --led-correction
+            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f --policy 9 --front-policy 0 --led-correction
       - name: Render trajectories
         if: always()
         run: |
@@ -57,8 +57,22 @@ jobs:
                     "elapsed_s":(c.get("result") or {}).get("time"),
                     "max_line_mm":c.get("max_line_mm"),
                     "retries":(c.get("result") or {}).get("retries")})
-          Path("out/comparison.json").write_text(json.dumps({"cases":rows},indent=2))
-          print(json.dumps({"cases":rows},indent=2))
+          groups={}
+          for r in rows:
+              groups.setdefault((r["route"],r["disturbance"]),{})[r["mode"]]=r
+          paired=[]
+          for (route,dist),v in sorted(groups.items()):
+              off,on=v.get("off",{}),v.get("on",{})
+              ot,nt=off.get("elapsed_s"),on.get("elapsed_s")
+              paired.append({"route":route,"disturbance":dist,
+                "off_success":off.get("success"),"on_success":on.get("success"),
+                "off_elapsed_s":ot,"on_elapsed_s":nt,
+                "delta_s":nt-ot if ot is not None and nt is not None else None,
+                "off_retries":off.get("retries"),"on_retries":on.get("retries"),
+                "off_max_line_mm":off.get("max_line_mm"),"on_max_line_mm":on.get("max_line_mm")})
+          report={"cases":rows,"paired_comparisons":paired}
+          Path("out/comparison.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
           PY
       - name: Upload results
         if: always()
