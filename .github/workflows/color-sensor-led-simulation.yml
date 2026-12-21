@@ -1,0 +1,93 @@
+name: Color sensor LED pair line-trace simulation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/color-sensor-led-power-control
+    paths:
+      - "simulation/color_sensor_led_pair/**"
+      - "apps/assignments/PID_Line_Tracer_V2_G_Field/**"
+      - "apps/assignments/Post_Line_Trace_LR/**"
+      - ".github/workflows/color-sensor-led-simulation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout experiment branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/color-sensor-led-power-control
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install simulation dependencies
+        run: python -m pip install numpy scipy pillow opencv-python-headless
+
+      - name: Run line-trace baseline (LED correction OFF)
+        run: |
+          python simulation/color_sensor_led_pair/run.py \
+            --output out/led-correction-off \
+            --forward 55 --routes L R \
+            --disturbances nominal compound \
+            --policy 9 --front-policy 116
+
+      - name: Run line-trace with fixed 50 Hz LED correction
+        run: |
+          python simulation/color_sensor_led_pair/run.py \
+            --output out/led-correction-on \
+            --forward 55 --routes L R \
+            --disturbances nominal compound \
+            --policy 9 --front-policy 116 --led-correction
+
+      - name: Render trajectories
+        if: always()
+        run: |
+          python simulation/color_sensor_led_pair/render.py out/led-correction-off || true
+          python simulation/color_sensor_led_pair/render.py out/led-correction-on || true
+
+      - name: Compare simulation results
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          out = Path("out")
+          rows = []
+          for mode in ("led-correction-off", "led-correction-on"):
+              p = out / mode / "summary.json"
+              if not p.exists():
+                  continue
+              data = json.loads(p.read_text())
+              for case in data.get("cases", []):
+                  rows.append({
+                      "mode": mode,
+                      "route": case.get("route"),
+                      "disturbance": case.get("disturbance"),
+                      "success": case.get("success"),
+                      "first_ok": case.get("first_ok"),
+                      "elapsed_s": (case.get("result") or {}).get("time"),
+                      "max_line_mm": case.get("max_line_mm"),
+                      "retries": (case.get("result") or {}).get("retries"),
+                  })
+          report = {"cases": rows}
+          Path("out/comparison.json").write_text(json.dumps(report, indent=2))
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload simulation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: color-sensor-led-pair-line-trace-simulation
+          path: out/
+          if-no-files-found: warn
+          retention-days: 14
