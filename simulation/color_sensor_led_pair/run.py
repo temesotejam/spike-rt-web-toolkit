@@ -112,7 +112,7 @@ def reference_paths(out):
             refs[route]=np.array([[float(z['x_px']),float(z['y_px']),float(z['heading_image_deg'])] for z in csv.DictReader(f)])
     return refs
 
-def compile_host(app,post,work,front_policy=0):
+def compile_host(app,post,work,front_policy=0,speed_scale=1.0):
     inc=work/'inc';inc.mkdir()
     names=['kernel.h','kernel_cfg.h','t_syslog.h','syssvc/serial.h','serial/serial.h']
     names+=['spike/pup/'+s+'.h' for s in ('motor','colorsensor','forcesensor')]
@@ -120,6 +120,11 @@ def compile_host(app,post,work,front_policy=0):
     for n in names:
         p=inc/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('#include "host_spike.h"\n')
     source=(app/'PID_Line_Tracer_V2_G_Field.c').read_text()
+    # Scale firmware base-speed constants; --forward is sensor mounting offset, not speed.
+    for macro,base in (("BASE_SPEED_STRAIGHT",185),("BASE_SPEED_TURN",100),("MAX_WHEEL_SPEED",225)):
+        pattern=r"(#define\\s+"+macro+r"\\s+)\\d+"
+        source,n=re.subn(pattern,lambda m:m.group(1)+str(max(30,round(base*speed_scale))),source,count=1)
+        if n!=1: raise RuntimeError("Could not scale "+macro+": found "+str(n)+" definitions")
     # Simulation-only wiring adapter: adopted experiment layout is C/D color, B Force.
     source=source.replace("#define LEFT_COLOR_SENSOR       PBIO_PORT_ID_B",
                           "#define LEFT_COLOR_SENSOR       PBIO_PORT_ID_C")
@@ -156,7 +161,7 @@ def footprint(x,y,heading,forward):
             [(-68,max(63,forward+15),-56,56),(-44,44,-84,-60),(-44,44,60,84)]
             for f in (a,b) for l in (c,d)]
 
-def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0,front_policy=0,led_correction=False):
+def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0,front_policy=0,led_correction=False,speed_scale=1.0):
     name="left_route" if route=='L' else "right_route";items=wp[name];start=items[0];goal=items[-1]
     sx,sy=start['point_px'];hd=float(start['heading_image_deg'])
     # Reproduce course start placement from previous validated tests.
@@ -246,7 +251,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     args=[str(exe),'run','plant','long',str(out/'course.ppm'),str(sx),str(sy),str(hd),
           *map(str,goal['point_px']),str(goal.get('goal_radius_px',12)), "240"]
     p=subprocess.run(args,env=env,capture_output=True,text=True,timeout=90)
-    key=f"{route}_{forward:g}_{controller:g}_{disturbance}"
+    key=f"{route}_v{speed_scale:g}_{forward:g}_{controller:g}_{disturbance}"
     (out/(key+'.stdout')).write_text(p.stdout);(out/(key+'.log')).write_text(p.stderr)
     traces=[];stages=[];res=None;odom=None
     for l in p.stdout.splitlines():
@@ -339,7 +344,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
         a,b,c,d=geo[route]['bounds']
         margin=4*min(min(x-a,c-x,y-b,d-y) for x,y in footprint(res['x'],res['y'],res['heading'],forward))
         success=bool(front_ok and res['music'] and res['nx']==4 and res['ny']==3 and margin>=0 and outside is None and res['time']<=240 and cross_truth_ok)
-    row=dict(route=route,forward=forward,controller_forward=controller,disturbance=disturbance,
+    row=dict(route=route,speed_scale=speed_scale,forward=forward,controller_forward=controller,disturbance=disturbance,
              first_ok=front_ok,events=events,markers=hits,lap=lap,max_line_mm=maxline*4,ordered_mm=None if ordered_error is None else ordered_error*4,sound_ok=sound_ok,red=red,
              result=res,success=success,policy=policy,front_policy=front_policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
     (out/(key+'.json')).write_text(json.dumps(row,indent=2))
@@ -357,18 +362,21 @@ def main():
     a.add_argument('--front-policy',type=int,choices=range(118),default=116,help='0 unchanged app; 36 global speed; 75 landmark FF; 76-117 robustness and adaptive FF trials (116 selected)')
     a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
     a.add_argument('--led-correction',action='store_true',help='model fixed 50Hz ON/OFF ambient subtraction with cached values; control remains 100Hz')
+    a.add_argument('--speed-scales',type=float,nargs='+',default=[1.0],help='scale firmware straight/turn/max wheel speed constants; e.g. 0.75 1.0')
     a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j','real_k','real_l','real_m','real_n','real_o','real_p','real_q','real_r','real_s','real_t','real_u','real_v','real_w','real_x','flicker50','flicker60','flicker100','flicker120'],
                    help="explicit scenario list; overrides --compound")
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     base,geo,wp=raster(out,args.solid_red);refs=reference_paths(out);rows=[]
     with tempfile.TemporaryDirectory() as tmp:
-        exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp),args.front_policy)
-        for forward in args.forward:
-            for route in args.routes:
-                for dist in (args.disturbances or (['nominal','compound'] if args.compound else ['nominal'])):
-                    rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy,args.led_correction))
-    (out/'summary.json').write_text(json.dumps(dict(solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,led_correction=args.led_correction,geometry=geo,cases=rows),indent=2))
+        for speed_scale in args.speed_scales:
+            work=Path(tmp)/('speed_'+str(speed_scale)); work.mkdir(parents=True,exist_ok=True)
+            exe=compile_host(args.app.resolve(),args.post.resolve(),work,args.front_policy,speed_scale)
+            for forward in args.forward:
+                for route in args.routes:
+                    for dist in (args.disturbances or (['nominal','compound'] if args.compound else ['nominal'])):
+                        rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy,args.led_correction,speed_scale))
+    (out/'summary.json').write_text(json.dumps(dict(solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,led_correction=args.led_correction,speed_scales=args.speed_scales,geometry=geo,cases=rows),indent=2))
     if args.require_all and not all(r['success'] for r in rows):raise SystemExit(1)
 
 if __name__=='__main__':main()
