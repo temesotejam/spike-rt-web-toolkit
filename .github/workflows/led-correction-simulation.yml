@@ -29,7 +29,7 @@ jobs:
         run: |
           python simulation/color_sensor_led_pair/run.py \
             --output out/off --forward 55 --routes L R \
-            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f --policy 9 --front-policy 0
+            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0
       - name: Ambient subtraction - correction ON
         run: |
           python simulation/color_sensor_led_pair/run.py \
