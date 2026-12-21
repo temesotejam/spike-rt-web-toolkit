@@ -130,7 +130,7 @@ static pup_color_rgb_t apply_light(pup_color_rgb_t v,int port){
     if(light_duration<=0 || !control_active)return v;
     double t=disturbance_time(),q=window_strength(t,light_start,light_duration,light_ramp);
     if(q<=0)return v;
-    double asym=port==1?light_asym:-light_asym;
+    double asym=(port==1 || port==2)?light_asym:-light_asym;
     double common=light_offset+asym+light_flicker*sin(2*3.141592653589793*100*t)+light_noise*sample_noise();
     double g=1.0+q*light_gain_delta;
     double r=v.r*g+10.24*q*(common+light_tint);
@@ -206,7 +206,7 @@ static double optical_sample(double px,double py,int c){
 static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
     if(optical_model){
         double px=origin_x+sx/4,py=origin_y-sy/4;
-        double black=port==1?sensor_b_black:sensor_d_black,white=port==1?sensor_b_white:sensor_d_white;
+        double black=(port==1 || port==2)?sensor_b_black:sensor_d_black,white=(port==1 || port==2)?sensor_b_white:sensor_d_white;
         uint16_t rgb[3];
         for(int c=0;c<3;c++){
             double sample=optical_sample(px,py,c)/255.0;
