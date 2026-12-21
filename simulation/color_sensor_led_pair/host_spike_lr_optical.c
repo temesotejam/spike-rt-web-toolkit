@@ -141,6 +141,27 @@ static pup_color_rgb_t apply_light(pup_color_rgb_t v,int port){
         (uint16_t)lround(fmax(0,fmin(1023,green))),(uint16_t)lround(fmax(0,fmin(1023,b)))};
 }
 
+/* Ambient-only optical contribution used by the maimai-style OFF sample.
+ * Unlike apply_light(), this does not multiply the LED illumination component:
+ * external illumination is added to both LED-ON and LED-OFF measurements and
+ * should cancel in ON-OFF subtraction when it is stable over the pair. */
+static pup_color_rgb_t host_ambient_component(pup_color_rgb_t surface,int port){
+    double t=disturbance_time();
+    double q=window_strength(t,light_start,light_duration,light_ramp);
+    double asym=(port==2)?light_asym:-light_asym;
+    double common=q*(light_offset+asym+
+        light_flicker*sin(2.0*3.141592653589793*100.0*t)+
+        light_noise*sample_noise());
+    double ambient_gain=1.0+q*light_gain_delta;
+    double base=host_ambient_fraction*ambient_gain;
+    double r=surface.r*base+10.24*common+10.24*q*light_tint;
+    double g=surface.g*base+10.24*common;
+    double b=surface.b*base+10.24*common-10.24*q*light_tint;
+    return (pup_color_rgb_t){
+        (uint16_t)lround(fmax(0,fmin(1023,r))),
+        (uint16_t)lround(fmax(0,fmin(1023,g))),
+        (uint16_t)lround(fmax(0,fmin(1023,b)))};
+}
 static double read_env_signed(const char *key,double def,double lo,double hi){
     const char *v=getenv(key);
     if(!v || !*v) return def;
@@ -345,23 +366,22 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){
     if(host_led_correction && control_active){
         if(!pair_cache_valid[idx] || clock_us>=pair_next_update[idx]){
             pup_color_rgb_t surface=host_surface_sample(d->port,idx);
-            pup_color_rgb_t on=apply_light(surface,d->port);
             uint32_t saved_clock=clock_us;
-            clock_us+=10000U; /* LED-OFF sample is one nominal sensor frame later. */
-            pup_color_rgb_t ambient_surface={
-                (uint16_t)lround(surface.r*host_ambient_fraction),
-                (uint16_t)lround(surface.g*host_ambient_fraction),
-                (uint16_t)lround(surface.b*host_ambient_fraction)};
-            pup_color_rgb_t off=apply_light(ambient_surface,d->port);
+            pup_color_rgb_t ambient_on=host_ambient_component(surface,d->port);
+            pup_color_rgb_t on={
+                (uint16_t)fmax(0,fmin(1023,(int)surface.r+(int)ambient_on.r)),
+                (uint16_t)fmax(0,fmin(1023,(int)surface.g+(int)ambient_on.g)),
+                (uint16_t)fmax(0,fmin(1023,(int)surface.b+(int)ambient_on.b))};
+            clock_us+=10000U; /* OFF sample is one nominal sensor frame later. */
+            pup_color_rgb_t off=host_ambient_component(surface,d->port);
             clock_us=saved_clock;
-            /* Remove the modeled ambient-only component, then normalize
-             * by the modeled LED contribution fraction so existing black/white
-             * calibration remains comparable with LED-ON raw RGB. */
-            double led_fraction=fmax(0.05,1.0-host_ambient_fraction);
-            pair_cache[idx]=(pup_color_rgb_t){
-                (uint16_t)fmax(0,fmin(1023,lround(((int)on.r-(int)off.r)/led_fraction))),
-                (uint16_t)fmax(0,fmin(1023,lround(((int)on.g-(int)off.g)/led_fraction))),
-                (uint16_t)fmax(0,fmin(1023,lround(((int)on.b-(int)off.b)/led_fraction)))};
+            /* ON = LED-reflected signal + ambient; OFF = ambient only.
+             * Subtraction therefore isolates the LED-reflected signal.
+             * Residual error represents ambient change during the 10 ms pair. */
+            pair_cache[idx]={
+                (uint16_t)fmax(0,fmin(1023,(int)on.r-(int)off.r)),
+                (uint16_t)fmax(0,fmin(1023,(int)on.g-(int)off.g)),
+                (uint16_t)fmax(0,fmin(1023,(int)on.b-(int)off.b))};
             pair_cache_valid[idx]=true;
             pair_next_update[idx]=clock_us+20000U; /* fixed 50 Hz correction */
         }
