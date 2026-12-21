@@ -1,0 +1,398 @@
+# SPIKE PrimeカラーセンサのLED電源独立制御：調査結果と授業環境への導入設計
+
+- 対象リポジトリ: `temesotejam/spike-rt-web-toolkit`
+- 対象ブランチ: `feature/color-sensor-led-power-control`
+- 基準: `main` の `4c5793774ef6661793e109754ce8fa7fd7284d12`
+- SPIKE-RT: `v0.2.0`
+- 状態: **設計・公開ソース調査段階。授業用ファームウェアへの実装・実機検証は未実施。**
+- 目的: RGB_Iモードを維持したままカラーセンサ45605の照明LEDだけをON/OFFし、既存の授業・Web書き込み環境への変更を最小化する。
+
+---
+
+## 1. 結論
+
+SPIKE Primeカラーセンサ45605では、RGB_I測定モードを維持したまま、HubポートのHブリッジ出力をCoastにしてLEDへの電力供給を止める方式が有力である。
+
+独自Hubファームウェア `springyworks/spike-rtic` には、カラーセンサのLEDを消す際にHブリッジをCoastにし、センサのLUMP/UARTデータ受信ループを継続する実装がある。RGB_Iモードを扱うデモコードも公開されている。これは今回の方式を裏付ける強い先行実装である。
+
+ただし、次の区別を維持する。
+
+- **公開コードで確認できること:** RGB_Iモードを扱うこと、カラーセンサ接続ポートのHブリッジをCoastにすること、センサのデータ受信処理を継続する構成。
+- **公開資料から十分には確定できないこと:** LED消灯中のRGB値の光学的な正確さ、点灯時と消灯時の差分精度、授業用SPIKE-RT v0.2.0での安全な実装方法、B/D両センサでの同期・安定性。
+- **まだ行っていないこと:** この実験ブランチへのSPIKE-RT改造、ビルド、Hub実機試験。
+
+したがって、次の段階は「まいまい式の補正アルゴリズム」を作ることではなく、既存SPIKE-RTにポート電源制御を安全に追加し、まず片側センサでRGBデータ受信が継続するかを検証することである。
+
+## 2. 授業環境の現状
+
+### 2.1 Web Toolkit
+
+授業用の基盤は [spike-rt-web-toolkit](https://github.com/temesotejam/spike-rt-web-toolkit) である。
+
+READMEとGitHub Actionsワークフローから確認した構成:
+
+- SPIKE-RTの参照バージョンは `v0.2.0` に固定。
+- GitHub ActionsがSPIKE-RTを読み取り専用でcheckoutし、アプリをビルドする。
+- Cアプリは `apps/` および `apps/assignments/` に配置。
+- ビルド済み `asp.bin` をGitHub Pagesに配置。
+- ブラウザからWebUSB/DFUでHubへ書き込む。
+- Web Serialは115200bpsで実行中ログを表示する。
+- Pagesの選択UI、DFU書き込み、Windows初回WinUSB設定、ログ表示を備える。
+
+ワークフローは `.github/workflows/build-and-deploy.yml`。SPIKE-RT v0.2.0のcheckout後、`.github/scripts/enable-spike-rt-port-f.py` によってPort Fを有効化するローカルパッチを適用している。したがって、共通ドライバ改造をビルド時パッチとして追加する方式は既存のビルド構造に適合する。
+
+### 2.2 既存機体のポート割り当て
+
+現在の `PID_Line_Tracer_V2.c` で確認した割り当て:
+
+| ポート | 接続機器 | 今回の扱い |
+|---|---|---|
+| A | 右駆動モーター | 変更対象外 |
+| B | 左カラーセンサ | LED電源制御の対象候補 |
+| C | 開始・停止用Forceセンサ | 変更対象外 |
+| D | 右カラーセンサ | LED電源制御の対象候補 |
+| E | 左駆動モーター | 変更対象外 |
+
+Port Fは現在の授業構成で有効化されているが、今回の機能はB/Dのカラーセンサに限定する。A/EのモーターAPIやCのForceセンサAPIは変更しない。
+
+### 2.3 現行ライントレースプログラム
+
+`apps/assignments/PID_Line_Tracer_V2/PID_Line_Tracer_V2.c` を確認した。
+
+- B/Dのカラーセンサを `pup_color_sensor_get_device()` で取得。
+- A/Eのモーターを `pup_motor_get_device()` で取得。
+- CのForceセンサを開始・停止入力として使用。
+- 制御周期は10ms（100Hz）。
+- `read_color_sample()` は `pup_color_sensor_rgb()` を1回呼び、RGBから反射量を計算。
+- 同じRGB値から色特徴も計算する。
+- コメントにも「2回目のモード読み出しやモード切替をしない」とある。
+- 反射量には黒白校正、フィルタ、ライン状態判定、PID制御が適用される。
+
+これは今回の方式に適している。RGB取得関数を変えず、別APIでLED電源だけを制御する構成なら、既存のセンサ取得処理をほぼ維持できる。
+
+ただしLED消灯時は測定値のスケール・分布が変わるため、既存の黒白校正値、閾値、色分類、フィルタ設定がそのまま有効とは限らない。電源制御の検証と認識アルゴリズムの調整は別段階にする。
+
+## 3. カラーセンサの電源・通信構造
+
+45605のLPF2接続では、UART通信線とポートのピン1/2間のHブリッジ電源経路が別に扱われる。
+
+PybricksのLUMP仕様では、センサの能力フラグ `LUMP_MODE_FLAGS0_NEEDS_SUPPLY_PIN1` は、ピン1を正、ピン2を負として電源供給する要求を表す。これはモーターを反時計回りに駆動する向きと同じ、とソースコメントに明記されている。
+
+関連ソース:
+
+- [LUMP mode flags](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/lego/lego/lump.h)
+- [LUMP power requirement detection](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/pbio/src/port_lump/protocol.c)
+- [Port power application](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/pbio/src/port.c)
+
+`pbio_port_p1p2_set_power()` は、電源要求に応じてHブリッジのデューティを正負最大にするか、電源要求なしならCoastにする。
+
+重要な注意: 「Hブリッジのデューティ0」と「Coast」は同じではない。PybricksのHブリッジドライバではデューティ0はBrake側の処理であり、Coastは別関数である。今回LED電源を遮断するには、明示的なCoast処理を使う必要がある。
+
+関連ソース:
+
+- [H-bridge PWM driver](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/pbio/drv/motor_driver/motor_driver_hbridge_pwm.c)
+- [SPIKE-RT v0.2.0 pup_device.c](https://github.com/spike-rt/spike-rt/blob/v0.2.0/drivers/spike/pup/pup_device.c)
+
+## 4. SPIKE-RT v0.2.0の既存カラーセンサAPI
+
+調査したファイル:
+
+- [colorsensor.c](https://github.com/spike-rt/spike-rt/blob/v0.2.0/drivers/spike/pup/colorsensor.c)
+- [colorsensor.h](https://github.com/spike-rt/spike-rt/blob/v0.2.0/drivers/include/spike/pup/colorsensor.h)
+- [pup_device.c](https://github.com/spike-rt/spike-rt/blob/v0.2.0/drivers/spike/pup/pup_device.c)
+
+主なAPIと動作:
+
+| API | 現行実装 |
+|---|---|
+| `pup_color_sensor_rgb()` | RGB_Iモードを要求し、RGBの先頭3値を返す |
+| `pup_color_sensor_reflection()` | RGB_IモードからRGB合計を使って反射量を算出 |
+| `pup_color_sensor_ambient()` | SHSVモードを要求し、V相当値を返す |
+| `pup_color_sensor_hsv(sensor, true)` | RGB_IからRGBを取得してHSV変換 |
+| `pup_color_sensor_hsv(sensor, false)` | SHSVモードからHSVを取得 |
+| `pup_color_sensor_light_set()` | LIGHTモードへ切り替え、3つの輝度値を書き込む |
+| `pup_color_sensor_light_off()` | LIGHTモードを使ったLED制御 |
+
+今回の電源遮断方式では、`pup_color_sensor_light_off()` を代用にしてはいけない。これはHブリッジをCoastにするAPIではなく、センサのLIGHTモードを使うため、RGB_Iを維持する目的に合わない。
+
+また、`pup_device_get_values()` は要求モードが現在のモードと同じならモード切替処理を行わない。RGB_Iを維持し続けられれば、RGB取得のたびにSHSV等への切替待ちを発生させずに済む。
+
+SPIKE-RT v0.2.0の `get_mode_switch_delay()` はSPIKEカラーセンサに30msを設定している。これはモード切替時の追加待ちであり、RGB_Iを維持する方式では通常のRGB読み取りごとにこのモード切替待ちが追加されるわけではない。
+
+## 5. 先行実装：springyworks/spike-rtic
+
+[Repository](https://github.com/springyworks/spike-rtic)
+
+この独自Hubファームウェアには、今回の方式に直接関係する実装がある。
+
+### 5.1 センサ電源をCoastにする処理
+
+[src/main.rs](https://github.com/springyworks/spike-rtic/blob/e6060b0beef16d3635b9d63f2ac829f5519be7d8/src/main.rs) のセンサ同期処理後、カラーセンサに対してモーターピン電源を切る処理がある。コメントでは、Mode 5 (RGB_I) はモーターピンに電源が供給されるとLEDを自動点灯するため、電源を切ると説明されている。
+
+### 5.2 LED電源のON/OFF
+
+[src/sensor.rs](https://github.com/springyworks/spike-rtic/blob/e6060b0beef16d3635b9d63f2ac829f5519be7d8/src/sensor.rs) には、カラーセンサ用のlight write処理がある。
+
+- RGB値が全て0なら、HブリッジをCoastにしてLED電源を遮断。
+- 0以外なら、センサ能力フラグに応じた極性でHブリッジへ電源を供給。
+- コメントでは、Mode 5のLEDをモード切替なしで消す確実な方法としてHブリッジCoastを説明。
+
+### 5.3 RGB_Iモードのデータ取得
+
+[examples/hub-ram-demos/examples/color_seeker.rs](https://github.com/springyworks/spike-rtic/blob/e6060b0beef16d3635b9d63f2ac829f5519be7d8/examples/hub-ram-demos/examples/color_seeker.rs) はモード5を選択してRGBIデータを読み取るデモである。開発記録にはRGBI検出の50Hzデモについて動作確認の記述がある。
+
+これらは方式の有力な先行実装だが、独自ファームウェアであり、SPIKE-RT v0.2.0へそのまま移植できることを意味しない。また、消灯時のRGB精度やまいまい式としての補正精度を保証する資料ではない。
+
+## 6. 既存機能への干渉分析
+
+### 6.1 A/E駆動モーター
+
+B/DのHブリッジだけを操作する設計なら、A/Eのモーター制御APIを直接呼ぶ必要はない。ポートごとにHブリッジがあるため、直接的な機能干渉は限定的と見込まれる。
+
+ただし、Hub全体の電源変動・ノイズ・負荷変化は実機で確認する。A/Eのモーター制御やエンコーダ処理を変更しないことを設計条件とする。
+
+### 6.2 B/Dカラーセンサ通信
+
+ピン1/2のHブリッジ電源とUARTの通信経路は別であるため、設計上はHブリッジをCoastにしても3.3Vロジック電源とUARTを維持できる。spike-rticはこの構成を採用している。
+
+ただし授業用SPIKE-RT v0.2.0で、Coast中も新しいRGBデータが継続更新されることは実機確認が必要。通信バイトを受信できること、センサ値が更新されていること、光学測定として意味のある値であることを分けて検証する。
+
+### 6.3 自動電源管理との競合
+
+最大のソフトウェア課題。
+
+LUMPセンサの同期・再同期後、ポート管理層はセンサの能力フラグから電源要求を取得し、Hブリッジに電源を再供給する。アプリが一度Coastにしても、センサ再接続・再同期で自動電源供給が復帰する可能性がある。
+
+したがって、単にアプリから一回Coastにするだけでは不十分。ユーザー指定状態をポート単位で保持し、再同期後にも再適用する仕組みが必要。
+
+### 6.4 CポートForceセンサ
+
+Cポートは今回の対象外。Forceセンサ取得・開始停止判定は変更しない。
+
+### 6.5 Hub IMU、LCD、スピーカー、USB Serial、WebUSB/DFU
+
+B/DのHブリッジ制御に限定する限り、これらの機能を変更する必要はない。既存のUSB書き込み方式・DFUアドレス・Web Serial設定は維持する。
+
+### 6.6 モーターAPIとの誤用
+
+B/Dはセンサポートであり、モーターとして初期化しない。学生向けの一般モーターAPIをカラーセンサポートへ適用する設計は避ける。内部のHブリッジ低レベル操作を、カラーセンサ電源制御の専用経路として実装する。
+
+### 6.7 センサのLIGHT API
+
+`pup_color_sensor_light_off()` は今回のLED電源遮断APIの代わりにならない。LIGHTモードへの変更を伴うためRGB_Iを維持できない。新APIはLIGHTモードを使わず、ポートのHブリッジのみ操作する。
+
+## 7. 授業環境を崩さない設計案
+
+### 7.1 基本方針
+
+- SPIKE-RT v0.2.0をベースにする。
+- 既存の標準カラーセンサAPIの挙動を変更しない。
+- 新しいカラーセンサLED電源制御APIを追加する。
+- 初期状態はAUTOとし、既存プログラムは従来動作。
+- B/Dなど、カラーセンサとして認識されたポートにだけ許可する。
+- A/Eの駆動モーターとCのForceセンサには影響させない。
+- RGB_Iモードを維持し、HブリッジCoast/電源供給でLEDだけを制御する。
+- 再同期後にユーザー指定状態を復元する。
+- 既存WebUSB/Pagesの書き込み方法を維持する。
+
+### 7.2 API案
+
+以下は設計案であり、現在存在するAPIではない。
+
+```c
+typedef enum {
+    PUP_COLOR_LED_AUTO = 0,
+    PUP_COLOR_LED_ON,
+    PUP_COLOR_LED_OFF
+} pup_color_led_power_t;
+
+pbio_error_t pup_color_sensor_led_power_set(
+    pup_device_t *sensor,
+    pup_color_led_power_t state
+);
+```
+
+意味:
+
+- AUTO: 既存のセンサ自動電源管理に任せる。
+- ON: センサの必要な極性でHブリッジから電源供給。
+- OFF: Hブリッジを明示的にCoast。
+
+AUTOが初期状態。既存プログラムはこのAPIを呼ばないため、既存動作を維持する。
+
+実装上は、センサのデバイス種別・ポートID・LUMP能力フラグを確認してから操作する。汎用ポートやモーターへ誤適用しない。ON時の極性は固定値を決め打ちせず、センサが通知する `NEEDS_SUPPLY_PIN1/2` に従う。
+
+### 7.3 状態管理
+
+ポートごとに次の状態を保持する。
+
+| 状態 | 意味 | Hブリッジ |
+|---|---|---|
+| AUTO | 既存管理に任せる | センサ要求に従う |
+| LED_ON | ユーザーが点灯を指定 | センサ要求に応じた電源供給 |
+| LED_OFF | ユーザーが消灯を指定 | Coast |
+
+再同期時はAUTOなら既存動作、LED_ON/OFFならユーザー指定を再適用する。状態を更新する場所はポート管理の所有者と整合させ、アプリタスクとポート管理タスクがHブリッジを同時に直接操作しないようにする。
+
+## 8. GitHub Actionsとビルドキャッシュの注意
+
+現行ワークフロー:
+
+- SPIKE-RT ref: `v0.2.0`
+- checkout後にPort Fパッチを適用
+- `apps/**` をビルド
+- GitHub Pagesへファームウェアを配置
+- 変更のないアプリはキャッシュ済みasp.binを再利用
+
+`.github/scripts/incremental-firmware.py` のfingerprint処理は、SPIKE-RT ref、Dockerイメージ、`.github/workflows/build-and-deploy.yml` と各アプリのソースをハッシュする。一方、カーネルパッチスクリプト自体はfingerprintへ直接含まれていない。
+
+そのため、LED電源制御のパッチを追加するときは、**パッチファイル自体をfingerprintへ含める**必要がある。含めない場合、カーネル変更後も既存のasp.binが再利用される危険がある。
+
+推奨:
+- 新規パッチを `.github/scripts/` に分離。
+- fingerprintにパッチファイルの内容を追加。
+- SPIKE-RTのバージョン・ビルド設定・パッチ内容が変わった場合は全アプリの再ビルドを強制。
+- GitHub Actionsの実行ログにパッチ適用結果を出す。
+- PagesのmanifestにSPIKE-RT refとビルド識別情報を残す。
+
+また、現在のworkflowはmainと特定featureブランチをpushトリガーにしている。今回の `feature/color-sensor-led-power-control` を自動ビルドするには、workflowのpush branchesにこのブランチを追加するか、workflow_dispatchを利用する必要がある。既存のmain用Pages deployを誤って変更しないよう、実験ブランチではビルド・artifact生成までに制限する設計が望ましい。
+
+## 9. シミュレーションへの影響
+
+既存のホスト側シミュレーション・モックにはカラーセンサAPIのスタブがある。新APIを追加する場合、モックにも同じ関数を追加する。少なくともAUTO/ON/OFF状態の遷移、無効ポートの拒否、既存APIを呼ばない場合の既定AUTOをテストする。
+
+シミュレーションで確認できるのはAPI状態・制御フロー・既存プログラムのビルド互換性まで。Hブリッジ電圧、LEDの物理消灯、UART継続、光学測定値は実機で検証する。
+
+## 10. 検証計画
+
+### Phase 0: 現状保存
+
+- 現行mainのビルドが通ることを確認。
+- 実験ブランチのベースコミットを固定。
+- mainには変更を入れない。
+- 既存の主要アプリがビルドできることを確認。
+
+### Phase 1: SPIKE-RT内部の実装箇所を確定
+
+- `pbio_port_p1p2_set_power()` のSPIKE-RT v0.2.0での実体と可視性を確認。
+- HブリッジCoastを呼ぶ正式な低レベル経路を特定。
+- LUMP再同期・接続維持・電源再適用の処理順を追跡。
+- ポート管理タスクとアプリタスクの競合を避ける設計を決定。
+- まだHブリッジの強制OFFは行わない。
+
+### Phase 2: Bポート単独の最小実験
+
+- Bにカラーセンサ45605を接続。
+- センサを認識させ、RGB_Iモードにする。
+- LED_ON状態でRGB値とUART受信カウンタを記録。
+- LED_OFFでHブリッジをCoast。
+- UART受信が続くか確認。
+- RGB値が変化・更新しているか確認。
+- LED_ONへ戻して値と発光を確認。
+- 切断・再接続してLED_OFF状態の復元を確認。
+
+この段階では走行させず、白・黒・赤・青など静止ターゲットで試験する。
+
+### Phase 3: Dポート、左右同時制御
+
+- B/DそれぞれのON/OFFを独立制御。
+- 両方OFF、両方ON、片側OFF/片側ONを試す。
+- 左右の更新タイミングと受信エラーを記録。
+- 連続ON/OFFでHubリセットや通信切断が起きないことを確認。
+
+### Phase 4: 既存機能回帰試験
+
+- A/Eモーターの速度・ブレーキ・エンコーダ。
+- C Forceセンサ。
+- Hub IMU、LCD、スピーカー。
+- USB Serialログ。
+- WebUSB書き込み。
+- 既存カラーセンサ課題。
+- LED制御APIを使わない既存プログラムの挙動。
+
+### Phase 5: まいまい式の周期試験
+
+- 10Hz、25Hz、50Hzなど段階的に点滅。
+- LEDの電気的なON/OFFタイミングを測定。
+- UART受信時刻とRGBデータの変化を記録。
+- 点灯/消灯サンプルを対応付ける。
+- 左右センサの位相ずれを確認。
+- 10ms制御周期に影響がないか測定。
+
+### Phase 6: ライントレースへの適用
+
+- `PID_Line_Tracer_V2` を直接改変せず、実験用コピーを作る。
+- LED点灯時・消灯時のRGBを別々に記録。
+- 外乱光の変化に対する補正効果を評価。
+- 黒白校正値を別条件で取得。
+- 既存制御ロジックの変更は、センサ値の評価後に限定して行う。
+
+## 11. 合格基準
+
+最低限、以下を満たすまで授業全体へ展開しない。
+
+1. LED_OFF中もRGB_Iモードが維持される。
+2. UART通信が継続し、受信値が更新される。
+3. LED_ONへ戻すと正常に点灯する。
+4. センサ再接続後も指定状態が正しく復元される。
+5. A/EのモーターとCのForceセンサが従来どおり動く。
+6. LED制御APIを使用しない既存アプリが従来どおりビルド・動作する。
+7. WebUSB/DFUとWeb Serialの既存フローが壊れない。
+8. 10ms周期の制御処理に許容できない遅延が生じない。
+9. 連続点滅中にHubのリセット、通信切断、異常発熱がない。
+
+## 12. リスクと未確定事項
+
+| 項目 | 現状 | 対応 |
+|---|---|---|
+| HブリッジCoastでLED消灯 | 先行実装あり | Bポート実機確認 |
+| RGB_Iを維持したデータ受信 | 先行コードに構成あり | SPIKE-RT v0.2.0で確認 |
+| 消灯中のRGB値の有効性 | 定量データ未確認 | 静止ターゲット測定 |
+| 再同期による自動電源復帰 | 既存設計上の可能性 | 状態保持・復元 |
+| ON/OFFの電気的遅延 | 未測定 | オシロスコープ等で測定 |
+| B/D同時制御 | 未確認 | 2センサ試験 |
+| 既存SPIKE-RT APIとの競合 | 実装箇所の詳細調査が必要 | ポート管理側に制御を集約 |
+| キャッシュ誤再利用 | 現行fingerprintにパッチ内容が未包含 | fingerprintを修正 |
+| 実機での長時間安定性 | 未確認 | 連続試験 |
+
+## 13. 次に実施する作業
+
+1. SPIKE-RT v0.2.0のポート管理・LUMP同期・Hブリッジ制御のソースをブランチ内で追跡する。
+2. HブリッジCoastを安全に呼ぶ最小パッチの設計を作る。
+3. ポートごとのAUTO/ON/OFF状態を管理する方法を決める。
+4. ビルドキャッシュfingerprintにパッチを含める。
+5. 実験ブランチだけでビルドできるようActionsを整える。
+6. Bポート単独のLED_OFF/RGB取得テストアプリを追加する。
+7. 実機確認後にD、両側、点滅周期、ライントレースへ進む。
+
+---
+
+## 参考ソース
+
+### 授業用リポジトリ
+- [spike-rt-web-toolkit](https://github.com/temesotejam/spike-rt-web-toolkit)
+- [PID_Line_Tracer_V2.c](https://github.com/temesotejam/spike-rt-web-toolkit/blob/main/apps/assignments/PID_Line_Tracer_V2/PID_Line_Tracer_V2.c)
+- [build-and-deploy.yml](https://github.com/temesotejam/spike-rt-web-toolkit/blob/main/.github/workflows/build-and-deploy.yml)
+- [incremental-firmware.py](https://github.com/temesotejam/spike-rt-web-toolkit/blob/main/.github/scripts/incremental-firmware.py)
+
+### SPIKE-RT v0.2.0
+- [colorsensor.c](https://github.com/spike-rt/spike-rt/blob/v0.2.0/drivers/spike/pup/colorsensor.c)
+- [colorsensor.h](https://github.com/spike-rt/spike-rt/blob/v0.2.0/drivers/include/spike/pup/colorsensor.h)
+- [pup_device.c](https://github.com/spike-rt/spike-rt/blob/v0.2.0/drivers/spike/pup/pup_device.c)
+- [SPIKE-RT v0.2.0](https://github.com/spike-rt/spike-rt/tree/v0.2.0)
+
+### Hブリッジ・LUMP仕様
+- [Pybricks port.c](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/pbio/src/port.c)
+- [Pybricks LUMP protocol.c](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/pbio/src/port_lump/protocol.c)
+- [Pybricks H-bridge driver](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/pbio/drv/motor_driver/motor_driver_hbridge_pwm.c)
+- [LUMP flags](https://github.com/pybricks/pybricks-micropython/blob/922d142e85f946dbff0a08a6d2bb91095bfe7662/lib/lego/lego/lump.h)
+
+### 先行実装
+- [springyworks/spike-rtic](https://github.com/springyworks/spike-rtic)
+- [spike-rtic sensor.rs](https://github.com/springyworks/spike-rtic/blob/e6060b0beef16d3635b9d63f2ac829f5519be7d8/src/sensor.rs)
+- [spike-rtic main.rs](https://github.com/springyworks/spike-rtic/blob/e6060b0beef16d3635b9d63f2ac829f5519be7d8/src/main.rs)
+- [spike-rtic color_seeker.rs](https://github.com/springyworks/spike-rtic/blob/e6060b0beef16d3635b9d63f2ac829f5519be7d8/examples/hub-ram-demos/examples/color_seeker.rs)
+
+---
+
+**運用上の注意:** この文書は公開ソースの調査と設計整理であり、授業用SPIKE-RT v0.2.0に改造を適用した結果や実機試験結果ではない。未確認事項を確認済みとして扱わず、Phaseごとに記録を更新する。
