@@ -302,6 +302,49 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
+      - name: Simulate line tracing with LED correction OFF/ON
+        if: github.ref == 'refs/heads/feature/color-sensor-led-power-control'
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 -m pip install numpy scipy pillow opencv-python-headless
+          python simulation/color_sensor_led_pair/run.py \
+            --output out/led-correction-off \
+            --forward 55 --routes L R \
+            --disturbances nominal compound \
+            --policy 9 --front-policy 116
+          python simulation/color_sensor_led_pair/run.py \
+            --output out/led-correction-on \
+            --forward 55 --routes L R \
+            --disturbances nominal compound \
+            --policy 9 --front-policy 116 --led-correction
+          python simulation/color_sensor_led_pair/render.py out/led-correction-off
+          python simulation/color_sensor_led_pair/render.py out/led-correction-on
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows=[]
+          for mode in ("led-correction-off","led-correction-on"):
+              data=json.loads((Path("out")/mode/"summary.json").read_text())
+              for c in data["cases"]:
+                  rows.append({"mode":mode,"route":c["route"],"disturbance":c["disturbance"],
+                      "success":c["success"],"first_ok":c["first_ok"],
+                      "elapsed_s":(c.get("result") or {}).get("time"),
+                      "max_line_mm":c.get("max_line_mm"),
+                      "retries":(c.get("result") or {}).get("retries")})
+          Path("out/comparison.json").write_text(json.dumps({"cases":rows},indent=2))
+          print(json.dumps({"cases":rows},indent=2))
+          PY
+
+      - name: Upload line-trace simulation results
+        if: always() && github.ref == 'refs/heads/feature/color-sensor-led-power-control'
+        uses: actions/upload-artifact@v4
+        with:
+          name: color-sensor-led-pair-line-trace-simulation
+          path: out/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Prepare Pages site
         shell: bash
         run: |
