@@ -34,7 +34,7 @@ jobs:
         run: |
           python simulation/color_sensor_led_pair/run.py \
             --output out/on --forward 55 --routes L R \
-            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f --policy 9 --front-policy 0 --led-correction
+            --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0 --led-correction
       - name: Render trajectories
         if: always()
         run: |
