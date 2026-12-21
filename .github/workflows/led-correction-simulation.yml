@@ -76,11 +76,13 @@ jobs:
           PY
       - name: Analyze spatial versus ambient correction error
         run: |
-          python simulation/color_sensor_led_pair/error_decomposition.py \
-            --output out/error-decomposition \
-            --speeds 40 55 70 \
-            --frequencies 0 50 60 100 120 \
-            --dt-ms 10 --phases 72
+          for dt in 5 10 15 20; do
+            python simulation/color_sensor_led_pair/error_decomposition.py \
+              --output "out/error-decomposition/dt-${dt}ms" \
+              --speeds 40 55 70 \
+              --frequencies 0 50 60 100 120 \
+              --dt-ms "$dt" --phases 72
+          done
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
