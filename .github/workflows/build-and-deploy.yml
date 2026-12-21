@@ -312,7 +312,7 @@ jobs:
             --output out/led-correction-off \
             --forward 55 --routes L R \
             --disturbances nominal compound \
-            --policy 9 --front-policy 116
+            --policy 9 --front-policy 0
           python simulation/color_sensor_led_pair/run.py \
             --output out/led-correction-on \
             --forward 55 --routes L R \
