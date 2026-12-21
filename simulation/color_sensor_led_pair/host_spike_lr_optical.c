@@ -20,6 +20,7 @@ static bool host_select_right;
 static int sensor_reflection_b, sensor_reflection_d;
 static uint16_t sensor_rgb_b[3], sensor_rgb_d[3];
 static bool host_led_correction=false;
+static double host_ambient_fraction=0.15;
 static uint32_t pair_next_update[2]={0,0};
 static pup_color_rgb_t pair_cache[2];
 static bool pair_cache_valid[2]={false,false};
@@ -347,7 +348,11 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){
             pup_color_rgb_t on=apply_light(surface,d->port);
             uint32_t saved_clock=clock_us;
             clock_us+=10000U; /* LED-OFF sample is one nominal sensor frame later. */
-            pup_color_rgb_t off=apply_light((pup_color_rgb_t){0,0,0},d->port);
+            pup_color_rgb_t ambient_surface={
+                (uint16_t)lround(surface.r*host_ambient_fraction),
+                (uint16_t)lround(surface.g*host_ambient_fraction),
+                (uint16_t)lround(surface.b*host_ambient_fraction)};
+            pup_color_rgb_t off=apply_light(ambient_surface,d->port);
             clock_us=saved_clock;
             pair_cache[idx]=(pup_color_rgb_t){
                 (uint16_t)fmax(0,fmin(1023,(int)on.r-(int)off.r)),
@@ -432,6 +437,7 @@ int main(int argc,char **argv){(void)argv;
     light_noise=read_env_signed("HOST_LIGHT_NOISE",0,0,15);
     light_seed=(unsigned)read_env_signed("HOST_LIGHT_SEED",1,1,2147483647);
     host_led_correction=read_env_signed("HOST_LED_CORRECTION",0,0,1)>0.5;
+    host_ambient_fraction=read_env_signed("HOST_AMBIENT_FRACTION",0.15,0,1);
     host_start_wait_us=(uint32_t)read_env_signed("HOST_START_WAIT_US",host_start_wait_us,200000,5000000);
     gyro_bias=read_env_signed("HOST_GYRO_BIAS_DPS",0,-5,5);
     gyro_run_drift=read_env_signed("HOST_GYRO_DRIFT_DPS",0,-5,5);
