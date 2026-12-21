@@ -643,3 +643,93 @@ C/DペアのON/OFF制御は、通常の個別モーターAPIを2回呼ぶだけ�
 **今後の実験設計では、C/Dを左右カラーセンサ、BをForceセンサ、A/Eを駆動モーターとする配置を第一候補とする。**
 
 この配置は同期制御に有利なハードウェア割り当てを活用するための設計判断であり、GPIO一括更新・TIM4同期PWMの実装成立や実機同期精度は未検証である。配線を変更しただけで既存授業の全プログラムがそのまま動くとは仮定せず、実験用アプリから段階的に確認する。
+
+
+## 16. 実装着手：C/D専用LEDペア制御APIと初期テストアプリ
+
+### 16.1 実験ブランチに追加したもの
+
+ブランチ `feature/color-sensor-led-power-control` に、以下を追加した。
+
+- `.github/scripts/patch-color-sensor-led-power.py`
+  - ActionsがcheckoutしたSPIKE-RT v0.2.0の作業コピーへ、カラーセンサ用ペアAPIをパッチする。
+  - upstreamのSPIKE-RTリポジトリは変更しない。
+- `apps/assignments/Color_Sensor_LED_Pair_Test/`
+  - C/Dにカラーセンサを接続してLEDペア制御とRGB取得を試す初期テストアプリ。
+- `.github/workflows/build-and-deploy.yml`
+  - 実験ブランチをpushビルド対象に追加。
+  - Port F有効化パッチの後にカラーセンサLED制御パッチを適用。
+  - Pagesへの公開は従来どおりmain限定。
+- `.github/scripts/incremental-firmware.py`
+  - カーネルパッチファイルの内容を全アプリのビルドfingerprintへ含める。
+  - cache versionをv2へ更新し、以前のバイナリを誤再利用しないようにする。
+
+### 16.2 追加API
+
+`drivers/include/spike/pup/colorsensor.h` に、次の専用APIを追加するパッチを用意した。
+
+```c
+pbio_error_t pup_color_sensor_led_pair_set(
+    pup_device_t *sensor_c,
+    pup_device_t *sensor_d,
+    bool led_on
+);
+```
+
+仕様:
+
+- PrimeHubのCポートに接続されたSPIKEカラーセンサと、Dポートに接続されたSPIKEカラーセンサのペア専用。
+- 両方のデバイス種別がSPIKEカラーセンサであり、ポートがC/Dの正しい組み合わせであることを検査する。
+- `led_on == true`: C/DそれぞれのHブリッジをPin1-positive方向に駆動する。実装は `pbdrv_motor_driver_set_duty_cycle(..., -PBDRV_MOTOR_DRIVER_MAX_DUTY)` を使用。
+- `led_on == false`: C/DそれぞれのHブリッジを `pbdrv_motor_driver_coast()` でCoastにする。
+- センサのLUMPモードは変更しない。呼び出し側はRGB_Iを維持し、通常の `pup_color_sensor_rgb()` で取得する。
+- 汎用モーターAPIやLIGHTモードAPIを使用しない。
+- C/Dの両デバイスとHブリッジハンドルを事前検査してから出力変更する。
+- 片側の出力設定が失敗した場合、反対側もCoastへ戻すbest-effort rollbackを行う。
+
+実装は `drivers/spike/pup/pup_device.c` 内で行う。ここでは `pup_device_t` の内部にある `pbio_iodev_t` とポートIDへアクセスできる。HブリッジのデバイスIDはPrimeHubのA..F配列に対応し、C=2、D=3。
+
+### 16.3 同期性に関する重要な制限
+
+この最初のAPIは「ペアを一つの関数呼び出しで扱う」ものだが、CとDの低レベル関数は順番に呼ばれる。したがって、電気的な完全同時切り替えを保証するAPIではない。
+
+C/Dは同じTIM4を共有し、CのHブリッジはTIM4 CH1/CH2、DはCH3/CH4を使用する。同じタイマーを使うためPWM位相を揃えやすいが、GPIOモード変更・CCR設定の書き込み時刻差は残る。
+
+初期実装ではこの方式で安全性・機能成立を確認し、実測した左右切り替え時刻差が要求を満たさない場合に限り、TIM4の共通イベントやGPIOB BSRRによる一括出力更新を検討する。タイマー/GPIOレジスタの直接操作は、現在のドライバ状態との整合性を確認するまで導入しない。
+
+### 16.4 初期テストアプリ
+
+`apps/assignments/Color_Sensor_LED_Pair_Test/` を追加した。
+
+- C: 左カラーセンサ
+- D: 右カラーセンサ
+- 既存のB Forceセンサ、A/Eモーターは使用しない。
+- 起動時に両センサをRGB_Iで読み、初期モードを確立する。
+- ペアAPIでLED ON/OFFを500msごとに切り替える。
+- 各状態で10ms間隔を目標に左右RGBを取得する。
+- 100msごとに状態番号・状態経過時刻・左右RGBをsyslogへ出力する。
+
+これは最初の低速機能試験であり、50HzのLED点滅試験ではない。RGB取得APIがブロッキングする可能性があるため、10msは待機要求であって、実際の取得周期を保証しない。ログの時刻と実測周期を確認する。
+
+### 16.5 初期テストの接続
+
+| Hubポート | 接続 |
+|---|---|
+| A | 右駆動モーター（テストアプリでは未使用） |
+| B | Forceセンサ（テストアプリでは未使用） |
+| C | 左カラーセンサ45605 |
+| D | 右カラーセンサ45605 |
+| E | 左駆動モーター（テストアプリでは未使用） |
+
+### 16.6 ビルド・実機確認の状態
+
+この変更をpushした結果、実験ブランチでGitHub Actionsのビルドが起動した。起動確認時点ではrun `50771686123` はqueued/pendingであり、ビルド成功・失敗はまだ確認していない。
+
+したがって、次の段階は:
+1. Actionsでパッチ適用・Cアプリのコンパイルが成功するか確認。
+2. 失敗した場合はログを見て修正。
+3. ビルド成功後、実験用ファームウェアをWebUSBでHubへ書き込む。
+4. C/Dカラーセンサ接続で、LED ON/OFF・RGB値・UART継続を実機確認。
+5. その後に左右の電気的・光学的同期誤差を測る。
+
+**この時点では、APIとテストアプリのソースを実験ブランチに追加した段階であり、実機でLEDが消灯することやRGB取得が継続することは未確認。**
