@@ -187,6 +187,14 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
                       HOST_LIGHT_START_S="100",HOST_LIGHT_DURATION_S="45",HOST_LIGHT_RAMP_S="2",
                       HOST_LIGHT_OFFSET="-2",HOST_LIGHT_GAIN_DELTA="-.025",HOST_LIGHT_ASYM=".4",
                       HOST_LIGHT_NOISE=".20",HOST_LIGHT_SEED="29")
+    elif disturbance.startswith("flicker"):
+        # Ambient illumination ripple stress cases. Frequency/amplitude are
+        # hypotheses, not measurements of a particular classroom light.
+        freq=int(disturbance.replace("flicker",""))
+        params.update(HOST_LIGHT_START_S="8",HOST_LIGHT_DURATION_S="220",
+                      HOST_LIGHT_OFFSET="1.0",HOST_LIGHT_GAIN_DELTA=".01",
+                      HOST_LIGHT_FLICKER="1.5",HOST_LIGHT_FLICKER_HZ=str(freq),
+                      HOST_LIGHT_NOISE=".12",HOST_LIGHT_SEED=str(1000+freq))
     elif disturbance.startswith("real"):
         # Explicit hypothesis scenarios. Not fitted tolerances or probabilities:
         # the real logs compare encoder/IMU, not ground truth.
@@ -349,7 +357,7 @@ def main():
     a.add_argument('--front-policy',type=int,choices=range(118),default=116,help='0 unchanged app; 36 global speed; 75 landmark FF; 76-117 robustness and adaptive FF trials (116 selected)')
     a.add_argument('--require-all',action='store_true',help='exit nonzero if any full-course validation fails')
     a.add_argument('--led-correction',action='store_true',help='model fixed 50Hz ON/OFF ambient subtraction with cached values; control remains 100Hz')
-    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j','real_k','real_l','real_m','real_n','real_o','real_p','real_q','real_r','real_s','real_t','real_u','real_v','real_w','real_x'],
+    a.add_argument('--disturbances',nargs='+',choices=['nominal','compound','inverse','postlight','real_a','real_b','real_c','real_d','real_e','real_f','real_g','real_h','real_i','real_j','real_k','real_l','real_m','real_n','real_o','real_p','real_q','real_r','real_s','real_t','real_u','real_v','real_w','real_x','flicker50','flicker60','flicker100','flicker120'],
                    help="explicit scenario list; overrides --compound")
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     args=a.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
