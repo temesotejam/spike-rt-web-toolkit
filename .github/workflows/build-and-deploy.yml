@@ -11,6 +11,7 @@ on:
       - "web/**"
       - ".github/workflows/build-and-deploy.yml"
       - ".github/scripts/**"
+      - "simulation/color_sensor_led_pair/**"
       - "README.md"
   workflow_dispatch:
 
