@@ -119,7 +119,9 @@ void Main(intptr_t exinf)
     uint32_t pair_count = 0;
     while (true) {
         color_pair_sample_t sample;
+        const uint32_t pair_start_hrt = fch_hrt();
         pbio_error_t err = acquire_color_pair(sensor_c, sensor_d, &sample);
+        const uint32_t pair_elapsed_us = (uint32_t)(fch_hrt() - pair_start_hrt);
 
         if (err != PBIO_SUCCESS) {
             syslog(LOG_ERROR, "LED pair acquisition failed: %d", err);
@@ -129,10 +131,11 @@ void Main(intptr_t exinf)
 
         if ((pair_count % LOG_EVERY_PAIRS) == 0U) {
             syslog(LOG_NOTICE,
-                "PAIR,%lu,"
+                "PAIR,%lu,%lu,"
                 "C_ON,%u,%u,%u,C_OFF,%u,%u,%u,C_D,%d,%d,%d,"
                 "D_ON,%u,%u,%u,D_OFF,%u,%u,%u,D_D,%d,%d,%d",
                 (unsigned long)pair_count,
+                (unsigned long)pair_elapsed_us,
                 (unsigned)sample.c_on.r, (unsigned)sample.c_on.g, (unsigned)sample.c_on.b,
                 (unsigned)sample.c_off.r, (unsigned)sample.c_off.g, (unsigned)sample.c_off.b,
                 (int)sample.c_diff_r, (int)sample.c_diff_g, (int)sample.c_diff_b,
