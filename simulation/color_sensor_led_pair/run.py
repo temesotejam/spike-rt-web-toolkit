@@ -151,8 +151,14 @@ def compile_host(app,post,work,front_policy=0,speed_scale=1.0):
     host=host.replace('int main(int argc,char **argv){','#include "bridge.c"\nint main(int argc,char **argv){')
     (work/'host.c').write_text(host)
     exe=work/'integrated'
-    subprocess.run(['cc','-std=c11','-O2','-Werror=implicit-function-declaration','-I',str(inc),'-I',str(HERE),
-                    '-I',str(app),'-I',str(post.parent),str(work/'front.c'),str(work/'host.c'),'-lm','-o',str(exe)],check=True)
+    speed_defines=[
+        '-DBASE_SPEED_STRAIGHT='+str(max(30,round(185*speed_scale))),
+        '-DBASE_SPEED_TURN='+str(max(30,round(100*speed_scale))),
+        '-DMAX_WHEEL_SPEED='+str(max(30,round(225*speed_scale))),
+    ]
+    subprocess.run(['cc','-std=c11','-O2','-Werror=implicit-function-declaration',*speed_defines,
+                    '-I',str(inc),'-I',str(HERE),'-I',str(app),'-I',str(post.parent),
+                    str(work/'front.c'),str(work/'host.c'),'-lm','-o',str(exe)],check=True)
     return exe
 
 def footprint(x,y,heading,forward):
