@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/build-pd-practice-zip
+      - feature/color-sensor-led-power-control
     paths:
       - "apps/**"
       - "web/**"
@@ -61,6 +62,10 @@ jobs:
       - name: Enable Port F in pinned SPIKE-RT
         shell: bash
         run: python3 .github/scripts/enable-spike-rt-port-f.py
+
+      - name: Add experimental C/D color sensor LED pair API
+        shell: bash
+        run: python3 .github/scripts/patch-color-sensor-led-power.py
 
       - name: Import zipped applications
         shell: bash
