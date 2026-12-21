@@ -74,6 +74,13 @@ jobs:
           Path("out/comparison.json").write_text(json.dumps(report,indent=2))
           print(json.dumps(report,indent=2))
           PY
+      - name: Analyze spatial versus ambient correction error
+        run: |
+          python simulation/color_sensor_led_pair/error_decomposition.py \
+            --output out/error-decomposition \
+            --speeds 40 55 70 \
+            --frequencies 0 50 60 100 120 \
+            --dt-ms 10 --phases 72
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
