@@ -13,7 +13,7 @@ BUILD = Path("spike-rt/build")
 LIST = Path("spike-rt/app-list.txt")
 TODO = Path("spike-rt/app-to-build.txt")
 FINGERPRINTS = Path("spike-rt/app-fingerprints.tsv")
-CACHE_VERSION = b"spike-rt-v0.2.0-app-cache-v1\0"
+CACHE_VERSION = b"spike-rt-v0.2.0-app-cache-v2\0"
 REQUIRED = ("asp.bin", "asp.bin.sha256", "size.txt", "build.log",
             "fingerprint.txt", "built_commit.txt")
 
