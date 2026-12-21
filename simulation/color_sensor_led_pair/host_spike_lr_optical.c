@@ -378,7 +378,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){
             /* ON = LED-reflected signal + ambient; OFF = ambient only.
              * Subtraction therefore isolates the LED-reflected signal.
              * Residual error represents ambient change during the 10 ms pair. */
-            pair_cache[idx]={
+            pair_cache[idx]=(pup_color_rgb_t){
                 (uint16_t)fmax(0,fmin(1023,(int)on.r-(int)off.r)),
                 (uint16_t)fmax(0,fmin(1023,(int)on.g-(int)off.g)),
                 (uint16_t)fmax(0,fmin(1023,(int)on.b-(int)off.b))};
