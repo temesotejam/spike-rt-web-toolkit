@@ -1,7 +1,7 @@
 {
   "id": "Color_Sensor_LED_Pair_Test",
   "name": "Color Sensor LED Pair Test",
-  "description": "実験用：カラーセンサをC/Dに接続し、RGB_Iを維持したまま左右LED電源を同期ON/OFF。ON/OFFそれぞれ10ms待ってRGBを取得し、左右の生値・ON-OFF差分・1ペアの実測処理時間をUSBシリアルへ記録します。",
-  "warning": "実験用ファームウェアです。C/Dにカラーセンサ45605を接続してください。BのForceセンサ、A/Eモーターはこのテストでは使用しません。10msは初期待機設定であり、実際の新規測定完了を保証しません。実機でLED状態、RGB更新、ペア周期、通信安定性を確認してください。50Hz動作は未保証です。",
+  "description": "実機診断用：C/DカラーセンサをRGB_Iに固定し、LED ON/OFF後にUARTで新しいRGBデータフレームが到着するまで待機。受信カウンタ・受信時刻tick・切替から新規データ到着までの時間・左右RGB値をUSBシリアルへ記録します。",
+  "warning": "実験専用ファームウェアです。C=左カラー、D=右カラー。A/EモーターとB Forceは未使用。UART受信処理とPUP内部構造に診断カウンタを追加します。実機でLED動作・RGB更新・左右同期を確認するためのもので、授業用mainへは未反映です。",
   "origin": "https://github.com/springyworks/spike-rtic"
 }
