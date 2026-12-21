@@ -1211,3 +1211,45 @@ GitHub Actions [run 50788895108](https://github.com/temesotejam/spike-rt-web-too
 3. ON/OFF要求から最初の有効な新規RGB値までの遅延とばらつきを測る。
 4. 10ms後のサンプルが確実に新規測定であるか、前回値保持でないか確認する。
 5. 実測した更新・遅延モデルでシミュレーションを再校正する。
+
+
+## 31. 実機RGB更新タイミング診断の実装
+
+### 31.1 調査で確定したSPIKE-RT内部動作
+
+- `pup_color_sensor_rgb()` は `pup_device_get_values()` を通じて、現在の `pbio_iodev_t.bin_data` を読み出す。
+- UART受信側 `external/libpybricks/lib/pbio/src/uartdev.c` の `LUMP_MSG_TYPE_DATA` 処理が、選択中モードの有効フレームを `bin_data` にコピーする。
+- 従来のPUP APIには、アプリケーションから新規フレーム到着を知るカウンタや時刻が公開されていなかった。
+- したがって、RGB APIを何度呼んだかではなく、UART受信側で有効データフレームを数える必要がある。
+
+### 31.2 追加した診断機構
+
+`.github/scripts/patch-color-sensor-led-power.py` に次のビルド時パッチを追加した。SPIKE-RT本体やPybricks submoduleのリモートリポジトリは変更せず、Actionsのcheckout先にのみ適用する。
+
+1. `external/libpybricks/lib/pbio/include/pbio/iodev.h` の `pbio_iodev_t` に `data_update_count` と `data_update_tick` を追加。
+2. `uartdev.c` の有効なDATAフレーム受信・`bin_data`コピー直後に、カウンタを加算し `clock_time()` を保存。
+3. SPIKE-RTの `pup_color_sensor_update_info()` APIで、アプリから受信カウンタと最新tickを読み出せるようにする。
+4. テストアプリはC/DのRGB_Iモードを維持し、LED ON/OFFの各切替後に左右両方の受信カウンタが増えるまで待つ。
+5. 切替から両側の新規フレーム確認までの経過時間、カウンタ、Contiki tick、左右RGB値をログへ出す。
+
+### 31.3 実験アプリの動作
+
+`apps/assignments/Color_Sensor_LED_Pair_Test/Color_Sensor_LED_Pair_Test.c` は、固定10ms待ちをやめて新規UARTフレームをイベント条件として待機する。待機タイムアウトは50ms、確認ポーリング間隔は250us。ON/OFFそれぞれでC/D両センサのカウンタ更新を確認してからRGB値を読む。ログは5ペアごとに出力し、USBシリアルの過負荷を抑える。
+
+この測定により以下を実機で確認できる。
+- RGB_Iの有効DATAフレームが実際に届く周期とばらつき。
+- LED切替後、次の有効フレームまでの遅延。
+- C/D各センサの更新回数と最新受信tickの差。
+- LED ON/OFFのどちらでもデータ受信が継続するか。
+
+### 31.4 解釈上の注意
+
+- `clock_time()` はContiki tickであり、tickの周波数・分解能はビルド設定に依存する。ログのtick差をmsへ換算する際は対象Hubの `CLOCK_SECOND` を確認する。
+- アプリは250us間隔でカウンタをポーリングするため、検出経過時間には最大約1ポーリング間隔の観測遅れとタスクスケジューリング遅延が含まれる。
+- カウンタは選択中モードの有効DATAフレームが受信された回数であり、センサ内部ADCの積分開始時刻そのものではない。
+- C/Dのカウンタ更新はUART受信処理で別々に起こる。両方が更新されたことは保証するが、左右の光学積分時刻が完全同時であることは保証しない。
+- この診断パッチはPUP共通構造体に2つの32bitフィールドを追加するため、診断用ファームウェア全体を再ビルドする。通常授業用ファームウェアへは適用しない。
+
+### 31.5 現在の状態
+
+コードを実験ブランチへ追加した。次はGitHub ActionsでSPIKE-RTと診断アプリがビルドできるか確認し、成功後にHubへ書き込んでC/Dセンサで実測する。ビルド成功だけではLED OFF中のRGB更新や授業運用可能性は証明されない。
