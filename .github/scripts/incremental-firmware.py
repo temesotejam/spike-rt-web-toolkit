@@ -37,6 +37,17 @@ def fingerprints():
     global_digest.update(os.environ["SPIKE_RT_IMAGE"].encode())
     global_digest.update(b"\0")
     global_digest.update(Path(".github/workflows/build-and-deploy.yml").read_bytes())
+    # Kernel patches alter every firmware binary, so include their exact
+    # contents in the global fingerprint (not only the workflow file).
+    for patch_path in (
+        Path(".github/scripts/enable-spike-rt-port-f.py"),
+        Path(".github/scripts/patch-color-sensor-led-power.py"),
+    ):
+        if patch_path.is_file():
+            global_digest.update(patch_path.as_posix().encode())
+            global_digest.update(b"\\0")
+            global_digest.update(patch_path.read_bytes())
+            global_digest.update(b"\\0")
     prefix = global_digest.digest()
     result = {}
     for app in application_ids():
