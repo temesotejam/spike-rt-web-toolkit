@@ -28,12 +28,12 @@ jobs:
       - name: Baseline - correction OFF
         run: |
           python simulation/color_sensor_led_pair/run.py \
-            --output out/off --forward 35 55 --routes L R \
+            --output out/off --forward 55 --speed-scales 0.75 1.0 --routes L R \
             --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j real_k real_l real_m real_n real_o real_p real_q real_r real_s real_t real_u real_v real_w real_x flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0
       - name: Ambient subtraction - correction ON
         run: |
           python simulation/color_sensor_led_pair/run.py \
-            --output out/on --forward 35 55 --routes L R \
+            --output out/on --forward 55 --routes L R \
             --disturbances nominal compound inverse postlight real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j real_k real_l real_m real_n real_o real_p real_q real_r real_s real_t real_u real_v real_w real_x flicker50 flicker60 flicker100 flicker120 --policy 9 --front-policy 0 --led-correction
       - name: Render trajectories
         if: always()
@@ -52,19 +52,19 @@ jobs:
               if not p.exists(): continue
               data=json.loads(p.read_text())
               for c in data.get("cases",[]):
-                  rows.append({"mode":mode,"route":c.get("route"),"forward":c.get("forward"),
+                  rows.append({"mode":mode,"route":c.get("route"),"speed_scale":c.get("speed_scale"),
                     "disturbance":c.get("disturbance"),"success":c.get("success"),
                     "elapsed_s":(c.get("result") or {}).get("time"),
                     "max_line_mm":c.get("max_line_mm"),
                     "retries":(c.get("result") or {}).get("retries")})
           groups={}
           for r in rows:
-              groups.setdefault((r["route"],r["forward"],r["disturbance"]),{})[r["mode"]]=r
+              groups.setdefault((r["route"],r["speed_scale"],r["disturbance"]),{})[r["mode"]]=r
           paired=[]
-          for (route,forward,dist),v in sorted(groups.items()):
+          for (route,speed_scale,dist),v in sorted(groups.items()):
               off,on=v.get("off",{}),v.get("on",{})
               ot,nt=off.get("elapsed_s"),on.get("elapsed_s")
-              paired.append({"route":route,"forward":forward,"disturbance":dist,
+              paired.append({"route":route,"speed_scale":speed_scale,"disturbance":dist,
                 "off_success":off.get("success"),"on_success":on.get("success"),
                 "off_elapsed_s":ot,"on_elapsed_s":nt,
                 "delta_s":nt-ot if ot is not None and nt is not None else None,
