@@ -58,6 +58,7 @@ static double gyro_bias=0, gyro_run_drift=0;
 static double track_scale=1, slip_l=0,slip_r=0,slip_start=0,slip_duration=0;
 static double light_start=0,light_duration=0,light_ramp=.25;
 static double light_gain_delta=0,light_offset=0,light_asym=0,light_tint=0;
+static double light_flicker_hz=100.0;
 static double light_flicker=0,light_noise=0;
 static unsigned light_seed=1U;
 static double true_travel=0,encoder_travel=0,true_yaw=0,encoder_yaw=0;
@@ -132,7 +133,7 @@ static pup_color_rgb_t apply_light(pup_color_rgb_t v,int port){
     double t=disturbance_time(),q=window_strength(t,light_start,light_duration,light_ramp);
     if(q<=0)return v;
     double asym=(port==1 || port==2)?light_asym:-light_asym;
-    double common=light_offset+asym+light_flicker*sin(2*3.141592653589793*100*t)+light_noise*sample_noise();
+    double common=light_offset+asym+light_flicker*sin(2*3.141592653589793*light_flicker_hz*t)+light_noise*sample_noise();
     double g=1.0+q*light_gain_delta;
     double r=v.r*g+10.24*q*(common+light_tint);
     double b=v.b*g+10.24*q*(common-light_tint);
@@ -150,7 +151,7 @@ static pup_color_rgb_t host_ambient_component(pup_color_rgb_t surface,int port){
     double q=window_strength(t,light_start,light_duration,light_ramp);
     double asym=(port==2)?light_asym:-light_asym;
     double common=q*(light_offset+asym+
-        light_flicker*sin(2.0*3.141592653589793*100.0*t)+
+        light_flicker*sin(2.0*3.141592653589793*light_flicker_hz*t)+
         light_noise*sample_noise());
     double ambient_gain=1.0+q*light_gain_delta;
     double base=host_ambient_fraction*ambient_gain;
@@ -460,6 +461,7 @@ int main(int argc,char **argv){(void)argv;
     light_flicker=read_env_signed("HOST_LIGHT_FLICKER",0,0,15);
     light_noise=read_env_signed("HOST_LIGHT_NOISE",0,0,15);
     light_seed=(unsigned)read_env_signed("HOST_LIGHT_SEED",1,1,2147483647);
+    light_flicker_hz=read_env_signed("HOST_LIGHT_FLICKER_HZ",100.0,1.0,1000.0);
     host_led_correction=read_env_signed("HOST_LED_CORRECTION",0,0,1)>0.5;
     host_ambient_fraction=read_env_signed("HOST_AMBIENT_FRACTION",0.15,0,1);
     host_start_wait_us=(uint32_t)read_env_signed("HOST_START_WAIT_US",host_start_wait_us,200000,5000000);
