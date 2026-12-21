@@ -122,7 +122,7 @@ def compile_host(app,post,work,front_policy=0,speed_scale=1.0):
     source=(app/'PID_Line_Tracer_V2_G_Field.c').read_text()
     # Scale firmware base-speed constants; --forward is sensor mounting offset, not speed.
     for macro,base in (("BASE_SPEED_STRAIGHT",185),("BASE_SPEED_TURN",100),("MAX_WHEEL_SPEED",225)):
-        pattern=r"(#define\\s+"+macro+r"\\s+)\\d+"
+        pattern=r"(#define\s+"+macro+r"\s+)\d+"
         source,n=re.subn(pattern,lambda m:m.group(1)+str(max(30,round(base*speed_scale))),source,count=1)
         if n!=1: raise RuntimeError("Could not scale "+macro+": found "+str(n)+" definitions")
     # Simulation-only wiring adapter: adopted experiment layout is C/D color, B Force.
