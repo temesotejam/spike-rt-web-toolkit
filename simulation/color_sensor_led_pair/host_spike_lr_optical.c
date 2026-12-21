@@ -354,10 +354,14 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){
                 (uint16_t)lround(surface.b*host_ambient_fraction)};
             pup_color_rgb_t off=apply_light(ambient_surface,d->port);
             clock_us=saved_clock;
+            /* Remove the modeled ambient-only component, then normalize
+             * by the modeled LED contribution fraction so existing black/white
+             * calibration remains comparable with LED-ON raw RGB. */
+            double led_fraction=fmax(0.05,1.0-host_ambient_fraction);
             pair_cache[idx]=(pup_color_rgb_t){
-                (uint16_t)fmax(0,fmin(1023,(int)on.r-(int)off.r)),
-                (uint16_t)fmax(0,fmin(1023,(int)on.g-(int)off.g)),
-                (uint16_t)fmax(0,fmin(1023,(int)on.b-(int)off.b))};
+                (uint16_t)fmax(0,fmin(1023,lround(((int)on.r-(int)off.r)/led_fraction))),
+                (uint16_t)fmax(0,fmin(1023,lround(((int)on.g-(int)off.g)/led_fraction))),
+                (uint16_t)fmax(0,fmin(1023,lround(((int)on.b-(int)off.b)/led_fraction)))};
             pair_cache_valid[idx]=true;
             pair_next_update[idx]=clock_us+20000U; /* fixed 50 Hz correction */
         }
