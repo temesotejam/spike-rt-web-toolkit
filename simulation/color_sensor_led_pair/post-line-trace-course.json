@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "description": "User-confirmed post-line-trace course layout; no navigation strategy or trajectory is defined.",
+  "confirmation": {
+    "date": "2026-12-19",
+    "basis": "User confirmed displayed L and R diagrams. R bonus cell appears in course rules p.3; L mirrored bonus cell confirmed by user."
+  },
+  "coordinate_system": {
+    "source": "2026_競技2後半_ルール_ver2026-11-19(2).pdf p.1 embedded course layout",
+    "image_width_px": 1016,
+    "image_height_px": 689,
+    "origin": "top_left",
+    "x_direction": "right",
+    "y_direction": "down",
+    "coordinates": "Approximate image pixels, not measured physical dimensions.",
+    "nominal_mm_per_px": 4.165354330708661,
+    "scale_status": "provisional inherited simulation scale, not official or field measured"
+  },
+  "courses": {
+    "L": {
+      "red_goal_px": [
+        59,
+        235
+      ],
+      "red_goal_cup": true,
+      "final_line_heading_image_deg": -90,
+      "grid_x_px": [
+        166,
+        231,
+        296,
+        361
+      ],
+      "grid_y_px": [
+        51,
+        116,
+        181,
+        245
+      ],
+      "grid_colors_top_to_bottom": [
+        [
+          "red",
+          "red",
+          "blue",
+          "blue"
+        ],
+        [
+          "red",
+          "red",
+          "blue",
+          "blue"
+        ],
+        [
+          "yellow",
+          "yellow",
+          "green",
+          "green"
+        ],
+        [
+          "yellow",
+          "yellow",
+          "green",
+          "green"
+        ]
+      ],
+      "bonus_cell": {
+        "row": 0,
+        "column": 2,
+        "indices": "zero_based from upper left",
+        "bounds_px": [
+          296,
+          51,
+          361,
+          116
+        ],
+        "center_px": [
+          328.5,
+          83.5
+        ],
+        "status": "confirmed by user"
+      },
+      "grid_cup": {
+        "status": "location not confirmed in L-specific competition diagram"
+      }
+    },
+    "R": {
+      "red_goal_px": [
+        954,
+        235
+      ],
+      "red_goal_cup": true,
+      "final_line_heading_image_deg": -90,
+      "grid_x_px": [
+        652,
+        717,
+        782,
+        847
+      ],
+      "grid_y_px": [
+        51,
+        116,
+        181,
+        245
+      ],
+      "grid_colors_top_to_bottom": [
+        [
+          "blue",
+          "blue",
+          "red",
+          "red"
+        ],
+        [
+          "blue",
+          "blue",
+          "red",
+          "red"
+        ],
+        [
+          "green",
+          "green",
+          "yellow",
+          "yellow"
+        ],
+        [
+          "green",
+          "green",
+          "yellow",
+          "yellow"
+        ]
+      ],
+      "bonus_cell": {
+        "row": 0,
+        "column": 0,
+        "indices": "zero_based from upper left",
+        "bounds_px": [
+          652,
+          51,
+          717,
+          116
+        ],
+        "center_px": [
+          684.5,
+          83.5
+        ],
+        "status": "rules p.3 and user confirmed"
+      },
+      "grid_cup": {
+        "point_px": [
+          652,
+          51
+        ],
+        "status": "shown in rules p.3"
+      }
+    }
+  },
+  "entry_spec": {
+    "test_start": "short final black straight immediately before red marker; distance not fixed",
+    "red_detection": "brake, no extra advance; preserve actual pose and velocity effects",
+    "start_boundary": "red marker detection",
+    "end_condition": "stop in confirmed cell and play music"
+  },
+  "strategy": {
+    "status": "not yet selected",
+    "route": null,
+    "notes": "Grid colors and target center are geometric information only. Actual stop tolerances, robot footprint, dimensions and navigation strategy remain to be decided."
+  }
+}
+
