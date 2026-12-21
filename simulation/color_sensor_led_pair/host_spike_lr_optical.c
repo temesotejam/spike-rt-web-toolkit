@@ -366,15 +366,20 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){
     if(d->port!=2 && d->port!=3)return (pup_color_rgb_t){0,0,0};
     if(host_led_correction && control_active){
         if(!pair_cache_valid[idx] || clock_us>=pair_next_update[idx]){
-            pup_color_rgb_t surface=host_surface_sample(d->port,idx);
+            /* ON sample at t: LED-reflected surface + ambient. */
             uint32_t saved_clock=clock_us;
-            pup_color_rgb_t ambient_on=host_ambient_component(surface,d->port);
+            pup_color_rgb_t surface_on=host_surface_sample(d->port,idx);
+            pup_color_rgb_t ambient_on=host_ambient_component(surface_on,d->port);
             pup_color_rgb_t on={
-                (uint16_t)fmax(0,fmin(1023,(int)surface.r+(int)ambient_on.r)),
-                (uint16_t)fmax(0,fmin(1023,(int)surface.g+(int)ambient_on.g)),
-                (uint16_t)fmax(0,fmin(1023,(int)surface.b+(int)ambient_on.b))};
-            clock_us+=10000U; /* OFF sample is one nominal sensor frame later. */
-            pup_color_rgb_t off=host_ambient_component(surface,d->port);
+                (uint16_t)fmax(0,fmin(1023,(int)surface_on.r+(int)ambient_on.r)),
+                (uint16_t)fmax(0,fmin(1023,(int)surface_on.g+(int)ambient_on.g)),
+                (uint16_t)fmax(0,fmin(1023,(int)surface_on.b+(int)ambient_on.b))};
+            /* OFF sample is 10ms later: advance plant pose as well as light
+             * phase so the robot/sensor can move across a line edge between
+             * the two measurements. */
+            clock_us=saved_clock+10000U;
+            pup_color_rgb_t surface_off=host_surface_sample(d->port,idx);
+            pup_color_rgb_t off=host_ambient_component(surface_off,d->port);
             clock_us=saved_clock;
             /* ON = LED-reflected signal + ambient; OFF = ambient only.
              * Subtraction therefore isolates the LED-reflected signal.
