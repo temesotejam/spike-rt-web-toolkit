@@ -3,7 +3,9 @@ from pathlib import Path
 import argparse, csv, ctypes, ctypes.util, json, math, os, re, subprocess, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, map_coordinates
+from dataclasses import asdict
+from realism_profiles import Model
 
 # 37308 CAD envelope; footprint estimate at 16 mm reference height.
 SENSOR_BODY_MM=(23.6,24.0,23.2)
@@ -57,7 +59,7 @@ def contour_mask(regions,h,w):
         core.cvReleaseMat(ctypes.byref(hdr))
     return mask!=0
 
-def raster(out,solid_red=False):
+def raster(out,solid_red=False,model=Model()):
     raw=json.loads((HERE/'course_regions.json').read_text());h,w=raw['height'],raw['width']
     rgb=np.full((h,w,3),255,np.uint8)
     for j,name in enumerate(('black','blue','red'),1):
@@ -65,16 +67,18 @@ def raster(out,solid_red=False):
     Image.fromarray(rgb.copy()).save(out/'original_lines.png')
     black=(rgb==[0,0,0]).all(2);blue=(rgb==[21,112,184]).all(2);red=(rgb==[217,56,53]).all(2)
     center=skeleton(black|blue)&black
-    expanded=(distance_transform_edt(~center)<=2.01)&~blue&~red
+    expanded=(distance_transform_edt(~center)<=model.line_width_mm/8.-.49)&~blue&~red
+    if model.line_width_mm!=20:rgb[black]=255
     rgb[expanded]=0
     # Save line-only reference for strict first-stage evaluation.
     base=rgb.copy();Image.fromarray(base).save(out/'line_only.png')
     im=Image.fromarray(rgb);d=ImageDraw.Draw(im)
     layout=json.loads((HERE/'post-line-trace-course.json').read_text())
-    scale=layout['coordinate_system']['nominal_mm_per_px']/4
+    scale=layout['coordinate_system']['nominal_mm_per_px']/4*model.grid_scale
     wp=json.loads((HERE/'competition_route_waypoints.json').read_text())['routes']
     geometry={}
     colors={"red":(217,56,53),"blue":(21,112,184),"yellow":(247,214,28),"green":(32,160,79)}
+    grid_width=max(1,round(model.line_width_mm/4))
     for name,course in layout["courses"].items():
         route="left_route" if name=="L" else "right_route"
         # Actual red contour centre, not waypoint #9 (waypoint is before red).
@@ -88,8 +92,8 @@ def raster(out,solid_red=False):
         xy=lambda a,b:(rx+(a-ox)*scale,ry+(b-oy)*scale)
         xs=[xy(x,oy)[0] for x in course['grid_x_px']]
         ys=[xy(ox,y)[1] for y in course['grid_y_px']]
-        for x in xs:d.line((round(x),round(ys[0]),round(x),round(ys[-1])),fill=(0,0,0),width=5)
-        for y in ys:d.line((round(xs[0]),round(y),round(xs[-1]),round(y)),fill=(0,0,0),width=5)
+        for x in xs:d.line((round(x),round(ys[0]),round(x),round(ys[-1])),fill=(0,0,0),width=grid_width)
+        for y in ys:d.line((round(xs[0]),round(y),round(xs[-1]),round(y)),fill=(0,0,0),width=grid_width)
         for i,y in enumerate(ys):
             for j,x in enumerate(xs):
                 q=27/4;d.ellipse((x-q,y-q,x+q,y+q),fill=colors[course["grid_colors_top_to_bottom"][i][j]])
@@ -158,10 +162,10 @@ def compile_host(app,post,work,front_policy=0):
                     '-I',str(app),'-I',str(post.parent),str(work/'front.c'),str(work/'host.c'),'-lm','-o',str(exe)],check=True)
     return exe
 
-def footprint(x,y,heading,forward,spacing_mm=SENSOR_SPACING_MM):
+def footprint(x,y,heading,forward,spacing_mm=SENSOR_SPACING_MM,front_extra_mm=0):
     co,si=math.cos(heading),math.sin(heading)
     return [(x+(f*co-l*si)/4,y-(f*si+l*co)/4) for a,b,c,d in
-            [(-68,max(63,forward+15),-56,56),(-44,44,-84,-60),(-44,44,60,84),
+            [(-68,max(63,forward+15)+front_extra_mm,-56,56),(-44,44,-84,-60),(-44,44,60,84),
              # Sensor bodies (24 mm conservative square projection), inside
              # the pre-existing enclosing front/body rectangle.
              *[(forward-max(SENSOR_BODY_MM)/2,forward+max(SENSOR_BODY_MM)/2,
@@ -169,7 +173,7 @@ def footprint(x,y,heading,forward,spacing_mm=SENSOR_SPACING_MM):
                for l in (-spacing_mm/2,spacing_mm/2)]]
             for f in (a,b) for l in (c,d)]
 
-def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0,front_policy=0,footprint_mm=SENSOR_FOOTPRINT_MM,spacing_mm=SENSOR_SPACING_MM):
+def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",policy=0,front_policy=0,footprint_mm=SENSOR_FOOTPRINT_MM,spacing_mm=SENSOR_SPACING_MM,model=Model()):
     name="left_route" if route=='L' else "right_route";items=wp[name];start=items[0];goal=items[-1]
     sx,sy=start['point_px'];hd=float(start['heading_image_deg'])
     # Reproduce course start placement from previous validated tests.
@@ -247,13 +251,14 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     longitudinal=35-forward
     sx+=(-math.sin(a)*lat+math.cos(a)*longitudinal)/4
     sy+=(math.cos(a)*lat+math.sin(a)*longitudinal)/4
+    params.update(model.plant_parameters(route,disturbance,forward,footprint_mm,geo))
     env.update(params)
     args=[str(exe),'run','plant','long',str(out/'course.ppm'),str(sx),str(sy),str(hd),
           *map(str,goal['point_px']),str(goal.get('goal_radius_px',12)), "240"]
     p=subprocess.run(args,env=env,capture_output=True,text=True,timeout=90)
     key=f"{route}_{forward:g}_{controller:g}_{disturbance}" + (f"_spot{footprint_mm:g}_spacing{spacing_mm:g}" if (footprint_mm,spacing_mm)!=(SENSOR_FOOTPRINT_MM,SENSOR_SPACING_MM) else "")
     (out/(key+'.stdout')).write_text(p.stdout);(out/(key+'.log')).write_text(p.stderr)
-    traces=[];stages=[];res=None;odom=None
+    traces=[];stages=[];res=None;odom=None;cups={}
     for l in p.stdout.splitlines():
         t=l.split(',')
         if t[0]=='TRACE':
@@ -264,6 +269,10 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
                 speed_L=float(t[11]),speed_R=float(t[12])))
         if t[0]=='ODOM':
             odom=dict(zip(("true_mm","encoder_mm","true_yaw_deg","encoder_yaw_deg"),map(float,t[1:])))
+        if t[0]=='CUP':
+            cups['red' if t[1]=='0' else 'grid']=dict(radius_mm=float(t[2]),contact_episodes=int(t[3]),contact_steps=int(t[4]),
+                initial_px=[sx+float(t[5])/4,sy-float(t[6])/4],final_px=[sx+float(t[7])/4,sy-float(t[8])/4],
+                displacement_mm=math.hypot(float(t[7])-float(t[5]),float(t[8])-float(t[6])),min_clearance_mm=float(t[9]))
         if t[0]=='RESULT':
             res=dict(reason=t[1],nx=int(t[2]),ny=int(t[3]),retries=int(t[4]),music=bool(int(t[5])),
                 x=sx+float(t[6])/4,y=sy-float(t[7])/4,heading=float(t[8]),vl=float(t[9]),vr=float(t[10]),time=float(t[11]))
@@ -277,7 +286,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     dt=distance_transform_edt(~line)
     tr=np.array(traces,dtype=float)
     front=tr[tr[:,0]<=red['time_us']] if red and len(tr) else tr
-    maxline=0.;hits=0;lap=0.;ordered_error=None
+    maxline=0.;hits=0;lap=0.;ordered_error=None;optical_coverage=None
     if len(front):
         xy=np.rint(front[:,1:3]).astype(int);mx=np.clip(xy[:,0],0,dt.shape[1]-1);my=np.clip(xy[:,1],0,dt.shape[0]-1)
         maxline=float(dt[my,mx].max())
@@ -297,6 +306,28 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
         if red and hits==8:
             pxy=np.array([red["x"],red["y"]])+forward/4*np.array([math.cos(red["heading"]),-math.sin(red["heading"])])
             if np.linalg.norm(pxy-np.array(markers[-1]))<=12:hits+=1
+        # Additional optical coverage metric (not an official scoring rule):
+        # distance from each lens centre to nearest visible marking, compared
+        # with each sensor's assumed main 4-sigma half width. Gaussian tails
+        # are not a hard detection boundary.
+        marking=line|(base==[217,56,53]).all(2)
+        mark_dist=distance_transform_edt(~marking)*4.
+        distances=[]
+        for lat in (spacing_mm/2,-spacing_mm/2):
+            lx=front[:,1]+(forward*np.cos(front[:,3])-lat*np.sin(front[:,3]))/4
+            ly=front[:,2]-(forward*np.sin(front[:,3])+lat*np.cos(front[:,3]))/4
+            distances.append(map_coordinates(mark_dist,[ly,lx],order=1,mode='constant',cval=1000))
+        lens_d=np.asarray(distances)
+        half_width=np.array([2*float(params.get('HOST_SENSOR_SIGMA_B_MM',footprint_mm/4)),2*float(params.get('HOST_SENSOR_SIGMA_D_MM',footprint_mm/4))])
+        moving=np.abs(front[:,4])+np.abs(front[:,5])>10
+        bad=moving&np.all(lens_d>half_width[:,None],axis=0)
+        ix_bad=np.flatnonzero(bad)
+        sample_s=float(params.get('HOST_TRACE_INTERVAL_US',100000))*1e-6
+        bad_runs=[z for z in np.split(ix_bad,np.flatnonzero(np.diff(ix_bad)>1)+1) if len(z)]
+        max_bad=max(((front[g[-1],0]-front[g[0],0])*1e-6+sample_s for g in bad_runs),default=0.)
+        optical_coverage=dict(max_nearest_lens_to_mark_mm=float(np.max(np.min(lens_d[:,moving],axis=0))) if np.any(moving) else None,
+            longest_both_outside_main_footprint_s=float(max_bad),both_outside_moving_fraction=float(np.sum(bad)/max(1,np.sum(moving))),
+            assessment_only=True,assumed_half_width_mm=half_width.tolist(),sample_interval_s=sample_s)
         center=(np.array(markers[4])+markers[5])*.5
         r=np.linalg.norm(front[:,1:3]-center,axis=1);ix=np.flatnonzero((r>=35)&(r<=85))
         for seg in np.split(ix,np.flatnonzero(np.diff(ix)>1)+1):
@@ -313,14 +344,14 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     # Same provisional outer white-area geometry and robot footprint as the
     # post-only model, evaluated on every 10 Hz sample from the real handoff.
     rx,ry=geo[route]['red'];side=1 if route=='L' else -1
-    scale=json.loads((HERE/'post-line-trace-course.json').read_text())['coordinate_system']['nominal_mm_per_px']
+    scale=json.loads((HERE/'post-line-trace-course.json').read_text())['coordinate_system']['nominal_mm_per_px']*model.grid_scale
     def inside(px,py):
         u=side*(px-rx)*4;v=(ry-py)*4
         return not (u<-30*scale or u>361*scale or v>(235-18)*scale or (u>=30*scale and v<-(280-235)*scale))
     outside=None
     if red and len(tr):
         for z in tr[tr[:,0]>=red['time_us']]:
-            if not all(inside(x,y) for x,y in footprint(z[1],z[2],z[3],forward,spacing_mm)):
+            if not all(inside(x,y) for x,y in footprint(z[1],z[2],z[3],forward,spacing_mm,model.front_extra_mm)):
                 outside=dict(time_us=int(z[0]),x=float(z[1]),y=float(z[2]));break
     # Independent truth-side verification of all seven accepted crossings.
     # Compare centre-of-sensors after braking to expected distinct grid line.
@@ -342,11 +373,22 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     margin=None;success=False
     if res:
         a,b,c,d=geo[route]['bounds']
-        margin=4*min(min(x-a,c-x,y-b,d-y) for x,y in footprint(res['x'],res['y'],res['heading'],forward,spacing_mm))
+        margin=4*min(min(x-a,c-x,y-b,d-y) for x,y in footprint(res['x'],res['y'],res['heading'],forward,spacing_mm,model.front_extra_mm))
         success=bool(front_ok and res['music'] and res['nx']==4 and res['ny']==3 and margin>=0 and outside is None and res['time']<=240 and cross_truth_ok)
+    # Keep historical navigation success separate from additional physical
+    # contact constraints. Grid cup contact is a conservative audit failure,
+    # not a claim about competition scoring or real cup radius.
+    navigation_success=success
+    contact=re.search(r"HOST CUP_CONTACT index=0 t_us=(\d+)",p.stderr)
+    red_first_contact_us=int(contact[1]) if contact else None
+    red_contact_offset_ms=(red_first_contact_us-red['time_us'])/1000 if red and contact else None
+    red_touch_by_detection=(red_contact_offset_ms<=0 if red_contact_offset_ms is not None else None)
+    red_touch_ok='HOST_RED_CUP_RADIUS_MM' not in params or ('red' in cups and cups['red']['contact_steps']>0)
+    grid_clear='HOST_GRID_CUP_RADIUS_MM' not in params or ('grid' in cups and cups['grid']['contact_steps']==0)
+    success=bool(navigation_success and red_touch_ok and grid_clear)
     row=dict(case_key=key,route=route,footprint_mm=footprint_mm,spacing_mm=spacing_mm,forward=forward,controller_forward=controller,disturbance=disturbance,
              first_ok=front_ok,events=events,markers=hits,lap=lap,max_line_mm=maxline*4,ordered_mm=None if ordered_error is None else ordered_error*4,sound_ok=sound_ok,red=red,
-             result=res,success=success,policy=policy,front_policy=front_policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
+             result=res,success=success,navigation_success=navigation_success,red_touch_ok=red_touch_ok,red_touch_by_detection=red_touch_by_detection,red_contact_offset_ms=red_contact_offset_ms,grid_cup_clear=grid_clear,cups=cups,optical_coverage=optical_coverage,model=asdict(model),policy=policy,front_policy=front_policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
     (out/(key+'.json')).write_text(json.dumps(row,indent=2))
     print(key,"front",front_ok,"events",events,"result",res and res['reason'],"counts",res and (res['nx'],res['ny']),
           "success",success,"margin",margin,flush=True)
@@ -366,11 +408,25 @@ def main():
     a.add_argument('--footprint-mm',type=float,nargs='+',default=[SENSOR_FOOTPRINT_MM],help='central 4-sigma optical width at reference height; sweep 12 14 16')
     a.add_argument('--spacing-mm',type=float,nargs='+',default=[SENSOR_SPACING_MM],help='true lens centre spacing; controller still uses nominal 24')
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
+    a.add_argument('--model-profile',choices=['legacy','enhanced'],default='legacy',help='enhanced: opt-in combined plant-only uncertainty model')
+    a.add_argument('--grid-scale',type=float,default=1.,help='true grid scale only; controller pitch unchanged')
+    a.add_argument('--line-width-mm',type=float,default=20.,help='hypothetical black stripe width, rasterized at 4 mm/pixel')
+    a.add_argument('--motor-deadband-dps',type=float,help='hypothetical shaft-speed deadband')
+    a.add_argument('--red-cup-radius-mm',type=float,help='movable red cup proxy radius, 0 disables')
+    a.add_argument('--grid-cup-radius-mm',type=float,help='movable grid obstacle radius, 0 disables')
+    a.add_argument('--mirror-grid-cup',action='store_true',help='unconfirmed L-grid cup mirrored sensitivity case only')
+    a.add_argument('--no-tangent',action='store_true',help='disable host-only measured tangent handoff')
+    a.add_argument('--front-extra-mm',type=float,default=0.,help='hypothetical extra body front overhang beyond provisional outline; sensor location unchanged')
     args=a.parse_args()
     if args.front_policy!=0 or args.policy!=9:a.error('current ported firmware requires --front-policy 0 --policy 9; use historical commit for other policies')
     if any(not 8<=x<=24 for x in args.footprint_mm) or any(not 20<=x<=28 for x in args.spacing_mm):a.error('invalid footprint or spacing')
+    if not .9<=args.grid_scale<=1.1 or not 12<=args.line_width_mm<=28:a.error('invalid grid scale or line width')
+    if args.motor_deadband_dps is not None and not 0<=args.motor_deadband_dps<=50:a.error('invalid motor deadband')
+    if any(x is not None and not 0<=x<=60 for x in [args.red_cup_radius_mm,args.grid_cup_radius_mm]):a.error('invalid cup radius')
+    if not 0<=args.front_extra_mm<=30:a.error('invalid extra overhang')
+    model=Model(args.model_profile,args.grid_scale,args.line_width_mm,args.motor_deadband_dps,args.red_cup_radius_mm,args.grid_cup_radius_mm,args.mirror_grid_cup,args.no_tangent,args.front_extra_mm)
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
-    base,geo,wp=raster(out,args.solid_red);refs=reference_paths(out);rows=[]
+    base,geo,wp=raster(out,args.solid_red,model);refs=reference_paths(out);rows=[]
     with tempfile.TemporaryDirectory() as tmp:
         exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp),args.front_policy)
         for forward in args.forward:
@@ -378,8 +434,8 @@ def main():
                 for dist in (args.disturbances or (['nominal','compound'] if args.compound else ['nominal'])):
                     for spot in args.footprint_mm:
                         for spacing in args.spacing_mm:
-                            rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy,spot,spacing))
-    (out/'summary.json').write_text(json.dumps(dict(sensor_model=dict(body_mm=SENSOR_BODY_MM,reference_height_mm=SENSOR_REFERENCE_HEIGHT_MM,sample_hz=SENSOR_SAMPLE_HZ,nominal_footprint_mm=SENSOR_FOOTPRINT_MM,range_mm=SENSOR_FOOTPRINT_RANGE_MM,nominal_spacing_mm=SENSOR_SPACING_MM),solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,geometry=geo,cases=rows),indent=2))
+                            rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy,spot,spacing,model))
+    (out/'summary.json').write_text(json.dumps(dict(sensor_model=dict(body_mm=SENSOR_BODY_MM,reference_height_mm=SENSOR_REFERENCE_HEIGHT_MM,sample_hz=SENSOR_SAMPLE_HZ,nominal_footprint_mm=SENSOR_FOOTPRINT_MM,range_mm=SENSOR_FOOTPRINT_RANGE_MM,nominal_spacing_mm=SENSOR_SPACING_MM),model=asdict(model),solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,geometry=geo,cases=rows),indent=2))
     if args.require_all and not all(r['success'] for r in rows):raise SystemExit(1)
 
 if __name__=='__main__':main()

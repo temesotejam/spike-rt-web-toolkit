@@ -1,0 +1,45 @@
+legacy-old --model-profile legacy --forward 35 45 55 65 --disturbances nominal compound inverse postlight
+enhanced-old --model-profile enhanced --forward 35 45 55 65 --disturbances nominal compound inverse postlight
+legacy-mount --model-profile legacy --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse
+enhanced-mount --model-profile enhanced --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse
+legacy-real --model-profile legacy --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j
+enhanced-real --model-profile enhanced --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j
+legacy-hold --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l real_m real_n
+enhanced-hold --model-profile enhanced --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l real_m real_n
+legacy-unseen --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_o real_p
+enhanced-unseen --model-profile enhanced --forward 50 55 60 --controller-forward 55 --disturbances real_o real_p
+legacy-qrst --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_q real_r real_s real_t
+enhanced-qrst --model-profile enhanced --forward 50 55 60 --controller-forward 55 --disturbances real_q real_r real_s real_t
+legacy-uvwx --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_u real_v real_w real_x
+enhanced-uvwx --model-profile enhanced --forward 50 55 60 --controller-forward 55 --disturbances real_u real_v real_w real_x
+legacy-geometry-L --model-profile legacy --routes L --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+enhanced-geometry-L --model-profile enhanced --routes L --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+legacy-geometry-R --model-profile legacy --routes R --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+enhanced-geometry-R --model-profile enhanced --routes R --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+legacy-mounting --model-profile legacy --forward 50 60 --controller-forward 55 --disturbances real_q real_r real_w real_x --footprint-mm 12 16 --spacing-mm 23.6 24
+enhanced-mounting --model-profile enhanced --forward 50 60 --controller-forward 55 --disturbances real_q real_r real_w real_x --footprint-mm 12 16 --spacing-mm 23.6 24
+dead-0 --model-profile enhanced --motor-deadband-dps 0 --disturbances nominal real_d
+dead-2 --model-profile enhanced --motor-deadband-dps 2 --disturbances nominal real_d
+dead-3 --model-profile enhanced --motor-deadband-dps 3 --disturbances nominal real_d
+dead-5 --model-profile enhanced --motor-deadband-dps 5 --disturbances nominal real_d
+grid-.98 --model-profile enhanced --grid-scale .98 --disturbances nominal real_c real_d
+grid-1.02 --model-profile enhanced --grid-scale 1.02 --disturbances nominal real_c real_d
+width-16 --model-profile enhanced --line-width-mm 16 --disturbances nominal real_d
+width-24 --model-profile enhanced --line-width-mm 24 --disturbances nominal real_d
+cup-20 --model-profile enhanced --red-cup-radius-mm 20 --grid-cup-radius-mm 20 --disturbances nominal real_c real_d
+cup-30 --model-profile enhanced --red-cup-radius-mm 30 --grid-cup-radius-mm 30 --disturbances nominal real_c real_d
+cup-35 --model-profile enhanced --red-cup-radius-mm 35 --grid-cup-radius-mm 35 --disturbances nominal real_c real_d
+mirror --model-profile enhanced --mirror-grid-cup --routes L --disturbances nominal real_a real_b real_c real_d
+no-tangent --model-profile enhanced --no-tangent --disturbances nominal real_c real_d
+overhang-5 --model-profile enhanced --front-extra-mm 5 --disturbances nominal real_a real_b real_c real_d real_g real_l real_m real_r real_s real_w real_x
+overhang-10 --model-profile enhanced --front-extra-mm 10 --disturbances nominal real_a real_b real_c real_d real_g real_l real_m real_r real_s real_w real_x
+overhang5-old --model-profile enhanced --front-extra-mm 5 --forward 35 45 55 65 --disturbances nominal compound inverse postlight
+overhang5-mount --model-profile enhanced --front-extra-mm 5 --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse
+overhang5-real --model-profile enhanced --front-extra-mm 5 --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j
+overhang5-hold --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l real_m real_n
+overhang5-unseen --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_o real_p
+overhang5-qrst --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_q real_r real_s real_t
+overhang5-uvwx --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_u real_v real_w real_x
+overhang5-geometry-L --model-profile enhanced --front-extra-mm 5 --routes L --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+overhang5-geometry-R --model-profile enhanced --front-extra-mm 5 --routes R --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+overhang5-mounting --model-profile enhanced --front-extra-mm 5 --forward 50 60 --controller-forward 55 --disturbances real_q real_r real_w real_x --footprint-mm 12 16 --spacing-mm 23.6 24

@@ -61,9 +61,16 @@ static void integrated_stage(const char *name,int nx,int ny,int retry){
 static int integrated_sample(double v,double w,Observation *o){
     if(clock_us-control_start>=240000000U){commands[4]=commands[0]=0;return 0;}
     const double dps=360./(PI*WHEEL);
-    commands[4]=(int32_t)lround(clip((v-TRACK*w/2)*dps,-320,320));
-    commands[0]=(int32_t)lround(clip((v+TRACK*w/2)*dps,-320,320));
-    advance(10000U);
+    if(v==0&&w==0){pup_motor_brake(&motors[4]);pup_motor_brake(&motors[0]);}
+    else{
+        pup_motor_set_speed(&motors[4],(int32_t)lround(clip((v-TRACK*w/2)*dps,-320,320)));
+        pup_motor_set_speed(&motors[0],(int32_t)lround(clip((v+TRACK*w/2)*dps,-320,320)));
+    }
+    if(sim_sensor_read_us||sim_control_jitter_us){
+        uint32_t cycle=10000U+(uint32_t)(sim_control_jitter_us*(.5+.5*sin(clock_us*1e-6*7.13)));
+        uint32_t elapsed=clock_us-post_last_clock;
+        if(elapsed<cycle)advance(cycle-elapsed);
+    }else advance(10000U);
     float imu[3];hub_imu_get_angular_velocity(imu);
     double dt=(clock_us-post_last_clock)*1e-6;
     post_yaw+=RAD(imu[2]-post_bias)*dt;post_last_clock=clock_us;
@@ -74,6 +81,7 @@ static int integrated_sample(double v,double w,Observation *o){
     o->vl=mm*pup_motor_get_speed(&motors[4]);o->vr=mm*pup_motor_get_speed(&motors[0]);
     for(int j=0;j<2;j++){
         pup_color_rgb_t z=pup_color_sensor_rgb(&devices[j?3:1]);
+        if(z.r>1024||z.g>1024||z.b>1024){commands[4]=commands[0]=0;return 0;}
         double r=z.r,g=z.g,b=z.b,hi=fmax(r,fmax(g,b)),lo=fmin(r,fmin(g,b)),delta=hi-lo;
         double val=(r+g+b)*100./3072.;
         o->colored[j]=hi>30.72&&delta/hi>=.20;
@@ -101,7 +109,7 @@ static bool resume_bonus(Trial *c,int side,double forward){
     if(!refresh_bias(c))return false;
     c->origin=c->o.yaw;
     double direction;
-    if(front_tangent(c->o.yaw,&direction))c->origin=direction;
+    if(!sim_no_tangent&&front_tangent(c->o.yaw,&direction))c->origin=direction;
     bool ok=post_trace_after_red(c);
     post_music=ok;
     return ok;
@@ -121,6 +129,7 @@ void integrated_red_handoff(int side,float gyro_yaw_deg,float gyro_bias_dps,
            trial.r.reason?trial.r.reason:"aborted",trial.r.x,trial.r.y,trial.r.retries,
            post_music,x,y,heading,velocity[4],velocity[0],(clock_us-control_start)*1e-6);
     printf("ODOM,%.6f,%.6f,%.6f,%.6f\n",true_travel,encoder_travel,true_yaw,encoder_yaw);
+    sim_report_cups();
     fflush(stdout);
     exit(ok?0:3);
 }
