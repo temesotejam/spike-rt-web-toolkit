@@ -123,7 +123,7 @@ def reference_paths(out):
             refs[route]=np.array([[float(z['x_px']),float(z['y_px']),float(z['heading_image_deg'])] for z in csv.DictReader(f)])
     return refs
 
-def compile_host(app,post,work,front_policy=0):
+def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candidate_post="baseline"):
     inc=work/'inc';inc.mkdir()
     names=['kernel.h','kernel_cfg.h','t_syslog.h','syssvc/serial.h','serial/serial.h']
     names+=['spike/pup/'+s+'.h' for s in ('motor','colorsensor','forcesensor')]
@@ -133,6 +133,10 @@ def compile_host(app,post,work,front_policy=0):
     source=(app/'PID_Line_Tracer_V2_G_Field.c').read_text()
     from front_candidate import patch_front
     source=patch_front(source,front_policy)
+    from stability_candidate import patch_front as stable_front, patch_post as stable_post
+    source=stable_front(source,candidate_front)
+    # Override the included post C only within the temporary compiler directory.
+    (work/"Post_Line_Trace_LR.c").write_text(stable_post(post.read_text(),candidate_post))
     anchor='            const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,'
     assert source.count(anchor)==1,"front handoff anchor changed — review required"
     hook='''            if (armed && !red && imu_estimator.bias_valid) {
@@ -158,7 +162,8 @@ def compile_host(app,post,work,front_policy=0):
     host=host.replace('int main(int argc,char **argv){','#include "bridge.c"\nint main(int argc,char **argv){')
     (work/'host.c').write_text(host)
     exe=work/'integrated'
-    subprocess.run(['cc','-std=c11','-O2','-Werror=implicit-function-declaration','-I',str(inc),'-I',str(HERE),
+    extra_flags=['-DSIM_STABLE_TANGENT=1'] if candidate_post=='post-n' else []
+    subprocess.run(['cc','-std=c11','-O2','-Werror=implicit-function-declaration',*extra_flags,'-I',str(inc),'-I',str(work),'-I',str(HERE),
                     '-I',str(app),'-I',str(post.parent),str(work/'front.c'),str(work/'host.c'),'-lm','-o',str(exe)],check=True)
     return exe
 
@@ -417,7 +422,13 @@ def main():
     a.add_argument('--mirror-grid-cup',action='store_true',help='unconfirmed L-grid cup mirrored sensitivity case only')
     a.add_argument('--no-tangent',action='store_true',help='disable host-only measured tangent handoff')
     a.add_argument('--front-extra-mm',type=float,default=0.,help='hypothetical extra body front overhang beyond provisional outline; sensor location unchanged')
+    a.add_argument("--candidate-front",choices=["baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
+    a.add_argument("--candidate-post",choices=["baseline","post-a","post-b","post-c","post-d","post-e","post-f","post-g","post-h","post-i","post-j","post-k","post-l","post-m","post-n"],default="baseline")
+    a.add_argument("--controller-profile",choices=["firmware","stability-v3"],default="firmware",help="stability-v3: opt-in simulation-only front-u/post-n candidate; firmware default keeps current actual C")
     args=a.parse_args()
+    if args.controller_profile=="stability-v3":
+        if args.candidate_front!="baseline" or args.candidate_post!="baseline":a.error("use controller-profile OR individual candidates")
+        args.candidate_front,args.candidate_post="front-u","post-n"
     if args.front_policy!=0 or args.policy!=9:a.error('current ported firmware requires --front-policy 0 --policy 9; use historical commit for other policies')
     if any(not 8<=x<=24 for x in args.footprint_mm) or any(not 20<=x<=28 for x in args.spacing_mm):a.error('invalid footprint or spacing')
     if not .9<=args.grid_scale<=1.1 or not 12<=args.line_width_mm<=28:a.error('invalid grid scale or line width')
@@ -428,14 +439,14 @@ def main():
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     base,geo,wp=raster(out,args.solid_red,model);refs=reference_paths(out);rows=[]
     with tempfile.TemporaryDirectory() as tmp:
-        exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp),args.front_policy)
+        exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp),args.front_policy,args.candidate_front,args.candidate_post)
         for forward in args.forward:
             for route in args.routes:
                 for dist in (args.disturbances or (['nominal','compound'] if args.compound else ['nominal'])):
                     for spot in args.footprint_mm:
                         for spacing in args.spacing_mm:
                             rows.append(run(exe,out,base,geo,wp,refs,route,forward,args.controller_forward or forward,dist,args.policy,args.front_policy,spot,spacing,model))
-    (out/'summary.json').write_text(json.dumps(dict(sensor_model=dict(body_mm=SENSOR_BODY_MM,reference_height_mm=SENSOR_REFERENCE_HEIGHT_MM,sample_hz=SENSOR_SAMPLE_HZ,nominal_footprint_mm=SENSOR_FOOTPRINT_MM,range_mm=SENSOR_FOOTPRINT_RANGE_MM,nominal_spacing_mm=SENSOR_SPACING_MM),model=asdict(model),solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,geometry=geo,cases=rows),indent=2))
+    (out/'summary.json').write_text(json.dumps(dict(sensor_model=dict(body_mm=SENSOR_BODY_MM,reference_height_mm=SENSOR_REFERENCE_HEIGHT_MM,sample_hz=SENSOR_SAMPLE_HZ,nominal_footprint_mm=SENSOR_FOOTPRINT_MM,range_mm=SENSOR_FOOTPRINT_RANGE_MM,nominal_spacing_mm=SENSOR_SPACING_MM),model=asdict(model),candidate_front=args.candidate_front,candidate_post=args.candidate_post,solid_red=args.solid_red,policy=args.policy,front_policy=args.front_policy,geometry=geo,cases=rows),indent=2))
     if args.require_all and not all(r['success'] for r in rows):raise SystemExit(1)
 
 if __name__=='__main__':main()

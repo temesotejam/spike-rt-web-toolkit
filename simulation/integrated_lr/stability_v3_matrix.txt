@@ -1,0 +1,38 @@
+stable-old --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 35 45 55 65 --disturbances nominal compound inverse postlight
+stable-mount --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse
+stable-real --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j
+stable-hold --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l real_m real_n
+stable-unseen --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_o real_p
+stable-qrst --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_q real_r real_s real_t
+stable-uvwx --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 50 55 60 --controller-forward 55 --disturbances real_u real_v real_w real_x
+stable-geometry-L --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --routes L --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+stable-geometry-R --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --routes R --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+stable-mounting --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5 --forward 50 60 --controller-forward 55 --disturbances real_q real_r real_w real_x --footprint-mm 12 16 --spacing-mm 23.6 24
+stable-extra-dead-0 --motor-deadband-dps 0 --disturbances nominal real_d real_g real_x --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-dead-2 --motor-deadband-dps 2 --disturbances nominal real_d real_g real_x --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-dead-3 --motor-deadband-dps 3 --disturbances nominal real_d real_g real_x --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-dead-5 --motor-deadband-dps 5 --disturbances nominal real_d real_g real_x --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-dead-7 --motor-deadband-dps 7 --disturbances nominal real_d real_g real_x --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-grid-.98 --grid-scale .98 --disturbances nominal real_c real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-grid-1.02 --grid-scale 1.02 --disturbances nominal real_c real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-width-16 --line-width-mm 16 --disturbances nominal real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-width-24 --line-width-mm 24 --disturbances nominal real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-cup-20 --red-cup-radius-mm 20 --grid-cup-radius-mm 20 --disturbances nominal real_c real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-cup-30 --red-cup-radius-mm 30 --grid-cup-radius-mm 30 --disturbances nominal real_c real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-cup-35 --red-cup-radius-mm 35 --grid-cup-radius-mm 35 --disturbances nominal real_c real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-mirror --mirror-grid-cup --routes L --disturbances nominal real_a real_b real_c real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-no-tangent --no-tangent --disturbances nominal real_c real_d --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-heldout-a --forward 50 60 --controller-forward 55 --disturbances real_w real_x --footprint-mm 12 16 --spacing-mm 23.6 --grid-scale .98 --motor-deadband-dps 3 --grid-cup-radius-mm 30 --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-heldout-b --forward 50 60 --controller-forward 55 --disturbances real_q real_r --footprint-mm 12 16 --spacing-mm 24 --grid-scale 1.02 --motor-deadband-dps 5 --grid-cup-radius-mm 30 --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-heldout-c --forward 55 --disturbances real_c real_d real_g real_h --footprint-mm 14 --spacing-mm 23.6 --grid-scale .99 --motor-deadband-dps 3 --line-width-mm 16 --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-extra-heldout-d --forward 55 --disturbances real_a real_b real_s real_t --footprint-mm 14 --spacing-mm 24 --grid-scale 1.01 --motor-deadband-dps 3 --line-width-mm 24 --candidate-front front-u --candidate-post post-n --model-profile enhanced --front-extra-mm 5
+stable-legacy-old --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 35 45 55 65 --disturbances nominal compound inverse postlight
+stable-legacy-mount --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 50 60 --controller-forward 55 --disturbances nominal compound inverse
+stable-legacy-real --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 55 --disturbances real_a real_b real_c real_d real_e real_f real_g real_h real_i real_j
+stable-legacy-hold --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_k real_l real_m real_n
+stable-legacy-unseen --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_o real_p
+stable-legacy-qrst --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_q real_r real_s real_t
+stable-legacy-uvwx --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 50 55 60 --controller-forward 55 --disturbances real_u real_v real_w real_x
+stable-legacy-geometry-L --candidate-front front-u --candidate-post post-n --model-profile legacy --routes L --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+stable-legacy-geometry-R --candidate-front front-u --candidate-post post-n --model-profile legacy --routes R --forward 55 --disturbances nominal compound inverse postlight real_a real_b real_c real_d --footprint-mm 12 14 16 --spacing-mm 23.6 24
+stable-legacy-mounting --candidate-front front-u --candidate-post post-n --model-profile legacy --forward 50 60 --controller-forward 55 --disturbances real_q real_r real_w real_x --footprint-mm 12 16 --spacing-mm 23.6 24

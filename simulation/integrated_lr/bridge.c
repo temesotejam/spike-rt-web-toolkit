@@ -47,7 +47,26 @@ static bool front_tangent(double yaw,double *direction){
     double dx=bx/nb-ax/na,dy=by/nb-ay/na;
     if(hypot(dx,dy)<300)return false;
     double delta=remainder(atan2(dy,dx)-yaw,2*PI);
-    if(fabs(delta)>RAD(12))return false;
+    if(fabs(delta)>RAD(12)){
+#ifdef SIM_STABLE_TANGENT
+        /* A wider fallback is allowed only for consistent, well-supported
+         * measured optical/odometry samples on the final straight. */
+        if(fabs(delta)>RAD(18)||na<10||nb<10)return false;
+        double norm=hypot(dx,dy),sq=0;int n=0;
+        for(int k=0;k<front_n;k++){
+            FrontPoint p=front_history[k];double d=end-p.d;
+            if((d>400&&d<700)||(d>=0&&d<85)){
+                double e=((p.x-ax/na)*dy-(p.y-ay/na)*dx)/norm;
+                sq+=e*e;n++;
+            }
+        }
+        double rms=sqrt(sq/fmax(1,n));
+        fprintf(stderr,"CAND_TANGENT delta=%.3f rms=%.3f n=%d\n",DEG(delta),rms,n);
+        if(rms>15.)return false;
+#else
+        return false;
+#endif
+    }
     *direction=yaw+delta;
     fprintf(stderr,"INTEGRATED tangent retained=%d delta_deg=%.4f\n",front_n,DEG(delta));
     return true;
