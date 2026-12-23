@@ -15,6 +15,15 @@ class Model:
     mirror_grid_cup: bool = False
     no_tangent: bool = False
     front_extra_mm: float = 0.0
+    optical_factor: int = 1
+    event_sensor: bool = False
+    sensor_phase: int = 0
+    motor_stress: bool = False
+    read_cost_us: int | None = None
+    extra_cycle_us: int = 0
+    optical_surround: float | None = None
+    color_mix: float = 0.0
+    area_surface: bool = False
 
     def plant_parameters(self, route, disturbance, forward, footprint, geo):
         if self.profile == "legacy":
@@ -38,6 +47,18 @@ class Model:
                 "HOST_CUP_YAW_DEG":"0", # do not double-count old cup proxy
                 "HOST_CUP_REACTION":".08", "HOST_CUP_SHADOW":"2",
             }
+        if self.optical_surround is not None:p["HOST_OPTICAL_SURROUND"]=str(self.optical_surround)
+        if self.color_mix:p["HOST_COLOR_MIX"]=str(self.color_mix)
+        if self.optical_factor>1:
+            p["HOST_OPTICAL_FACTOR"]=str(self.optical_factor)
+        if self.event_sensor:
+            p.update(HOST_EVENT_SENSOR="1",HOST_SENSOR_PHASE_SEED=str(self.sensor_phase))
+        if self.motor_stress:
+            # Alternative hypotheses, NOT claimed as measured SPIKE properties.
+            p.update(HOST_BREAKAWAY_DPS="4",HOST_ACCEL_LIMIT_DPS2="2200",
+                     HOST_TURN_SCRUB="0.06",HOST_REVERSAL_TAU_SCALE="1.35")
+        if self.read_cost_us is not None:p["HOST_RGB_READ_US"]=str(self.read_cost_us)
+        if self.extra_cycle_us:p["HOST_EXTRA_CYCLE_US"]=str(self.extra_cycle_us)
         if self.deadband_dps is not None or self.profile!="legacy":
             p["HOST_MOTOR_DEADBAND_DPS"]=str(self.deadband_dps if self.deadband_dps is not None else 1)
         red_radius=self.red_cup_radius_mm if self.red_cup_radius_mm is not None else (25 if self.profile!="legacy" else 0)

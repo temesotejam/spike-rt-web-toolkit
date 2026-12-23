@@ -21,6 +21,22 @@ static int sensor_reflection_b, sensor_reflection_d;
 static uint16_t sensor_rgb_b[3], sensor_rgb_d[3];
 static uint32_t host_step_limit_us=2500U;
 static uint32_t next_trace, next_imu;
+static int optical_factor=1;
+static double sim_color_mix;
+static bool sim_event_sensor;
+static unsigned sim_phase_seed;
+static uint32_t sim_extra_cycle_us;
+static double sim_breakaway,sim_accel_limit,sim_turn_scrub,sim_reverse_tau_scale=1.;
+static uint32_t capture_next[2];
+typedef struct {uint32_t captured,ready; pup_color_rgb_t value;} EventFrame;
+static EventFrame event_frames[2][64];
+static unsigned frame_cursor[2],frame_count[2],capture_count[2],read_count[2],repeat_count[2],future_count[2];
+static uint32_t last_read_capture[2],max_age[2],min_age[2]={UINT32_MAX,UINT32_MAX};
+static uint64_t total_age[2];
+static void event_capture_due(void);
+static void event_start(void);
+static void report_event_sensor(void);
+static unsigned sensor_noise_rng[2];
 static bool imu_active, imu_dispatch, imu_token;
 static unsigned imu_samples;
 extern void imu_sampler_task(intptr_t);
@@ -130,7 +146,9 @@ static pup_color_rgb_t apply_light(pup_color_rgb_t v,int port){
     double t=disturbance_time(),q=window_strength(t,light_start,light_duration,light_ramp);
     if(q<=0)return v;
     double asym=port==1?light_asym:-light_asym;
-    double common=light_offset+asym+light_flicker*sin(2*3.141592653589793*100*t)+light_noise*sample_noise();
+    double common=light_offset+asym+light_flicker*sin(2*3.141592653589793*100*t)+light_noise*(sim_event_sensor?
+        (sensor_noise_rng[port==1?0:1]=1664525U*sensor_noise_rng[port==1?0:1]+1013904223U,
+         ((sensor_noise_rng[port==1?0:1]>>8)/16777215.0)*2.-1.):sample_noise());
     double g=1.0+q*light_gain_delta;
     double r=v.r*g+10.24*q*(common+light_tint);
     double b=v.b*g+10.24*q*(common-light_tint);
@@ -153,9 +171,11 @@ static double goal_x,goal_y,goal_radius;
 static uint32_t goal_press_start;
 static bool goal_seen;
 static void load_course(const char *path){
+    const char *refined=getenv("HOST_OPTICAL_SURFACE");
+    if(optical_factor>1 && refined)path=refined;
     FILE *f=fopen(path,"rb");int maxval;char magic[3];
     if(!f || fscanf(f,"%2s%d%d%d",magic,&course_w,&course_h,&maxval)!=4 ||
-       magic[0]!='P'||magic[1]!='6'||course_w!=1058||course_h!=719||maxval!=255){
+       magic[0]!='P'||magic[1]!='6'||course_w!=(1058-1)*optical_factor+1||course_h!=(719-1)*optical_factor+1||maxval!=255){
         fputs("Invalid course PPM\n",stderr);exit(2);
     }
     fgetc(f);
@@ -186,18 +206,18 @@ static float *blur_course(double sigma_px){
     free(a);return b;
 }
 static void prepare_optical(void){
-    optical_rgb=blur_course(sim_sigma_b/4.0);
+    optical_rgb=blur_course(sim_sigma_b*optical_factor/4.0);
     if(optical_model==2){
-        float *wide=blur_course(sim_sigma_b*2.4/4.0);
+        float *wide=blur_course(sim_sigma_b*2.4*optical_factor/4.0);
         size_t n=(size_t)course_w*course_h*3;
         for(size_t i=0;i<n;i++)optical_rgb[i]=(1.0+optical_surround)*optical_rgb[i]-optical_surround*wide[i];
         free(wide);
     }
     optical_rgb_d=optical_rgb;
     if(fabs(sim_sigma_d-sim_sigma_b)>1e-9){
-        optical_rgb_d=blur_course(sim_sigma_d/4.0);
+        optical_rgb_d=blur_course(sim_sigma_d*optical_factor/4.0);
         if(optical_model==2){
-            float *wide=blur_course(sim_sigma_d*2.4/4.0);
+            float *wide=blur_course(sim_sigma_d*2.4*optical_factor/4.0);
             size_t n=(size_t)course_w*course_h*3;
             for(size_t i=0;i<n;i++)optical_rgb_d[i]=(1.0+optical_surround)*optical_rgb_d[i]-optical_surround*wide[i];
             free(wide);
@@ -216,11 +236,14 @@ static double optical_sample(double px,double py,int c,int port){
 }
 static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
     if(optical_model){
-        double px=origin_x+sx/4,py=origin_y-sy/4;
+        double px=(origin_x+sx/4)*optical_factor,py=(origin_y-sy/4)*optical_factor;
         double black=port==1?sensor_b_black:sensor_d_black,white=port==1?sensor_b_white:sensor_d_white;
         uint16_t rgb[3];
+        double grey=0;
+        if(sim_color_mix>0)grey=(optical_sample(px,py,0,port)+optical_sample(px,py,1,port)+optical_sample(px,py,2,port))/765.;
         for(int c=0;c<3;c++){
             double sample=optical_sample(px,py,c,port)/255.0;
+            if(sim_color_mix>0)sample=(1.-sim_color_mix)*sample+sim_color_mix*grey;
             double value=(black+(white-black)*sample)*10.24*rgb_gain;
             rgb[c]=(uint16_t)lround(fmax(0.0,fmin(1023.0,value)));
         }
@@ -251,15 +274,98 @@ static double line_distance(double sx,double sy){
     }
     return best;
 }
+static pup_color_rgb_t sensor_value_at(PoseHist p,int port){
+    int idx=port==1?0:1;
+    double half_spacing=course_rgb?sensor_half_spacing_mm:20.0;
+    double lat=port==1?half_spacing:-half_spacing;
+    double fw=sensor_forward+(realism?(idx==0?sensor_skew_mm:-sensor_skew_mm):0.);
+    double sx=p.x+fw*cos(p.h)-lat*sin(p.h),sy=p.y+fw*sin(p.h)+lat*cos(p.h);
+    pup_color_rgb_t value;
+    if(course_rgb)value=raster_sensor(sx,sy,port);
+    else {
+        double dist=line_distance(sx,sy);
+        double norm=fmax(0,fmin(1,(dist-12)/10));
+        double black=port==1?sensor_b_black:sensor_d_black,white=port==1?sensor_b_white:sensor_d_white;
+        uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
+        value=(pup_color_rgb_t){rgb,rgb,rgb};
+    }
+    value=apply_light(value,port);
+    double local=sim_cup_light(sx,sy);
+    if(sim_spatial_light&&control_active)
+        local+=1.5*sin(sx/280.)+1.2*cos(sy/350.)-3.0*exp(-pow((sx+sy)/190.,2));
+    if(local!=0){
+        value.r=(uint16_t)lround(sim_clip(value.r+10.24*local,0,1023));
+        value.g=(uint16_t)lround(sim_clip(value.g+10.24*local,0,1023));
+        value.b=(uint16_t)lround(sim_clip(value.b+10.24*local,0,1023));
+    }
+    return value;
+}
+static void event_save(int i,bool initial){
+    PoseHist p={clock_us,x,y,heading};
+    pup_color_rgb_t v=sensor_value_at(p,i?3:1);
+    EventFrame f={clock_us,clock_us+(initial?0:sensor_delay[i]),v};
+    event_frames[i][frame_cursor[i]]=f;
+    frame_cursor[i]=(frame_cursor[i]+1)%64;
+    if(frame_count[i]<64)frame_count[i]++;
+    capture_count[i]++;
+}
+static void event_start(void){
+    if(!sim_event_sensor)return;
+    for(int i=0;i<2;i++){
+        // Initial held sample represents an already-running sensor.
+        event_save(i,true);
+        unsigned phase=sim_phase_seed?(i?3+5*sim_phase_seed:1+3*sim_phase_seed)%17: (i?5:0);
+        capture_next[i]=sensor_period[i]?sensor_period[i]*(phase+1)/17U+1U:10000U;
+    }
+}
+static void event_capture_due(void){
+    if(!sim_event_sensor)return;
+    for(int i=0;i<2;i++)if(clock_us>=capture_next[i]){
+        // advance() is split at capture boundaries, so this is the actual
+        // sample-time pose/light/cup state, not a reconstruction at API read.
+        event_save(i,false);
+        capture_next[i]+=sensor_period[i]?sensor_period[i]:10000U;
+    }
+}
+static pup_color_rgb_t event_read(int i){
+    EventFrame picked={0,0,{0,0,0}};
+    bool found=false;
+    for(unsigned k=0;k<frame_count[i];k++){
+        EventFrame f=event_frames[i][(frame_cursor[i]+63-k)%64];
+        if(f.ready<=clock_us){picked=f;found=true;break;}
+    }
+    if(!found||picked.captured>clock_us){future_count[i]++;return picked.value;}
+    if(control_active){
+        if(read_count[i]&&last_read_capture[i]==picked.captured)repeat_count[i]++;
+        last_read_capture[i]=picked.captured;read_count[i]++;
+        uint32_t age=clock_us-picked.captured;
+        if(age>max_age[i])max_age[i]=age;if(age<min_age[i])min_age[i]=age;total_age[i]+=age;
+    }
+    return picked.value;
+}
+static void report_event_sensor(void){
+    if(!sim_event_sensor)return;
+    for(int i=0;i<2;i++)
+        printf("SENSORSTAT,%d,%u,%u,%u,%u,%.3f,%u,%u\n",i,capture_count[i],read_count[i],repeat_count[i],
+        max_age[i],read_count[i]?(double)total_age[i]/read_count[i]:0.,read_count[i]?min_age[i]:0,future_count[i]);
+}
+
 /* Measured motor time constant; speed/count units are degrees/s and degrees. */
 static void advance(uint32_t us){
-    while(us){uint32_t step=us>host_step_limit_us?host_step_limit_us:us;double dt=step*1e-6;
+    while(us){uint32_t step=us>host_step_limit_us?host_step_limit_us:us;
         realism_tick();
+        if(sim_event_sensor){
+            event_capture_due();
+            for(int i=0;i<2;i++)if(capture_next[i]>clock_us&&capture_next[i]-clock_us<step)step=capture_next[i]-clock_us;
+            if(realism&&phys_next>clock_us&&phys_next-clock_us<step)step=phys_next-clock_us;
+        }
+        double dt=step*1e-6;
         for(int p=0;p<5;p++){
             double old=velocity[p],cmd=commands[p],tau=host_tau;
             if(p==0||p==4){
                 cmd*=sim_speed_scale;
-                if(fabs(cmd)<sim_deadband_dps)cmd=0;
+                if(fabs(cmd)<sim_deadband_dps || (sim_breakaway>0&&fabs(old)<.25&&fabs(cmd)<sim_breakaway))cmd=0;
+                if(old*cmd<0)tau*=sim_reverse_tau_scale;
                 if(sim_braking[p]&&sim_brake_tau>0)tau=sim_brake_tau;
             }
             if(realism && (p==4||p==0)){
@@ -270,7 +376,9 @@ static void advance(uint32_t us){
                 double low=fmax(0.,1.-fabs(cmd)/130.);
                 cmd*=1.+low*low_speed_ripple*sin(2.*3.141592653589793*(p==4?1.7:2.1)*clock_us*1e-6+realism_seed*sign);
             }
-            velocity[p]+=(cmd-old)*(1-exp(-dt/tau));encoder[p]+=(old+velocity[p])*0.5*dt;
+            double dv=(cmd-old)*(1-exp(-dt/tau));
+            if(sim_accel_limit>0&&(p==0||p==4))dv=sim_clip(dv,-sim_accel_limit*dt,sim_accel_limit*dt);
+            velocity[p]+=dv;encoder[p]+=(old+velocity[p])*0.5*dt;
         }
         if(plant_mode){
             double el=velocity[4]*3.141592653589793*88/360,er=velocity[0]*3.141592653589793*88/360;
@@ -278,6 +386,10 @@ static void advance(uint32_t us){
             double l=el*wheel_scale_l*(1.0-slip*slip_l),r=er*wheel_scale_r*(1.0-slip*slip_r);
             if(realism){l*=1.+drift_l-burst_l;r*=1.+drift_r-burst_r;}
             double w=(r-l)/(144*track_scale),v=(r+l)/2;
+            if(sim_turn_scrub>0&&l*r<0){
+                double pivot=1.-fabs(r+l)/fmax(fabs(r)+fabs(l),1e-12);
+                w*=1.-sim_turn_scrub*pivot;
+            }
             /* A hypothetical finite-duration angular disturbance from cup
                contact. Not a cup collision/force model; trigger by physical
                proximity of the front body, not a controller stage. */
@@ -299,7 +411,7 @@ static void advance(uint32_t us){
             yaw_dps=w*180/3.141592653589793;
             x+=v*cos(heading+w*dt/2)*dt;y+=v*sin(heading+w*dt/2)*dt;heading+=w*dt;
         }
-        clock_us+=step;us-=step;if(realism)remember_pose();
+        clock_us+=step;us-=step;if(realism)remember_pose();if(sim_event_sensor)event_capture_due();
         while(imu_active && clock_us>=next_imu){
             const uint32_t since_start=clock_us-control_start;
             const bool dropout=control_active && gyro_dropout_length_us>0U &&
@@ -328,7 +440,7 @@ int loc_cpu(void){return E_OK;}
 int unl_cpu(void){return E_OK;}
 int dly_tsk(uint32_t us){advance(us);return E_OK;}
 uint32_t fch_hrt(void){return clock_us;}
-void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} if(course_rgb)printf("HOST CHECKPOINT %d\n",goal_seen?1:0); if(plant_mode)printf("HOST PLANT x=%.3f y=%.3f heading=%.6f\n",x,y,heading);printf("HOST IMU SAMPLES %u\n",imu_samples);printf("HOST ODOM true_mm=%.3f encoder_mm=%.3f true_yaw=%.3f encoder_yaw=%.3f\n",true_travel,encoder_travel,true_yaw,encoder_yaw);puts("HOST MAIN MENU EXIT OK");sim_report_cups();exit(0);}
+void ext_tsk(void){if(!menu_seen || (run_mode && (!returned || !nonzero_commands))){fputs("HOST premature task exit\n",stderr);exit(1);} if(course_rgb)printf("HOST CHECKPOINT %d\n",goal_seen?1:0); if(plant_mode)printf("HOST PLANT x=%.3f y=%.3f heading=%.6f\n",x,y,heading);printf("HOST IMU SAMPLES %u\n",imu_samples);printf("HOST ODOM true_mm=%.3f encoder_mm=%.3f true_yaw=%.3f encoder_yaw=%.3f\n",true_travel,encoder_travel,true_yaw,encoder_yaw);puts("HOST MAIN MENU EXIT OK");sim_report_cups();report_event_sensor();exit(0);}
 void syslog(unsigned level,const char *fmt,...){(void)level;va_list ap;va_start(ap,fmt);vfprintf(stderr,fmt,ap);va_end(ap);fputc('\n',stderr);}
 ER_UINT serial_wri_dat(int id,const char *s,unsigned n){(void)id;return (ER_UINT)fwrite(s,1,n,stdout);}
 pup_motor_t *pup_motor_get_device(int p){if(p<0||p>=5)return NULL;motors[p].port=p;return &motors[p];}
@@ -346,6 +458,13 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
     double half_spacing=course_rgb?sensor_half_spacing_mm:20.0;
     double lat=d->port==1?half_spacing:-half_spacing;
     int idx=d->port==1?0:1;
+    if(sim_event_sensor){
+        pup_color_rgb_t value=event_read(idx);
+        int reflection=((int)value.r+(int)value.g+(int)value.b)*100/3072;
+        if(idx==0){sensor_reflection_b=reflection;sensor_rgb_b[0]=value.r;sensor_rgb_b[1]=value.g;sensor_rgb_b[2]=value.b;}
+        else{sensor_reflection_d=reflection;sensor_rgb_d[0]=value.r;sensor_rgb_d[1]=value.g;sensor_rgb_d[2]=value.b;}
+        return value;
+    }
     if(realism && sensor_valid[idx] && clock_us<sensor_next[idx])return sensor_cache[idx];
     uint32_t measured_at=clock_us;
     if(realism&&sim_independent_sensor_clock&&sensor_period[idx]){
@@ -356,26 +475,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *d){if(!plant_mode)return (pup
     PoseHist p={clock_us,x,y,heading};
     if(realism&&(sensor_delay[idx]||sim_independent_sensor_clock))
         p=old_pose(measured_at>sensor_delay[idx]?measured_at-sensor_delay[idx]:0);
-    double fw=sensor_forward+(realism?(idx==0?sensor_skew_mm:-sensor_skew_mm):0.);
-    double sx=p.x+fw*cos(p.h)-lat*sin(p.h),sy=p.y+fw*sin(p.h)+lat*cos(p.h);
-    pup_color_rgb_t value;
-    if(course_rgb)value=raster_sensor(sx,sy,d->port);
-    else {
-        double dist=line_distance(sx,sy);
-        double norm=fmax(0,fmin(1,(dist-12)/10));
-        double black=d->port==1?sensor_b_black:sensor_d_black,white=d->port==1?sensor_b_white:sensor_d_white;
-        uint16_t rgb=(uint16_t)lround((black+(white-black)*norm)*1024/100);
-        value=(pup_color_rgb_t){rgb,rgb,rgb};
-    }
-    value=apply_light(value,d->port);
-    double local=sim_cup_light(sx,sy);
-    if(sim_spatial_light&&control_active)
-        local+=1.5*sin(sx/280.)+1.2*cos(sy/350.)-3.0*exp(-pow((sx+sy)/190.,2));
-    if(local!=0){
-        value.r=(uint16_t)lround(sim_clip(value.r+10.24*local,0,1023));
-        value.g=(uint16_t)lround(sim_clip(value.g+10.24*local,0,1023));
-        value.b=(uint16_t)lround(sim_clip(value.b+10.24*local,0,1023));
-    }
+    pup_color_rgb_t value=sensor_value_at(p,d->port);
     if(realism){sensor_valid[idx]=true;sensor_next[idx]=measured_at+sensor_period[idx];sensor_cache[idx]=value;}
     int reflection=((int)value.r+(int)value.g+(int)value.b)*100/3072;
     if(d->port==1){sensor_reflection_b=reflection;sensor_rgb_b[0]=value.r;sensor_rgb_b[1]=value.g;sensor_rgb_b[2]=value.b;}
@@ -406,6 +506,15 @@ int main(int argc,char **argv){(void)argv;
     if(getenv("HOST_OPTICAL_FOOTPRINT_MM"))
         optical_sigma_mm=read_env_signed("HOST_OPTICAL_FOOTPRINT_MM",14.0,4.0,40.0)/4.0;
     sim_config();
+    optical_factor=(int)read_env_signed("HOST_OPTICAL_FACTOR",1,1,4);
+    sim_color_mix=read_env_signed("HOST_COLOR_MIX",0,0,.4);
+    sim_event_sensor=read_env_signed("HOST_EVENT_SENSOR",0,0,1)!=0;
+    sim_phase_seed=(unsigned)read_env_signed("HOST_SENSOR_PHASE_SEED",0,0,15);
+    sim_extra_cycle_us=(uint32_t)read_env_signed("HOST_EXTRA_CYCLE_US",0,0,20000);
+    sim_breakaway=read_env_signed("HOST_BREAKAWAY_DPS",0,0,50);
+    sim_accel_limit=read_env_signed("HOST_ACCEL_LIMIT_DPS2",0,0,10000);
+    sim_turn_scrub=read_env_signed("HOST_TURN_SCRUB",0,0,.4);
+    sim_reverse_tau_scale=read_env_signed("HOST_REVERSAL_TAU_SCALE",1,1,3);
     optical_surround=read_env_signed("HOST_OPTICAL_SURROUND",0.25,0.0,0.7);
     sensor_b_white=read_env_signed("HOST_SENSOR_B_WHITE",sensor_b_white,0,100);
     sensor_b_black=read_env_signed("HOST_SENSOR_B_BLACK",sensor_b_black,0,100);
@@ -450,6 +559,7 @@ int main(int argc,char **argv){(void)argv;
     light_flicker=read_env_signed("HOST_LIGHT_FLICKER",0,0,15);
     light_noise=read_env_signed("HOST_LIGHT_NOISE",0,0,15);
     light_seed=(unsigned)read_env_signed("HOST_LIGHT_SEED",1,1,2147483647);
+    sensor_noise_rng[0]=light_seed^0x9e3779b9U;sensor_noise_rng[1]=light_seed^0x85ebca6bU;
     host_start_wait_us=(uint32_t)read_env_signed("HOST_START_WAIT_US",host_start_wait_us,200000,5000000);
     gyro_bias=read_env_signed("HOST_GYRO_BIAS_DPS",0,-5,5);
     gyro_run_drift=read_env_signed("HOST_GYRO_DRIFT_DPS",0,-5,5);
@@ -480,4 +590,4 @@ int main(int argc,char **argv){(void)argv;
     }
     run_mode=argc>1;plant_mode=argc>2;long_mode=argc>3;if(argc>4){load_course(argv[4]);origin_x=570;origin_y=35;x=sensor_half_spacing_mm;y=0;heading=-3.141592653589793/2;
     if(argc==12){origin_x=strtod(argv[5],NULL);origin_y=strtod(argv[6],NULL);heading=-strtod(argv[7],NULL)*3.141592653589793/180;x=-sensor_half_spacing_mm*sin(heading);y=sensor_half_spacing_mm*cos(heading);goal_x=(strtod(argv[8],NULL)-origin_x)*4;goal_y=(origin_y-strtod(argv[9],NULL))*4;goal_radius=strtod(argv[10],NULL)*4;stop_us=(uint32_t)(strtod(argv[11],NULL)*1000000);}
-    else if(argc!=5){fputs("Invalid scenario arguments\n",stderr);return 2;}}sim_setup_cups();Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}
+    else if(argc!=5){fputs("Invalid scenario arguments\n",stderr);return 2;}}sim_setup_cups();event_start();Main(0);fputs("HOST Main returned unexpectedly\n",stderr);return 1;}

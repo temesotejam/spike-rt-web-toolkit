@@ -257,13 +257,15 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     sx+=(-math.sin(a)*lat+math.cos(a)*longitudinal)/4
     sy+=(math.cos(a)*lat+math.sin(a)*longitudinal)/4
     params.update(model.plant_parameters(route,disturbance,forward,footprint_mm,geo))
+    if model.optical_factor>1:
+        params["HOST_OPTICAL_SURFACE"]=str(out/'optical_surface.ppm')
     env.update(params)
     args=[str(exe),'run','plant','long',str(out/'course.ppm'),str(sx),str(sy),str(hd),
           *map(str,goal['point_px']),str(goal.get('goal_radius_px',12)), "240"]
     p=subprocess.run(args,env=env,capture_output=True,text=True,timeout=90)
     key=f"{route}_{forward:g}_{controller:g}_{disturbance}" + (f"_spot{footprint_mm:g}_spacing{spacing_mm:g}" if (footprint_mm,spacing_mm)!=(SENSOR_FOOTPRINT_MM,SENSOR_SPACING_MM) else "")
     (out/(key+'.stdout')).write_text(p.stdout);(out/(key+'.log')).write_text(p.stderr)
-    traces=[];stages=[];res=None;odom=None;cups={}
+    traces=[];stages=[];res=None;odom=None;cups={};sensor_audit={}
     for l in p.stdout.splitlines():
         t=l.split(',')
         if t[0]=='TRACE':
@@ -274,6 +276,10 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
                 speed_L=float(t[11]),speed_R=float(t[12])))
         if t[0]=='ODOM':
             odom=dict(zip(("true_mm","encoder_mm","true_yaw_deg","encoder_yaw_deg"),map(float,t[1:])))
+        if t[0]=='SENSORSTAT':
+            sensor_audit['L' if t[1]=='0' else 'R']=dict(zip(
+                ('captures','reads','repeated_reads','max_age_us','mean_age_us','min_age_us','future_reads'),
+                map(float,t[2:])))
         if t[0]=='CUP':
             cups['red' if t[1]=='0' else 'grid']=dict(radius_mm=float(t[2]),contact_episodes=int(t[3]),contact_steps=int(t[4]),
                 initial_px=[sx+float(t[5])/4,sy-float(t[6])/4],final_px=[sx+float(t[7])/4,sy-float(t[8])/4],
@@ -393,7 +399,7 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     success=bool(navigation_success and red_touch_ok and grid_clear)
     row=dict(case_key=key,route=route,footprint_mm=footprint_mm,spacing_mm=spacing_mm,forward=forward,controller_forward=controller,disturbance=disturbance,
              first_ok=front_ok,events=events,markers=hits,lap=lap,max_line_mm=maxline*4,ordered_mm=None if ordered_error is None else ordered_error*4,sound_ok=sound_ok,red=red,
-             result=res,success=success,navigation_success=navigation_success,red_touch_ok=red_touch_ok,red_touch_by_detection=red_touch_by_detection,red_contact_offset_ms=red_contact_offset_ms,grid_cup_clear=grid_clear,cups=cups,optical_coverage=optical_coverage,model=asdict(model),policy=policy,front_policy=front_policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
+             result=res,success=success,navigation_success=navigation_success,red_touch_ok=red_touch_ok,red_touch_by_detection=red_touch_by_detection,red_contact_offset_ms=red_contact_offset_ms,grid_cup_clear=grid_clear,cups=cups,optical_coverage=optical_coverage,sensor_audit=sensor_audit,model=asdict(model),policy=policy,front_policy=front_policy,parameters=params,goal_margin_mm=margin,post_outline_outside=outside,cross_truth_ok=cross_truth_ok,accepted_crossings=accepted,odometry=odom,cup_proxy_triggered="HOST CUP_PROXY" in p.stderr,stages=stages,host_returncode=p.returncode)
     (out/(key+'.json')).write_text(json.dumps(row,indent=2))
     print(key,"front",front_ok,"events",events,"result",res and res['reason'],"counts",res and (res['nx'],res['ny']),
           "success",success,"margin",margin,flush=True)
@@ -414,6 +420,15 @@ def main():
     a.add_argument('--spacing-mm',type=float,nargs='+',default=[SENSOR_SPACING_MM],help='true lens centre spacing; controller still uses nominal 24')
     a.add_argument('--solid-red',action='store_true',help='explicitly test alternative red filling from earlier bonus model')
     a.add_argument('--model-profile',choices=['legacy','enhanced'],default='legacy',help='enhanced: opt-in combined plant-only uncertainty model')
+    a.add_argument('--optical-factor',type=int,choices=[1,2,4],default=1,help='1 legacy 4 mm, 2 refined 2 mm, 4 refined 1 mm optical surface')
+    a.add_argument('--area-surface',action='store_true',help='pixel-area coverage instead of point-sampled optical surface')
+    a.add_argument('--event-sensor',action='store_true',help='independent sample-and-delivery clocks (not read-triggered)')
+    a.add_argument('--sensor-phase',type=int,default=0,help='independent fixed phase combination 0..15')
+    a.add_argument('--motor-stress',action='store_true',help='hypothetical slew/breakaway/turn scrub sensitivity')
+    a.add_argument('--read-cost-us',type=int,help='hypothetical per-colour read time')
+    a.add_argument('--extra-cycle-us',type=int,default=0,help='hypothetical extra CPU/log overhead per post cycle')
+    a.add_argument('--optical-surround',type=float,help='alternative PSF surround strength; 0 = Gaussian only')
+    a.add_argument('--color-mix',type=float,default=0.,help='alternative chromatic crosstalk; neutral reflectance unchanged')
     a.add_argument('--grid-scale',type=float,default=1.,help='true grid scale only; controller pitch unchanged')
     a.add_argument('--line-width-mm',type=float,default=20.,help='hypothetical black stripe width, rasterized at 4 mm/pixel')
     a.add_argument('--motor-deadband-dps',type=float,help='hypothetical shaft-speed deadband')
@@ -435,9 +450,19 @@ def main():
     if args.motor_deadband_dps is not None and not 0<=args.motor_deadband_dps<=50:a.error('invalid motor deadband')
     if any(x is not None and not 0<=x<=60 for x in [args.red_cup_radius_mm,args.grid_cup_radius_mm]):a.error('invalid cup radius')
     if not 0<=args.front_extra_mm<=30:a.error('invalid extra overhang')
-    model=Model(args.model_profile,args.grid_scale,args.line_width_mm,args.motor_deadband_dps,args.red_cup_radius_mm,args.grid_cup_radius_mm,args.mirror_grid_cup,args.no_tangent,args.front_extra_mm)
+    model=Model(args.model_profile,args.grid_scale,args.line_width_mm,args.motor_deadband_dps,args.red_cup_radius_mm,args.grid_cup_radius_mm,args.mirror_grid_cup,args.no_tangent,args.front_extra_mm,args.optical_factor,args.event_sensor,args.sensor_phase,args.motor_stress,args.read_cost_us,args.extra_cycle_us,args.optical_surround,args.color_mix,args.area_surface)
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
+    if args.area_surface and args.optical_factor==1:a.error('area surface requires factor 2 or 4')
+    if args.event_sensor and args.model_profile!='enhanced':a.error('event sensor requires enhanced timing parameters')
+    if not 0<=args.sensor_phase<=15:a.error('phase range 0..15')
+    if args.read_cost_us is not None and not 0<=args.read_cost_us<=20000:a.error('read cost range')
+    if not 0<=args.extra_cycle_us<=20000:a.error('extra cycle range')
+    if args.optical_surround is not None and not 0<=args.optical_surround<=.7:a.error('surround range')
+    if not 0<=args.color_mix<=.4:a.error('color mix range')
     base,geo,wp=raster(out,args.solid_red,model);refs=reference_paths(out);rows=[]
+    if model.optical_factor>1:
+        from fidelity_v4 import refine_optical_surface
+        refine_optical_surface(base,geo,HERE/'post-line-trace-course.json',out,model.optical_factor,model.line_width_mm,args.solid_red,model.area_surface)
     with tempfile.TemporaryDirectory() as tmp:
         exe=compile_host(args.app.resolve(),args.post.resolve(),Path(tmp),args.front_policy,args.candidate_front,args.candidate_post)
         for forward in args.forward:

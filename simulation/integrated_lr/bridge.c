@@ -107,6 +107,7 @@ static int integrated_sample(double v,double w,Observation *o){
         o->red[j]=o->colored[j]&&hi==r&&delta>0&&fabs(60.*(g-b)/delta)<15.;
         o->dark[j]=(post_cal_white[j]-val)/(post_cal_white[j]-post_cal_black[j]);
     }
+    if(sim_extra_cycle_us)advance(sim_extra_cycle_us);
     return 1;
 }
 static double host_gyro_rate(void){
@@ -148,7 +149,7 @@ void integrated_red_handoff(int side,float gyro_yaw_deg,float gyro_bias_dps,
            trial.r.reason?trial.r.reason:"aborted",trial.r.x,trial.r.y,trial.r.retries,
            post_music,x,y,heading,velocity[4],velocity[0],(clock_us-control_start)*1e-6);
     printf("ODOM,%.6f,%.6f,%.6f,%.6f\n",true_travel,encoder_travel,true_yaw,encoder_yaw);
-    sim_report_cups();
+    sim_report_cups();report_event_sensor();
     fflush(stdout);
     exit(ok?0:3);
 }

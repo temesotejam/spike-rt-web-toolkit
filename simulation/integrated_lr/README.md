@@ -1,5 +1,11 @@
 # L/R 統合シミュレーション（2026-12-19）
 
+## 2026-12-23 再現性監査 v4（シミュレーションのみ）
+
+v3制御は固定。**[FIDELITY_V4.md](FIDELITY_V4.md)** に同一308条件での2 mm画素面積版307/308（L154/154、R153/154）、点版307/308、追加感度126件、数値収束・時間モデルの検証を記録。最新の推奨シミュレーションは `--controller-profile stability-v3 --model-profile enhanced --front-extra-mm 5 --optical-factor 2 --area-surface --event-sensor`。1 mmも感度比較し、点サンプリングの位相誤差を確認。実機Cおよびmainは未変更。実機完走率の保証ではない。
+
+---
+
 ## 2026-12-23 安定化候補 v3（実機未反映）
 
 実機プログラム・mainは変更せず、追加誤差モデル上で制御候補を比較した。**[STABILITY_V3.md](STABILITY_V3.md)** に全753件の選定結果、実機未確認の点、再現方法を記載。以前と同じ追加誤差308条件は296/308 → 308/308（赤接触時刻も全合格、格子コップ接触0件）。別の感度条件では残存不合格あり。新規検証は `--controller-profile stability-v3 --model-profile enhanced --front-extra-mm 5`。無指定は実機Cの従来ホスト経路。mainへマージ・実機書込は行わない。
