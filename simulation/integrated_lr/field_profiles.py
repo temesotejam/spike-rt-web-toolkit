@@ -1,0 +1,41 @@
+"""Measured L data (one successful run); opt-in plant hypotheses, never route truth.
+The recorded calibration is distinct from the observed running dark floor.
+The residual includes true yaw, encoder and gyro errors: test several explanations,
+not a claim that all of it is gyro noise. R is extrapolation until measured.
+"""
+
+PROFILES=("off","field-soft","field-observed","field-inverse","field-noise","field-distance","field-branch-slip","field-branch-slip-inverse","field-vibration","field-low-noise")
+def parameters(profile,disturbance,p,route):
+    if profile=="off": return {}
+    observed=profile!="field-soft"
+    # Common scale far from 1 is a deliberately isolated distance discrepancy
+    # sensitivity, not an identified tyre diameter or a measured course size.
+    scale=.80 if profile=="field-distance" else 1.
+    inverse=profile=="field-inverse"
+    drift=.321 if inverse else -.321
+    cal=("81.6","23.5","73.9","20.1") if route=="L" else ("85.4","26.1","77.1","22.1")
+    extra={}
+    # Local rolling asymmetry at the first outer-to-arc junction, not fitted to R.
+    if profile.startswith("field-branch-slip") and route=="R":
+        extra={"HOST_FIELD_BRANCH_X":"996","HOST_FIELD_BRANCH_Y":"525",
+               "HOST_FIELD_BRANCH_SLIP":".23" if profile=="field-branch-slip" else "-.23"}
+    if profile=="field-vibration":extra["HOST_FIELD_GYRO_MOTION_NOISE"]="1"
+    if profile=="field-low-noise":extra["HOST_LIGHT_TINT"]=".25"
+    return {
+        **extra,
+        "HOST_FIELD_CALIBRATION":"1",
+        **dict(zip(("HOST_FIELD_CAL_BW","HOST_FIELD_CAL_BB","HOST_FIELD_CAL_DW","HOST_FIELD_CAL_DB"),cal)),
+        "HOST_SENSOR_B_WHITE":"80" if observed else cal[0],
+        "HOST_SENSOR_D_WHITE":("76" if route=="L" else "71") if observed else cal[2],
+        "HOST_SENSOR_B_BLACK":("5" if route=="L" else "4") if observed else "14",
+        "HOST_SENSOR_D_BLACK":"4" if observed else "13",
+        "HOST_FIELD_RGB":"1","HOST_FIELD_LIGHT_GAIN":".10" if observed else ".05",
+        "HOST_FIELD_MOTOR_RIPPLE":".035" if not profile=="field-noise" else ".055",
+        "HOST_GYRO_DRIFT_DPS":str(drift),
+        "HOST_GYRO_NOISE_DPS":"7" if profile in ("field-noise","field-vibration") else "1.5" if profile=="field-low-noise" else "3.5",
+        "HOST_GYRO_WANDER_DPS":".20",
+        "HOST_SPEED_RESPONSE_SCALE":"1.0",
+        "HOST_WHEEL_SCALE_L":str(float(p.get("HOST_WHEEL_SCALE_L","1"))*scale),
+        "HOST_WHEEL_SCALE_R":str(float(p.get("HOST_WHEEL_SCALE_R","1"))*scale),
+        "HOST_TRACK_SCALE":str(max(.8,float(p.get("HOST_TRACK_SCALE","1"))*scale)),
+    }

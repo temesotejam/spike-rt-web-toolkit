@@ -24,6 +24,7 @@ class Model:
     optical_surround: float | None = None
     color_mix: float = 0.0
     area_surface: bool = False
+    field_profile: str = "off"
 
     def plant_parameters(self, route, disturbance, forward, footprint, geo):
         if self.profile == "legacy":

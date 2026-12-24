@@ -134,7 +134,9 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     from front_candidate import patch_front
     source=patch_front(source,front_policy)
     from stability_candidate import patch_front as stable_front, patch_post as stable_post
-    source=stable_front(source,candidate_front)
+    from field_candidate import VARIANTS, patch_front as field_front, instrument
+    source=field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
+    source=instrument(source)
     # Override the included post C only within the temporary compiler directory.
     (work/"Post_Line_Trace_LR.c").write_text(stable_post(post.read_text(),candidate_post))
     anchor='            const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,'
@@ -257,6 +259,8 @@ def run(exe,out,base,geo,wp,refs,route,forward,controller,disturbance="nominal",
     sx+=(-math.sin(a)*lat+math.cos(a)*longitudinal)/4
     sy+=(math.cos(a)*lat+math.sin(a)*longitudinal)/4
     params.update(model.plant_parameters(route,disturbance,forward,footprint_mm,geo))
+    from field_profiles import parameters as field_parameters
+    params.update(field_parameters(model.field_profile,disturbance,params,route))
     if model.optical_factor>1:
         params["HOST_OPTICAL_SURFACE"]=str(out/'optical_surface.ppm')
     env.update(params)
@@ -437,7 +441,10 @@ def main():
     a.add_argument('--mirror-grid-cup',action='store_true',help='unconfirmed L-grid cup mirrored sensitivity case only')
     a.add_argument('--no-tangent',action='store_true',help='disable host-only measured tangent handoff')
     a.add_argument('--front-extra-mm',type=float,default=0.,help='hypothetical extra body front overhang beyond provisional outline; sensor location unchanged')
-    a.add_argument("--candidate-front",choices=["baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
+    from field_profiles import PROFILES
+    from field_candidate import VARIANTS
+    a.add_argument("--field-profile",choices=PROFILES,default="off")
+    a.add_argument("--candidate-front",choices=[*VARIANTS,"baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
     a.add_argument("--candidate-post",choices=["baseline","post-a","post-b","post-c","post-d","post-e","post-f","post-g","post-h","post-i","post-j","post-k","post-l","post-m","post-n"],default="baseline")
     a.add_argument("--controller-profile",choices=["firmware","stability-v3"],default="firmware",help="stability-v3: opt-in simulation-only front-u/post-n candidate; firmware default keeps current actual C")
     args=a.parse_args()
@@ -450,7 +457,7 @@ def main():
     if args.motor_deadband_dps is not None and not 0<=args.motor_deadband_dps<=50:a.error('invalid motor deadband')
     if any(x is not None and not 0<=x<=60 for x in [args.red_cup_radius_mm,args.grid_cup_radius_mm]):a.error('invalid cup radius')
     if not 0<=args.front_extra_mm<=30:a.error('invalid extra overhang')
-    model=Model(args.model_profile,args.grid_scale,args.line_width_mm,args.motor_deadband_dps,args.red_cup_radius_mm,args.grid_cup_radius_mm,args.mirror_grid_cup,args.no_tangent,args.front_extra_mm,args.optical_factor,args.event_sensor,args.sensor_phase,args.motor_stress,args.read_cost_us,args.extra_cycle_us,args.optical_surround,args.color_mix,args.area_surface)
+    model=Model(args.model_profile,args.grid_scale,args.line_width_mm,args.motor_deadband_dps,args.red_cup_radius_mm,args.grid_cup_radius_mm,args.mirror_grid_cup,args.no_tangent,args.front_extra_mm,args.optical_factor,args.event_sensor,args.sensor_phase,args.motor_stress,args.read_cost_us,args.extra_cycle_us,args.optical_surround,args.color_mix,args.area_surface,args.field_profile)
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
     if args.area_surface and args.optical_factor==1:a.error('area surface requires factor 2 or 4')
     if args.event_sensor and args.model_profile!='enhanced':a.error('event sensor requires enhanced timing parameters')

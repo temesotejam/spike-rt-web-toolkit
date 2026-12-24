@@ -58,6 +58,18 @@ static double optical_sigma_mm=3.5, optical_surround=0.25;
  * a provisional per-channel linear mapping, not measured spectral data. */
 static double sensor_b_white=82.4, sensor_b_black=26.4;
 static double sensor_d_white=72.1, sensor_d_black=21.1;
+static double field_rgb=0,field_light_gain=0,field_motor_ripple=0;
+static double field_branch_slip=0,field_branch_x=0,field_branch_y=0,field_gyro_motion_noise=0;
+void host_field_calibration(float *bw,float *bb,float *dw,float *db){
+    const char *v=getenv("HOST_FIELD_CALIBRATION");
+    if(v && !strcmp(v,"1")){
+        const char *keys[4]={"HOST_FIELD_CAL_BW","HOST_FIELD_CAL_BB","HOST_FIELD_CAL_DW","HOST_FIELD_CAL_DB"};
+        float *dest[4]={bw,bb,dw,db};
+        float a[4];for(int i=0;i<4;i++){const char *raw=getenv(keys[i]);if(!raw)abort();a[i]=strtof(raw,0);}
+        if(!(a[0]>a[1]+12&&a[2]>a[3]+12))abort();
+        for(int i=0;i<4;i++)*dest[i]=a[i];
+    }
+}
 static float *optical_rgb,*optical_rgb_d;
 static void prepare_optical(void);
 static double origin_x,origin_y;
@@ -245,6 +257,13 @@ static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
             double sample=optical_sample(px,py,c,port)/255.0;
             if(sim_color_mix>0)sample=(1.-sim_color_mix)*sample+sim_color_mix*grey;
             double value=(black+(white-black)*sample)*10.24*rgb_gain;
+            if(field_rgb){
+                static const double mult[2][3]={{.959,1.012,1.030},{.954,1.015,1.032}};
+                value*=mult[port==1?0:1][c];
+                // Spatial light/reflectance texture: no recorded sample timing or known route stage.
+                double texture=.55*sin(sx/165.+sy/290.)+.30*sin(sx/57.-sy/91.)+.15*cos(sy/33.+sx/39.);
+                value*=1.+field_light_gain*texture;
+            }
             rgb[c]=(uint16_t)lround(fmax(0.0,fmin(1023.0,value)));
         }
         return (pup_color_rgb_t){rgb[0],rgb[1],rgb[2]};
@@ -364,6 +383,9 @@ static void advance(uint32_t us){
             double old=velocity[p],cmd=commands[p],tau=host_tau;
             if(p==0||p==4){
                 cmd*=sim_speed_scale;
+                if(field_motor_ripple)
+                    cmd*=1.+field_motor_ripple*sin(2.*3.141592653589793*(p==4?5.7:6.3)*clock_us*1e-6+(p==4?1.1:2.3));
+                
                 if(fabs(cmd)<sim_deadband_dps || (sim_breakaway>0&&fabs(old)<.25&&fabs(cmd)<sim_breakaway))cmd=0;
                 if(old*cmd<0)tau*=sim_reverse_tau_scale;
                 if(sim_braking[p]&&sim_brake_tau>0)tau=sim_brake_tau;
@@ -385,6 +407,12 @@ static void advance(uint32_t us){
             double slip=window_strength(disturbance_time(),slip_start,slip_duration,.05);
             double l=el*wheel_scale_l*(1.0-slip*slip_l),r=er*wheel_scale_r*(1.0-slip*slip_r);
             if(realism){l*=1.+drift_l-burst_l;r*=1.+drift_r-burst_r;}
+            if(field_branch_slip){
+                // Local traction patch in world coordinates; no route-state input.
+                double q=hypot(origin_x+x/4-field_branch_x,origin_y-y/4-field_branch_y)/34.;
+                double severity=fabs(field_branch_slip)*fmax(0.,1.-q*q);
+                if(field_branch_slip>0)r*=1.-severity;else l*=1.-severity;
+            }
             double w=(r-l)/(144*track_scale),v=(r+l)/2;
             if(sim_turn_scrub>0&&l*r<0){
                 double pivot=1.-fabs(r+l)/fmax(fabs(r)+fabs(l),1e-12);
@@ -499,7 +527,9 @@ void hub_speaker_stop(void){
 void hub_speaker_set_volume(int v){(void)v;}
 pbio_error_t hub_imu_init(void){return PBIO_SUCCESS;}
 void hub_imu_get_acceleration(float *a){a[0]=a[1]=0;a[2]=9800;}
-void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;a[2]=(float)(yaw_dps+gyro_bias+(realism?gyro_wander+gyro_noise:0)+(control_active && clock_us-control_start>host_start_wait_us+200000U ? gyro_run_drift : 0.0));}
+void hub_imu_get_angular_velocity(float *a){a[0]=a[1]=0;
+    double noise_scale=field_gyro_motion_noise?fmax(.05,fmin(1.,(fabs(velocity[0])+fabs(velocity[4]))/180.)):1.;
+    a[2]=(float)(yaw_dps+gyro_bias+(realism?gyro_wander+gyro_noise*noise_scale:0)+(control_active && clock_us-control_start>host_start_wait_us+200000U ? gyro_run_drift : 0.0));}
 int main(int argc,char **argv){(void)argv;
     optical_model=(int)read_env_signed("HOST_OPTICAL_MODEL",0,0,2);
     optical_sigma_mm=read_env_signed("HOST_OPTICAL_SIGMA_MM",3.5,1.0,10.0);
@@ -523,6 +553,13 @@ int main(int argc,char **argv){(void)argv;
     if(sensor_b_white<=sensor_b_black || sensor_d_white<=sensor_d_black){
         fputs("Invalid sensor calibration endpoints\n",stderr);return 2;
     }
+    field_rgb=read_env_signed("HOST_FIELD_RGB",0,0,1);
+    field_light_gain=read_env_signed("HOST_FIELD_LIGHT_GAIN",0,0,.30);
+    field_motor_ripple=read_env_signed("HOST_FIELD_MOTOR_RIPPLE",0,0,.15);
+    field_gyro_motion_noise=read_env_signed("HOST_FIELD_GYRO_MOTION_NOISE",0,0,1);
+    field_branch_slip=read_env_signed("HOST_FIELD_BRANCH_SLIP",0,-.5,.5);
+    field_branch_x=read_env_signed("HOST_FIELD_BRANCH_X",0,0,2000);
+    field_branch_y=read_env_signed("HOST_FIELD_BRANCH_Y",0,0,2000);
     host_tau=read_env_signed("HOST_MOTOR_TAU",host_tau,0.005,1);
     realism=read_env_signed("HOST_REALISM",0,0,1);
     realism_seed=(unsigned)read_env_signed("HOST_REALISM_SEED",1,1,2147483647);phys_rng=realism_seed;
@@ -530,7 +567,7 @@ int main(int argc,char **argv){(void)argv;
     low_speed_ripple=read_env_signed("HOST_LOW_SPEED_RIPPLE",0,0,.3);
     rolling_wander=read_env_signed("HOST_ROLLING_WANDER",0,0,.1);
     slip_burst_amp=read_env_signed("HOST_SLIP_BURST",0,0,.25);
-    gyro_noise_amp=read_env_signed("HOST_GYRO_NOISE_DPS",0,0,5);
+    gyro_noise_amp=read_env_signed("HOST_GYRO_NOISE_DPS",0,0,15);
     gyro_wander_amp=read_env_signed("HOST_GYRO_WANDER_DPS",0,0,2);
     sensor_skew_mm=read_env_signed("HOST_SENSOR_SKEW_MM",0,-2,2);
     sensor_period[0]=(uint32_t)(1000*read_env_signed("HOST_SENSOR_PERIOD_B_MS",0,0,40));
