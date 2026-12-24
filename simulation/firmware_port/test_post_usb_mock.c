@@ -28,7 +28,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *s){
 }
 void hub_display_char(char c){(void)c;}
 ER_UINT serial_wri_dat(int port,const char *buf,unsigned len){
-    assert(port==2);assert(len<=48);
+    assert(port==2);assert(len<=32);
     if(serial_fail)return -1;
     if(len>13)len=13; // force short writes
     assert(captured_len+len<sizeof captured);
@@ -60,7 +60,9 @@ int main(void){
     assert(post_log.wave_max_gap_us==10000);
     post_log_finish(&post_log);last_result.reason="complete";last_result.x=4;last_result.y=3;
     serial_fail=true;assert(!export_post_log());
-    serial_fail=false;assert(export_post_log());
+    serial_fail=false;post_export_section=2;assert(export_post_log());
+    assert(strstr(captured,"POST_WAVE_BEGIN")&&!strstr(captured,"POST_DATA_BEGIN"));
+    captured_len=0;captured[0]=0;post_export_section=0;assert(export_post_log());
     assert(strstr(captured,"POST_DATA_BEGIN")&&strstr(captured,"POST_WAVE_BEGIN")&&strstr(captured,"POST_EXPORT_END"));
     assert(post_log.wave_count==52);
     fputs(captured,stdout);

@@ -10,9 +10,10 @@ int dly_tsk(uint32_t us){clock_us+=us;return 0;}
 uint32_t fch_hrt(void){return clock_us;}
 bool pup_force_sensor_touched(pup_device_t *p){(void)p;return false;}
 void hub_display_char(char c){(void)c;}
+pbio_error_t hub_button_is_pressed(hub_button_t *p){*p=0;return PBIO_SUCCESS;}
 void syslog(unsigned level,const char *fmt,...){(void)level;(void)fmt;}
 ER_UINT serial_wri_dat(int port,const char *buf,unsigned len){
-    assert(port==2 && len<=48U);
+    assert(port==2 && len<=32U);
     if(fail_at && used>=fail_at)return -1;
     if(len>13)len=13;
     assert(used+len<sizeof capture);
@@ -30,7 +31,12 @@ int main(void){
     }
     fail_at=4096;assert(!export_latest_data(&force));assert(!csv_write_ok);
     assert(run_log_count==629);
-    fail_at=0;used=0;assert(!export_latest_data(&force));assert(csv_write_ok);
+    assert(export_resume_page==1);
+    fail_at=0;used=0;export_selected_page=4;
+    assert(!export_latest_data(&force));assert(csv_write_ok);
+    assert(strstr(capture,"# EXPORT_RANGE,start_row=300,end_row_exclusive=400,total=629"));
+    assert(strstr(capture,"# EXPORT_COMPLETE,rows=100"));assert(export_resume_page==5);
+    fail_at=0;used=0;export_selected_page=0;assert(!export_latest_data(&force));assert(csv_write_ok);
     assert(strstr(capture,"# EXPORT_COMPLETE,rows=629\r\n"));
     fputs(capture,stdout);
 }

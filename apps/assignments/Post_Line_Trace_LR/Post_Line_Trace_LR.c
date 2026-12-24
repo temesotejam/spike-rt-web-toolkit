@@ -597,6 +597,7 @@ done:
 
 #ifndef POST_TRACE_HOST
 #include <kernel.h>
+#include <kernel_cfg.h>
 #include <t_syslog.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -783,6 +784,10 @@ static void hardware_stage(const char *name,int x,int y,int retry){
 }
 /* Same direct USB CDC port as the front program. No writes in the control loop.
  * CSV rows remain in RAM after either a successful or failed/aborted export. */
+#include "usb_export_transport.h"
+/* A=all, P=normal 10 Hz, W=100 Hz waveform, E=event records.
+ * Each section can be requested independently after an interrupted full export. */
+static unsigned post_export_section;
 static bool post_usb_printf(const char *format,...) __attribute__((format(printf,1,2)));
 static bool post_usb_printf(const char *format,...){
     if(!post_csv_ok)return false;
@@ -791,8 +796,8 @@ static bool post_usb_printf(const char *format,...){
     va_end(args);
     if(len<0||(size_t)len>=sizeof post_csv_buffer){post_csv_ok=false;return false;}
     for(size_t sent=0;sent<(size_t)len;){
-        size_t chunk=(size_t)len-sent;if(chunk>48U)chunk=48U;
-        ER_UINT n=serial_wri_dat(2,post_csv_buffer+sent,(uint_t)chunk);
+        size_t chunk=(size_t)len-sent;if(chunk>USB_EXPORT_CHUNK)chunk=USB_EXPORT_CHUNK;
+        ER_UINT n=usb_export_write(post_csv_buffer+sent,(uint_t)chunk,cancelled);
         if(n<=0||(size_t)n>chunk){post_csv_ok=false;return false;}
         sent+=(size_t)n;
         dly_tsk(2000U);
@@ -821,12 +826,13 @@ static bool export_post_log(void){
            COLOR_SENSOR_REFERENCE_HEIGHT_MM, COLOR_SENSOR_FOOTPRINT_MIN_MM,
            COLOR_SENSOR_FOOTPRINT_NOMINAL_MM, COLOR_SENSOR_FOOTPRINT_MAX_MM,
            COLOR_SENSOR_SAMPLE_HZ, COLOR_LINE_WIDTH_MM);
-    post_usb_printf("# STRATEGY,post_v6=fused25,read_offset=api_midpoint,usb_chunk_bytes=48\r\n");
+    post_usb_printf("# STRATEGY,post_v6=fused25,read_offset=api_midpoint,usb_chunk_bytes=32,usb_worker=1\r\n");
     post_usb_printf("# STORAGE,slow_hz=10,slow_total=%lu,slow_stored=%lu,slow_overwritten=%lu,wave_target_hz=100,wave_stored=%lu,wave_dropped=%lu,wave_max_gap_us=%lu,wave_gaps_gt_15ms=%lu,event_stored=%lu,event_dropped=%lu\r\n",
        (unsigned long)post_log.slow_total,(unsigned long)post_log.slow_count,
        (unsigned long)(post_log.slow_total-post_log.slow_count),(unsigned long)post_log.wave_count,
        (unsigned long)post_log.wave_dropped,(unsigned long)post_log.wave_max_gap_us,
        (unsigned long)post_log.wave_gap_count,(unsigned long)post_log.event_count,(unsigned long)post_log.event_dropped);
+    if(post_export_section==0 || post_export_section==1){
     post_usb_printf("POST_DATA_BEGIN\r\n"
       "time_us,phase,scan_id,x,y,retry,rgb_left_r,rgb_left_g,rgb_left_b,rgb_right_r,rgb_right_g,rgb_right_b,left_count_deg,right_count_deg,yaw_deg_x10,gyro_z_dps_x10,gyro_bias_dps_x100,cmd_v_mm_s_x10,cmd_w_deg_s_x10,left_speed_dps,right_speed_dps\r\n");
     for(uint32_t i=0;i<post_log.slow_count;i++){
@@ -837,7 +843,10 @@ static bool export_post_log(void){
           r->rgb[0][0],r->rgb[0][1],r->rgb[0][2],r->rgb[1][0],r->rgb[1][1],r->rgb[1][2],
           r->count_l,r->count_r,r->yaw_x10,r->gyro_x10,r->bias_x100,r->cmd_v_x10,r->cmd_w_x10,r->speed_l,r->speed_r);
     }
-    post_usb_printf("POST_DATA_END\r\nPOST_WAVE_BEGIN\r\n"
+    post_usb_printf("POST_DATA_END\r\n");
+    }
+    if(post_export_section==0 || post_export_section==2){
+    post_usb_printf("POST_WAVE_BEGIN\r\n"
       "time_us,scan_id,rgb_left_r,rgb_left_g,rgb_left_b,rgb_right_r,rgb_right_g,rgb_right_b,encoder_mm_x2,yaw_deg_x10,left_read_offset_us,right_read_offset_us\r\n");
     for(uint32_t i=0;i<post_log.wave_count;i++){
         if(!post_export_continue(i))goto interrupted;
@@ -846,7 +855,10 @@ static bool export_post_log(void){
           (unsigned long)r->t_us,r->scan_id,r->rgb[0][0],r->rgb[0][1],r->rgb[0][2],
           r->rgb[1][0],r->rgb[1][1],r->rgb[1][2],r->enc_x2,r->yaw_x10,r->left_offset_us,r->right_offset_us);
     }
-    post_usb_printf("POST_WAVE_END\r\nPOST_EVENTS_BEGIN\r\n"
+    post_usb_printf("POST_WAVE_END\r\n");
+    }
+    if(post_export_section==0 || post_export_section==3){
+    post_usb_printf("POST_EVENTS_BEGIN\r\n"
       "time_us,phase,scan_id,x,y,retry,delta_ms,angle_mdeg,gyro_bias_dps_x100\r\n");
     for(uint32_t i=0;i<post_log.event_count;i++){
         if(!post_export_continue(i))goto interrupted;
@@ -855,7 +867,9 @@ static bool export_post_log(void){
           (unsigned long)r->t_us,post_phase_names[r->phase],r->scan_id,r->x,r->y,r->retry,
           r->delta_ms,r->angle_mdeg,r->bias_x100);
     }
-    return post_usb_printf("POST_EVENTS_END\r\nPOST_EXPORT_END\r\n");
+    post_usb_printf("POST_EVENTS_END\r\n");
+    }
+    return post_usb_printf("POST_EXPORT_END\r\n");
 interrupted:
     if(post_csv_ok)post_usb_printf("\r\n# POST_EXPORT_ABORTED\r\n");
     return false;
@@ -896,6 +910,18 @@ void main_task(intptr_t exinf){
         else if(b&HUB_BUTTON_CENTER){
             release_buttons();
             if(selection==4){
+                const char sections[]={'A','P','W','E'};
+                bool export_confirmed=false;
+                for(;;){
+                    hub_display_char(sections[post_export_section]);
+                    uint32_t key=buttons();
+                    if(key&HUB_BUTTON_CENTER){export_confirmed=true;release_buttons();break;}
+                    if(key&HUB_BUTTON_LEFT){post_export_section=(post_export_section+3)%4;release_buttons();}
+                    else if(key&HUB_BUTTON_RIGHT){post_export_section=(post_export_section+1)%4;release_buttons();}
+                    if(pup_force_sensor_touched(force))break;
+                    dly_tsk(20000U);
+                }
+                if(!export_confirmed)continue;
                 bool ok=export_post_log();
                 hub_display_char(ok?'O':'E');dly_tsk(700000U);
                 release_buttons();continue;

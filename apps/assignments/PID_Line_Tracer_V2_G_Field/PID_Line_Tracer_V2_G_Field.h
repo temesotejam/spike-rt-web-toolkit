@@ -15,6 +15,7 @@ extern void Main(intptr_t exinf);
 extern void control_tick_handler(intptr_t exinf);
 extern void imu_tick_handler(intptr_t exinf);
 extern void imu_sampler_task(intptr_t exinf);
+extern void usb_export_task(intptr_t exinf);
 #endif
 
 #endif

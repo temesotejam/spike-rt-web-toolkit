@@ -101,3 +101,7 @@ GitHub Pages: https://temesotejam.github.io/spike-rt-web-toolkit/
 ホストテスト: `cc -std=c11 -O2 -Wall -Wextra -Werror -Iapps/assignments/Post_Line_Trace_LR simulation/firmware_port/test_post_run_log.c -o /tmp/post_log_test && /tmp/post_log_test`。容量を減らした場合も欠損を明示する。ホストの時刻・RAM試験は実機での100Hz保証ではない。
 
 通常・統合容量の単体試験と、模擬USB CDCでの部分書込み、再出力、3ブロックCSV列数検証をまとめて行うには `bash simulation/firmware_port/run_post_log_tests.sh` を実行する。
+
+### USB出力の再試行（2026-12-24）
+
+Dの後、A=全件/P=10 Hz通常ログ/W=100 Hz目標波形/E=イベントを左右で選び、中央で出力。送信専用タスク、32バイト単位、2秒タイムアウト、中央/Cによる中断を追加。O=キュー投入完了、E=失敗/中断。ログはRAMに保持され新規走行開始/電源断で消去。USB実機再確認は未完。駆動制御と現行S設定35〜65 mmは変更なし。ユーザー報告新寸法は約80 mmで、別ブランチで検証する。
