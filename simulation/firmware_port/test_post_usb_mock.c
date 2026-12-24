@@ -28,7 +28,7 @@ pup_color_rgb_t pup_color_sensor_rgb(pup_device_t *s){
 }
 void hub_display_char(char c){(void)c;}
 ER_UINT serial_wri_dat(int port,const char *buf,unsigned len){
-    assert(port==2);
+    assert(port==2);assert(len<=48);
     if(serial_fail)return -1;
     if(len>13)len=13; // force short writes
     assert(captured_len+len<sizeof captured);
@@ -37,17 +37,26 @@ ER_UINT serial_wri_dat(int port,const char *buf,unsigned len){
 }
 int main(void){
     ml=&motor_l;mr=&motor_r;cs[0]=&color_l;cs[1]=&color_r;force=&fs;
+    assert(!post_color_chroma(89.,17.,59.3)); // dark near-neutral
+    assert(post_color_chroma(250.,120.,59.3));
+    assert(fabs(post_fused_rate(1.,0.,0.,0.))<1e-9);
+    assert(fabs(post_fused_rate(4.,0.,0.,0.)-0.)<1e-9);
+    assert(fabs(post_fused_rate(20.,0.,0.,0.)-20.)<1e-9);
+    assert(fabs(post_fused_rate(4.,0.,10.,10.)-3.)<1e-9);
     post_log_start(&post_log,0);last_hrt=clock_us;post_elapsed_us=0;
     last_side=1;last_forward=55;memcpy(last_white,white,sizeof white);memcpy(last_black,black,sizeof black);
     post_log_event(&post_log,PL_X_MEASURE,0,0,0,0,0,0,0);
-    Observation o;
+    Observation o={0};
     for(int i=0;i<100;i++){
         dark=i>=30&&i<50;left_count++;right_count++;
         assert(hardware_sample(24,0,&o));
+        assert(o.sample_time_valid);
+        assert(fabs(o.sample_t[0]-o.t-.0001)<1e-8);
+        assert(fabs(o.sample_t[1]-o.t-.0003)<1e-8);
     }
     assert(captured_len==0); // No USB output in control
     fprintf(stderr,"slow=%u wave=%u gap=%u\n",post_log.slow_count,post_log.wave_count,post_log.wave_max_gap_us);assert(post_log.slow_count==11&&post_log.wave_count==52);
-    assert(post_log.wave[0].left_offset_us==200&&post_log.wave[0].right_offset_us==400);
+    assert(post_log.wave[0].left_offset_us==100&&post_log.wave[0].right_offset_us==300);
     assert(post_log.wave_max_gap_us==10000);
     post_log_finish(&post_log);last_result.reason="complete";last_result.x=4;last_result.y=3;
     serial_fail=true;assert(!export_post_log());

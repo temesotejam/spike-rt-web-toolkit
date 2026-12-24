@@ -10,7 +10,7 @@ args=parser.parse_args()
 sys.path.insert(0,str(args.sim_dir.resolve()))
 from sim import Plant, Field, matrix
 class Obs(C.Structure):
-    _fields_=[("t",C.c_double),("enc",C.c_double),("yaw",C.c_double),("dark",C.c_double*2),("vl",C.c_double),("vr",C.c_double),("red",C.c_int*2),("colored",C.c_int*2)]
+    _fields_=[("t",C.c_double),("enc",C.c_double),("yaw",C.c_double),("dark",C.c_double*2),("vl",C.c_double),("vr",C.c_double),("red",C.c_int*2),("colored",C.c_int*2),("sample_t",C.c_double*2),("sample_time_valid",C.c_bool)]
 class Result(C.Structure):
     _fields_=[("x",C.c_int),("y",C.c_int),("retries",C.c_int),("time",C.c_double),("correction",C.c_double),("delta_ms",C.c_double),("reason",C.c_char_p)]
 SAMPLE=C.CFUNCTYPE(C.c_int,C.c_double,C.c_double,C.POINTER(Obs))
@@ -33,18 +33,26 @@ def run(route,case,abort_at=None):
     for _ in range(125):
         prev=p.step(0,0);cal.append(read_rate())
     bias=C.c_double(statistics.mean(cal))
-    yaw=math.pi/2;rate=0.
+    yaw=math.pi/2;rate=0.;last_fused=None
     commands=[];stages=[]
     @SAMPLE
     def sample(v,w,out):
-        nonlocal prev,yaw,rate
+        nonlocal prev,yaw,rate,last_fused
         before=p.th; o=p.step(v,w);commands.append((p.t,v,w))
         if abort_at is not None and o.t>=abort_at:return 0
         dt=o.t-prev.t
         rate=math.degrees((p.th-before)/dt)+read_rate()
-        yaw+=math.radians(rate-bias.value)*dt;prev=o
-        out[0]=Obs(o.t,o.enc,yaw,(C.c_double*2)(o.bl,o.br),o.vl,o.vr,
-          (C.c_int*2)(o.red_l,o.red_r),(C.c_int*2)(o.col_l is not None,o.col_r is not None))
+        gy=rate-bias.value; en=math.degrees((o.vr-o.vl)/144.)
+        fused=.75*gy+.25*en if abs(gy-en)<8. else gy
+        if max(abs(o.vl),abs(o.vr))<.35 and abs(gy)<5.:fused=0.
+        yaw+=math.radians(gy if args.baseline else (fused if last_fused is None else .5*(last_fused+fused)))*dt
+        last_fused=fused;prev=o
+        row=Obs(o.t,o.enc,yaw,(C.c_double*2)(o.bl,o.br),o.vl,o.vr,
+          (C.c_int*2)(o.red_l,o.red_r),(C.c_int*2)(o.col_l is not None,o.col_r is not None),(C.c_double*2)(o.t,o.t),True)
+        if args.baseline:
+            C.memmove(out,C.byref(row),Obs.sample_t.offset)
+        else:
+            out[0]=row
         return 1
     @RATE
     def gyro_rate():return rate
