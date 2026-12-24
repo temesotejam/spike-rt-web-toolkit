@@ -140,7 +140,8 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     from yaw_v8 import VARIANTS as YVAR, patch_front as yaw_front
     from landmark_v8 import VARIANTS as AVAR, patch_front as anchor_front
     from gain_v8 import VARIANTS as GAINVAR, patch_front as gain_front
-    source=source if candidate_front=="ported-v9-fused" else gain_front(source,candidate_front) if candidate_front in GAINVAR else anchor_front(source,candidate_front) if candidate_front in AVAR else yaw_front(source,candidate_front) if candidate_front in YVAR else lap_front(source,candidate_front) if candidate_front in LVAR else branch_front(source,candidate_front) if candidate_front in BVAR else field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
+    from front_v10 import VARIANTS as V10VAR,patch as v10_front
+    source=v10_front(source,candidate_front) if candidate_front in V10VAR else source if candidate_front=="ported-v9-fused" else gain_front(source,candidate_front) if candidate_front in GAINVAR else anchor_front(source,candidate_front) if candidate_front in AVAR else yaw_front(source,candidate_front) if candidate_front in YVAR else lap_front(source,candidate_front) if candidate_front in LVAR else branch_front(source,candidate_front) if candidate_front in BVAR else field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
     source=instrument(source)
     # Override the included post C only within the temporary compiler directory.
     from grid_v6 import VARIANTS as GVAR, patch_post as grid_post, flags as grid_flags
@@ -169,7 +170,7 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     if candidate_front in (*YVAR,*AVAR,*GAINVAR) and candidate_front.endswith('handoff'):
         hook=hook.replace('imu_estimator.yaw_deg','(imu_estimator.yaw_deg-yaw_observer.g_off)')
         hook=hook.replace('imu_estimator.z_bias_dps,','(imu_estimator.z_bias_dps+yaw_observer.g_bias),')
-    if candidate_front in ("gain-c-fused","gain-c-fused-straight","ported-v9-fused"):
+    if candidate_front in ("gain-c-fused","gain-c-fused-straight","ported-v9-fused",*V10VAR):
         # The post controller uses relative yaw. Transfer the same wheel-primary
         # estimate used for the recent front tangent, not an inconsistent raw
         # accumulated gyro heading. Retain its stationary gyro re-calibration.
