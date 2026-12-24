@@ -153,6 +153,8 @@
 #include "route_edge_sequence.h"
 #include "route_corner_detector.h"
 #include "route_heading_fusion.h"
+#include "yaw_observer_v8.h"
+#include "feature_anchor_v8.h"
 #include "route_branch_assist.h"
 #include "route_overlap_entry.h"
 #include "route_lap_exit.h"
@@ -1058,7 +1060,8 @@ static bool export_latest_data(pup_device_t *sensor)
            (long)latest_run_error_left, (long)latest_run_error_right,
            (unsigned long)latest_force_press_duration_ms);
     usb_printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=10,capacity=1800\r\n");
-    usb_printf("# STRATEGY,field_v6=branch-exit120-lr-adapt,usb_chunk_bytes=32,usb_worker=1\r\n");
+    usb_printf("# STRATEGY,field_v9=section-gain-wheel-primary-cruise,usb_chunk_bytes=32,usb_worker=1\r\n");
+    usb_printf("# GAIN_SCHEDULE,straight=1000/75/80,large_arc=1500/80/100,turn_cross=1600/80/100,small_arc=1500/70/90,scale=1000,forward_mm=80\r\n");
     usb_printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
     usb_printf("# ROUTE_FIELD,mode=%s,crossings_confirmed=%u,crossing_event_mask=%u,goal_advance_mmx10=%ld,goal_advance_ms=%lu\r\n",
         latest_field_mode ? (latest_right_boundary ? "R" : "L") : "OFF", latest_crossing_count, latest_crossing_mask,
@@ -2572,6 +2575,8 @@ void Main(intptr_t exinf)
         route_corner_detector_t route_corner;
 #if ROUTE_IMU_HEADING
         route_heading_t route_heading;
+        yaw_observer_v8_t yaw_observer;
+        feature_anchor_v8_t feature_anchor;float fa_weight=.5f;
         bool route_heading_was_gyro = false;
 #endif
         edge_crossing_t route_cross = {0};
@@ -2654,12 +2659,13 @@ void Main(intptr_t exinf)
     float speed_yaw_residual=0;unsigned speed_uncertain_ticks=0;
     bool late_t6_uncertain=false;
     bool middle_odo_uncertain=false;float middle_rate_residual=0;unsigned postblue_ticks=0,midlocal_ticks=0;float postblue_add=0,midlocal_add=0;
-    unsigned arc_speed_ready=0;float arc_speed_ratio=0; unsigned local_fast_ticks=0; float local_fast_add=0; unsigned curve_fast_ticks=0; float curve_fast_ratio=0; float ff_anchor_mm=0; unsigned ff_anchor_event=0; float ff_trim=1.0f; unsigned ff_fit_ticks=0; float center_trim=1.0f; unsigned center_fit_ticks=0; unsigned straight_ticks=0; float straight_yaw=0,straight_add=0; int straight_prev_zone=0;
+    float cruise_cmd=0,cruise_good=0,cruise_bad=0;int cruise_zone=0;bool cruise_active=false; unsigned arc_speed_ready=0;float arc_speed_ratio=0; unsigned local_fast_ticks=0; float local_fast_add=0; unsigned curve_fast_ticks=0; float curve_fast_ratio=0; float ff_anchor_mm=0; unsigned ff_anchor_event=0; float ff_trim=1.0f; unsigned ff_fit_ticks=0; float center_trim=1.0f; unsigned center_fit_ticks=0; unsigned straight_ticks=0; float straight_yaw=0,straight_add=0; int straight_prev_zone=0;
     unsigned dist_near_ticks=0;
     float dist_extra=0.0f;
     float integral = 0.0f;
     float last_error = 0.0f;
     float derivative_filtered = 0.0f;
+    int gain_mode=0,gain_pending=0;float gain_time=0,gain_kp=KP,gain_ki=KI,gain_kd=KD;
     bool recovery = false;
     uint32_t recovery_start = 0;
     float recovery_distance = 0.0f;
@@ -2837,7 +2843,7 @@ void Main(intptr_t exinf)
                 latest_run_error_right = 0;
                 latest_force_press_duration_ms = 0;
                 run_start_hrt = now_hrt;
-                arc_speed_ready=0;arc_speed_ratio=0;local_fast_ticks=0;local_fast_add=0;curve_fast_ticks=0;curve_fast_ratio=0;ff_anchor_mm=0;ff_anchor_event=0;ff_trim=1.0f;ff_fit_ticks=0;center_trim=1.0f;center_fit_ticks=0;straight_ticks=0;straight_yaw=0;straight_add=0;straight_prev_zone=0;late_t6_uncertain=false;postblue_ticks=0;postblue_add=0;midlocal_ticks=0;midlocal_add=0;middle_odo_uncertain=false;middle_rate_residual=0;
+                gain_mode=gain_pending=0;gain_time=0;gain_kp=KP;gain_ki=KI;gain_kd=KD;cruise_cmd=cruise_good=cruise_bad=0;cruise_zone=0;cruise_active=false;arc_speed_ready=0;arc_speed_ratio=0;local_fast_ticks=0;local_fast_add=0;curve_fast_ticks=0;curve_fast_ratio=0;ff_anchor_mm=0;ff_anchor_event=0;ff_trim=1.0f;ff_fit_ticks=0;center_trim=1.0f;center_fit_ticks=0;straight_ticks=0;straight_yaw=0;straight_add=0;straight_prev_zone=0;late_t6_uncertain=false;postblue_ticks=0;postblue_add=0;midlocal_ticks=0;midlocal_add=0;middle_odo_uncertain=false;middle_rate_residual=0;
                 segment_launch_uncertain=false;dist_near_ticks=0;dist_extra=0.0f;speed_yaw_residual=0;speed_uncertain_ticks=0;
 #if ROUTE_FIELD_MODE
                 field_goal = (field_goal_t){0};
@@ -2863,6 +2869,7 @@ void Main(intptr_t exinf)
                 lr_boost_ready_ticks = 0U;
 #if ROUTE_IMU_HEADING
                 route_heading_reset(&route_heading);
+                y8_reset(&yaw_observer);fa8_reset(&feature_anchor);fa_weight=.5f;
                 route_heading_was_gyro = false;
 #endif
                 route_cross = (edge_crossing_t){0};
@@ -3162,6 +3169,35 @@ void Main(intptr_t exinf)
                 unl_cpu();
                 gyro_valid = gyro_valid && (uint32_t)((uint32_t)fch_hrt()-gyro_stamp) <= 20000U;
             }
+            /* Correct only from observed, known straight geometries. */
+            y8_update(&yaw_observer,route_yaw,gyro_yaw,odometry.distance_mm,dt,gyro_valid,false,false);
+            unsigned fa_zone=0;
+            if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && route_corner.initial_count==0U &&
+               odometry.distance_mm>=350 && odometry.distance_mm<=1300)fa_zone=1;
+            else if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && route_corner.initial_count==1U &&
+               first_corner_mm>0 && odometry.distance_mm-first_corner_mm>=240 &&
+               odometry.distance_mm-first_corner_mm<=710)fa_zone=2;
+            else if(route_seq.state==ROUTE_SEQ_DONE && feature_anchor.final_seen &&
+               odometry.distance_mm-feature_anchor.last_blue_mm>=135 &&
+               odometry.distance_mm-feature_anchor.last_blue_mm<=700)fa_zone=3;
+            bool fa_good=gyro_valid && visible && !recovery && recovery_resume_hrt==0 &&
+               !route_settling && !route_partial && !route_corner.turning &&
+               route_cross.status!=EDGE_CROSSING && !blue_left && !blue_right &&
+               color_left.color!=COLOR_CLASS_RED && color_right.color!=COLOR_CLASS_RED &&
+               fminf(normalized_left,normalized_right)<73 && fmaxf(normalized_left,normalized_right)>40 &&
+               normalized_left+normalized_right<170 && fabsf(route_yaw_rate)<20 && fabsf(gyro_rate)<24;
+            if(fa8_straight(&feature_anchor,&yaw_observer,fa_zone,fa_good,route_yaw,gyro_yaw,
+                odometry.distance_mm,dt,right_boundary?1.f:-1.f)){
+                syslog(LOG_NOTICE,"FEATURE_V8 straight=%u e_err=%ld g_err=%ld e_corr=%ld g_corr=%ld",
+                    feature_anchor.completed,(long)(10*feature_anchor.e_error),(long)(10*feature_anchor.g_error),
+                    (long)(1e6*yaw_observer.e_per_mm_target),(long)(1000*yaw_observer.g_target));
+            }
+            /* Wheel-primary only in identifiable straight sections. Keep
+               prior fusion in corners/branch/lap, where slip is plausible. */
+            float fa_desired=(fa_zone && fa_good)?.30f:.50f;
+            fa_weight+=dt/(.40f+dt)*(fa_desired-fa_weight);
+            const float y8_e_rate=route_yaw_rate-yaw_observer.e_per_mm*odometry.linear_speed_mm_s;
+            const float y8_g_rate=gyro_rate-yaw_observer.g_bias;
             /* Persistent gyro/encoder disagreement is observable,
              * absolute true pose is not. Revert the extra acceleration
              * for this run when the two sources disagree substantially. */
@@ -3179,8 +3215,8 @@ void Main(intptr_t exinf)
                    fabsf(remainderf(gyro_yaw-route_yaw,360.0f))>10.0f)
                     middle_odo_uncertain=true;
             }
-            route_heading_update(&route_heading,route_yaw,route_yaw_rate,
-                gyro_yaw,gyro_rate,gyro_stamp,gyro_valid,ROUTE_IMU_WEIGHT);
+            route_heading_update(&route_heading,route_yaw-yaw_observer.e_off,y8_e_rate,
+                gyro_yaw-yaw_observer.g_off,y8_g_rate,gyro_stamp,gyro_valid,fa_weight);
             route_yaw = route_heading.yaw_deg;
             route_yaw_rate = route_heading.rate_dps;
             if (route_heading.gyro_used != route_heading_was_gyro) {
@@ -3188,6 +3224,22 @@ void Main(intptr_t exinf)
                 route_heading_was_gyro = route_heading.gyro_used;
             }
 #endif
+            unsigned fa_mark=0;
+            if(ff_anchor_event==2U && route_seq.t2_black_seen && route_cross.status==EDGE_ACQUIRED &&
+               !route_settling && visible && !recovery &&
+               (right_boundary ? field_entry_level>=2U :
+                 (odometry.distance_mm-ff_anchor_mm>=220 &&
+                  remainderf(-route_yaw-field_entry_yaw,360)>=20 &&
+                  remainderf(-odometry.heading_rad*ODOM_RAD_TO_DEG-field_entry_enc,360)>=14))) fa_mark=1;
+            if(ff_anchor_event==4U && !route_partial && visible && !blue_left && !blue_right && !recovery)fa_mark=2;
+            if(ff_anchor_event==5U && route_cross.status==EDGE_ACQUIRED && !route_settling)fa_mark=3;
+            if(fa_mark && fa8_blue(&feature_anchor,fa_mark,odometry.distance_mm))
+                syslog(LOG_NOTICE,"FEATURE_V8 blue=%u mm=%ld",fa_mark,(long)feature_anchor.last_blue_mm);
+            if(fa8_final_blue(&feature_anchor,route_seq.state==ROUTE_SEQ_DONE &&
+                route_cross.status==EDGE_ACQUIRED && !route_settling && !recovery,
+                blue_left||blue_right,visible && (color_left.color==COLOR_CLASS_BLACK||color_right.color==COLOR_CLASS_BLACK),
+                odometry.distance_mm,dt))
+                syslog(LOG_NOTICE,"FEATURE_V8 final blue mm=%ld",(long)feature_anchor.last_blue_mm);
             /* Canonical R-course coordinates for route-specific gates only. */
             const float course_sign = right_boundary ? 1.0f : -1.0f;
             const float course_left = right_boundary ? normalized_left : normalized_right;
@@ -3239,8 +3291,8 @@ void Main(intptr_t exinf)
                 if (!recovery || (recovery_on_curve && odometry.linear_speed_mm_s>5.0f)) route_lap_yaw_deg += dy;
                 route_lap_last_deg = route_yaw;
                 if ((ROUTE_LAP_ARM_ON_BLUE || (!blue_left && !blue_right)) &&
-                    odometry.distance_mm - route_lap_start_mm >= ROUTE_LAP_MIN_MM &&
-                    fabsf(route_lap_yaw_deg) >= ROUTE_LAP_MIN_DEG) {
+                    odometry.distance_mm - route_lap_start_mm >= 820.0f &&
+                    fabsf(route_lap_yaw_deg) >= 215.0f) {
                     if (!route_lap_clear) syslog(LOG_NOTICE,"ROUTE lap armed mm=%ld yaw=%ld",
                         (long)(odometry.distance_mm-route_lap_start_mm),(long)route_lap_yaw_deg);
                     route_lap_clear = true;
@@ -3271,20 +3323,30 @@ void Main(intptr_t exinf)
                evidence is relative to event 4; bound both angle AND distance
                to tolerate an isolated encoder/gyro error without indefinite
                circling. A missing color cue fails safely. */
+            bool lap_exit_window=route_lap_tracking && route_lap_clear &&
+               (route_seq.state==ROUTE_SEQ_WAIT_SECOND_BLUE || route_seq.state==ROUTE_SEQ_SECOND_BLUE_ACTIVE);
+            /* Treat a faint but physically blue RGB sample as additional evidence
+               only on the armed return arm. Dark neutral RGB alone is not blue. */
+            bool lap_bl=blue_left || (lap_exit_window && color_left.h_deg>=190 && color_left.h_deg<=265 &&
+                color_left.s_pct>=10 && (int)sample_left.rgb.b-(int)sample_left.rgb.r>=20 &&
+                normalized_left<85 && normalized_left>8);
+            bool lap_br=blue_right || (lap_exit_window && color_right.h_deg>=190 && color_right.h_deg<=265 &&
+                color_right.s_pct>=10 && (int)sample_right.rgb.b-(int)sample_right.rgb.r>=20 &&
+                normalized_right<85 && normalized_right>8);
             if(route_lap_tracking && route_lap_clear &&
                (route_seq.state==ROUTE_SEQ_WAIT_SECOND_BLUE ||
                 route_seq.state==ROUTE_SEQ_SECOND_BLUE_ACTIVE) &&
-               fabsf(route_lap_yaw_deg)>415.0f &&
-               odometry.distance_mm-route_lap_start_mm>1800.0f){
+               fabsf(route_lap_yaw_deg)>390.0f &&
+               odometry.distance_mm-route_lap_start_mm>1550.0f){
                 pup_motor_brake(motor_left);pup_motor_brake(motor_right);
                 latest_run_end_reason=RUN_END_LINE_LOST;latest_run_end_hrt=now_hrt;
                 syslog(LOG_WARNING,"BRANCH_V6 loop exit unconfirmed; stop");break;
             }
             if (route_lap_tracking && route_lap_clear && recovery && recovery_on_curve &&
-                 (blue_left || blue_right) && (route_seq.state==ROUTE_SEQ_WAIT_SECOND_BLUE ||
+                 (lap_bl || lap_br) && (route_seq.state==ROUTE_SEQ_WAIT_SECOND_BLUE ||
                   route_seq.state==ROUTE_SEQ_SECOND_BLUE_ACTIVE)) {
                 route_lap_exit_update(&route_lap_exit, now_hrt,odometry.distance_mm,route_lap_yaw_deg,true,
-                    ROUTE_LAP_EXIT_MIN_DEG, ROUTE_LAP_EXIT_CLEAR_US,ROUTE_LAP_EXIT_MAX_AGE_US,ROUTE_LAP_EXIT_MAX_MM);
+                    ROUTE_LAP_EXIT_MIN_DEG, ROUTE_LAP_EXIT_CLEAR_US,1500000U,110.0f);
                 if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_BLUE &&
                    route_edge_sequence_confirm(&route_seq.blue_ticks,true)){
                     route_seq.state=ROUTE_SEQ_SECOND_BLUE_ACTIVE;route_seq.black_ticks=0;
@@ -3366,9 +3428,9 @@ void Main(intptr_t exinf)
                 if (route_lap_tracking && route_lap_clear &&
                     (route_seq.state == ROUTE_SEQ_WAIT_SECOND_BLUE || route_seq.state == ROUTE_SEQ_SECOND_BLUE_ACTIVE)) {
                     const route_lap_exit_output_t exit = route_lap_exit_update(&route_lap_exit,
-                        now_hrt,odometry.distance_mm,route_lap_yaw_deg,blue_left || blue_right,
+                        now_hrt,odometry.distance_mm,route_lap_yaw_deg,lap_bl || lap_br,
                         ROUTE_LAP_EXIT_MIN_DEG,ROUTE_LAP_EXIT_CLEAR_US,
-                        ROUTE_LAP_EXIT_MAX_AGE_US,ROUTE_LAP_EXIT_MAX_MM);
+                        1500000U,110.0f);
                     if (exit.expired) route_edge_sequence_expire_exit_blue(&route_seq);
                     route_seq.t5_exit_ready = exit.ready;
                     if(ROUTE_ADAPTIVE_FF_DIAGNOSTICS && (exit.ready || (((now_hrt/10000U)%10U)==0 && (blue_left || blue_right || route_lap_exit.blue_seen))))
@@ -3425,7 +3487,7 @@ void Main(intptr_t exinf)
                    ff_anchor_event==2U && field_entry_level<2U){
                     route_seq.blue_ticks=0;
                 }else
-                event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, blue_left && (!route_lap_tracking || route_lap_clear), blue_right && (!route_lap_tracking || route_lap_clear), cand_black_qualified && color_left.color == COLOR_CLASS_BLACK, cand_black_qualified && color_right.color == COLOR_CLASS_BLACK);
+                event = route_edge_sequence_update(&route_seq, now_hrt, corner.second_90_complete, corner.final_90_complete, lap_bl && (!route_lap_tracking || route_lap_clear), lap_br && (!route_lap_tracking || route_lap_clear), cand_black_qualified && color_left.color == COLOR_CLASS_BLACK, cand_black_qualified && color_right.color == COLOR_CLASS_BLACK);
                 if (event.edge_changed) {
                     if(event.event_number==3){cand_blue_entry_mm=odometry.distance_mm;cand_blue_entry_yaw=route_yaw;}
                     ff_anchor_mm=odometry.distance_mm;
@@ -3985,9 +4047,27 @@ void Main(intptr_t exinf)
         bool center_evidence=center_phase && center_max>=45.0f &&
             (center_min<65.0f || (center_min<85.0f && center_max<87.0f)) &&
             (normalized_left+normalized_right)<170.0f;
+        float width_rel=0, width_window=0;
+        if(route_enabled && route_cross.status!=EDGE_CROSSING && !route_settling &&
+           !route_partial && !route_corner.turning && !blue_left && !blue_right &&
+           !recovery && !blue_assist_active){
+            if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && route_corner.initial_count==0U){
+                width_rel=odometry.distance_mm;
+                width_window=fminf(clamp_float((width_rel-180)/200,0,1),clamp_float((1050-width_rel)/300,0,1));
+            }else if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && route_corner.initial_count==1U && first_corner_mm>0){
+                width_rel=odometry.distance_mm-first_corner_mm;
+                width_window=fminf(clamp_float((width_rel-180)/200,0,1),clamp_float((800-width_rel)/250,0,1));
+            }else if(route_seq.state==ROUTE_SEQ_DONE && lr_final_blue_seen){
+                width_rel=odometry.distance_mm-lr_last_blue_mm;
+                width_window=clamp_float((width_rel-100)/220,0,1);
+            }
+        }
+        bool width_seen=width_window>0 && center_max>=40 &&
+            (center_min<65 || (center_min<85 && center_max<87)) &&
+            normalized_left+normalized_right<170;
         const bool transition_uncertain =
             line_state == LINE_STATE_TRANSITION &&
-            fabsf(normalized_left - normalized_right) < LINE_SIDE_MIN_CONTRAST && !(center_evidence && center_mix>.35f);
+            fabsf(normalized_left - normalized_right) < LINE_SIDE_MIN_CONTRAST && !((center_evidence && center_mix>.35f) || (width_seen && width_window>.35f));
         if (transition_uncertain) {
             if (transition_uncertain_ticks < LINE_TRANSITION_HOLD_TICKS)
                 transition_uncertain_ticks++;
@@ -4009,7 +4089,7 @@ void Main(intptr_t exinf)
             (line_state == LINE_STATE_BOTH_WHITE || transition_uncertain);
         const bool boundary_lost =
             !blue_junction_override &&
-            ((line_state == LINE_STATE_BOTH_WHITE && !(center_evidence && center_mix>.35f)) ||
+            ((line_state == LINE_STATE_BOTH_WHITE && !((center_evidence && center_mix>.35f) || (width_seen && width_window>.35f))) ||
              transition_uncertain_ticks >= LINE_TRANSITION_HOLD_TICKS);
         if (!boundary_lost) {
             loss_confirm_ticks = 0U;
@@ -4162,6 +4242,11 @@ void Main(intptr_t exinf)
             error=(1.0f-center_mix)*error+center_mix*center_error;
             last_reliable_error=error;
         }
+        if(width_seen && !boundary_lost && !transition_uncertain && !both_dark_uncertain){
+            float width_error=.5f*(normalized_left-normalized_right)*LINE_STEERING_POLARITY;
+            error=(1-width_window)*error+width_window*width_error;
+            last_reliable_error=error;
+        }
         /* Start only after confirmed event 2 or 7. Fuse observed direction
          * with a provisional radius and bounded local travel. No FF while the
          * line is ambiguous, during a crossing, or approaching the next marker. */
@@ -4310,26 +4395,44 @@ void Main(intptr_t exinf)
             steering_limit = 0.0f;
         }
 
-        const float integral_candidate =
-            clamp_float(
-                integral + ((error + last_error) * 0.5f * dt),
-                -(I_TERM_LIMIT / KI),
-                (I_TERM_LIMIT / KI)
-            );
-
-        /* Tighten proportional steering only while encoder odometry confirms
-         * a turn; retain the original gain on straight sections. */
-        const float curvature_gain_ratio = clamp_float(
-            fmaxf(fabsf(odometry.curvature_per_m),
-                  fabsf(derivative_filtered) / 900.0f) /
-                ODOM_CURVATURE_KP_FULL,
-            0.0f, 1.0f);
-        const float active_kp = KP +
-            (KP_TURN - KP) * curvature_gain_ratio;
-        const float p_term = active_kp * error;
-        const float d_term = KD * derivative_filtered;
-        const float candidate_output =
-            p_term + KI * integral_candidate + d_term;
+        /* Segment identity from completed corner/marker and local encoder
+           travel. Instantaneous optical error never selects a different gain.
+           Difficult section wins on an active crossing; recovery stays as-is. */
+        int gain_wanted=2;
+        if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_90){
+            float len0=odometry.distance_mm;
+            float len1=odometry.distance_mm-first_corner_mm;
+            if(!route_corner.turning && ((route_corner.initial_count==0U && len0<1630) ||
+                (route_corner.initial_count==1U && first_corner_mm>0 && len1>=130 && len1<820)))gain_wanted=0;
+        }else if(route_lap_tracking && route_seq.state==ROUTE_SEQ_WAIT_SECOND_BLUE)gain_wanted=3;
+        else if(route_seq.state==ROUTE_SEQ_WAIT_FIRST_BLUE || route_seq.state==ROUTE_SEQ_WAIT_FINAL_90)gain_wanted=1;
+        else if(route_seq.state==ROUTE_SEQ_DONE && !route_settling && route_cross.status==EDGE_ACQUIRED &&
+                feature_anchor.final_seen && odometry.distance_mm-feature_anchor.last_blue_mm<790)gain_wanted=0;
+        if(route_cross.status==EDGE_CROSSING || route_settling || route_partial || route_corner.turning)gain_wanted=2;
+        if(!route_enabled)gain_wanted=0;
+        if(gain_wanted!=gain_pending){gain_pending=gain_wanted;gain_time=0;}
+        else gain_time+=dt;
+        /* Fast entry into a difficult stage; no chattering on noisy line data. */
+        if(gain_mode!=gain_pending && gain_time>=(gain_pending==2?.08f:.25f)){
+            gain_mode=gain_pending;
+            syslog(LOG_NOTICE,"GAIN_V8 mode=%d mm=%ld state=%u",gain_mode,(long)odometry.distance_mm,(unsigned)route_seq.state);
+        }
+        static const float gain_table[4][3]={
+                {1.000f,0.075f,0.080f},
+                {1.500f,0.080f,0.100f},
+                {1.600f,0.080f,0.100f},
+                {1.500f,0.070f,0.090f}
+        };
+        float blend=dt/(.24f+dt),previous_ki=gain_ki;
+        gain_kp+=blend*(gain_table[gain_mode][0]-gain_kp);
+        gain_ki+=blend*(gain_table[gain_mode][1]-gain_ki);
+        gain_kd+=blend*(gain_table[gain_mode][2]-gain_kd);
+        /* Bumpless I term and matching active antiwindup/logging. */
+        integral=clamp_float(integral*previous_ki/fmaxf(.01f,gain_ki),-I_TERM_LIMIT/gain_ki,I_TERM_LIMIT/gain_ki);
+        const float integral_candidate=clamp_float(integral+(error+last_error)*.5f*dt,-I_TERM_LIMIT/gain_ki,I_TERM_LIMIT/gain_ki);
+        const float p_term=gain_kp*error;
+        const float d_term=gain_kd*derivative_filtered;
+        const float candidate_output=p_term+gain_ki*integral_candidate+d_term;
 
         const bool pushes_high =
             candidate_output > steering_limit && error > 0.0f;
@@ -4369,7 +4472,7 @@ void Main(intptr_t exinf)
             }
             steering = 0.0f;
         } else {
-            const float pid_steering = p_term + KI * integral + d_term;
+            const float pid_steering = p_term + gain_ki * integral + d_term;
             if (blue_branch_heading_hold) {
                 /* Keep sensor feedback active, but give the route-exit
                  * heading command priority at the merged-line junction. */
@@ -4675,7 +4778,7 @@ void Main(intptr_t exinf)
         /* Secondary curve-local speed increment. On uncertain evidence
          * return immediately to the frozen prior command. Scale both wheels
          * by one ratio, not a common additive increment that flattens turns. */
-        bool curve_fast_ok=(curve_small || curve_large) && curve_clear &&
+        bool curve_fast_ok=false && (curve_small || curve_large) && curve_clear &&
             fabsf(odometry.curvature_per_m)<9.0f &&
             fabsf(route_heading.rate_dps)<52.0f && abs_error<32.0f &&
             fabsf(derivative_filtered)<380.0f && left_speed>0 && right_speed>0;
@@ -4698,7 +4801,7 @@ void Main(intptr_t exinf)
             (0 && route_seq.state==ROUTE_SEQ_WAIT_FINAL_90);
         float speed_contrast=active_right_boundary?normalized_right-normalized_left:
             normalized_left-normalized_right;
-        bool arc_speed_ok=route_enabled && arc_sector && (0 || !segment_launch_uncertain) && (more_arc || right_boundary) && speed_contrast>=(more_arc?(right_boundary?30.0f:28.0f):35.0f) &&
+        bool arc_speed_ok=false && route_enabled && arc_sector && (0 || !segment_launch_uncertain) && (more_arc || right_boundary) && speed_contrast>=(more_arc?(right_boundary?30.0f:28.0f):35.0f) &&
             route_cross.status==EDGE_ACQUIRED && !route_settling && !route_partial &&
             !recovery && recovery_resume_hrt==0U && !opposite && !boundary_lost &&
             !transition_uncertain && !both_dark_uncertain && !blue_left && !blue_right &&
@@ -4834,12 +4937,87 @@ void Main(intptr_t exinf)
         if(route_enabled && route_lap_tracking && !recovery &&
            (route_seq.state==ROUTE_SEQ_WAIT_SECOND_BLUE ||
             route_seq.state==ROUTE_SEQ_SECOND_BLUE_ACTIVE) &&
-            fabsf(route_lap_yaw_deg)>=238.0f && left_speed>0 && right_speed>0){
+            left_speed>0 && right_speed>0){
             float hi=fmaxf(left_speed,right_speed);
-            float ratio=fminf(1.0f,120.0f/fmaxf(1.0f,hi));
+            float ratio=fminf(1.0f,135.0f/fmaxf(1.0f,hi));
             left_speed=(int32_t)(left_speed*ratio+.5f);
             right_speed=(int32_t)(right_speed*ratio+.5f);
         }
+        /* Keep all junctions and turns conservative, regardless of optional
+           speed requests. Margin is established before crossing begins. */
+        if(route_enabled && !recovery && left_speed>0 && right_speed>0 &&
+           (route_cross.status==EDGE_CROSSING || route_settling ||
+            (ff_anchor_event>=2U && ff_anchor_event<=7U) ||
+            route_corner.turning || blue_left || blue_right)){
+            float cap=(route_cross.status==EDGE_CROSSING || blue_left || blue_right)?
+                110.0f:185.0f;
+            float hi=fmaxf(left_speed,right_speed);
+            float ratio=fminf(1.0f,cap/fmaxf(1.0f,hi));
+            left_speed=(int32_t)(left_speed*ratio+.5f);
+            right_speed=(int32_t)(right_speed*ratio+.5f);
+        }
+        if(route_seq.state==ROUTE_SEQ_DONE && lr_final_blue_seen && width_rel>760 &&
+            left_speed>0 && right_speed>0 && !recovery){
+            float hi=fmaxf(left_speed,right_speed);
+            float ratio=fminf(1.0f,110.0f/fmaxf(1,hi));
+            left_speed=(int32_t)(left_speed*ratio+.5f);
+            right_speed=(int32_t)(right_speed*ratio+.5f);
+        }
+        /* Hold common-mode cruise, preserve differential steering. Bad
+           line evidence and junction/recovery caps ALWAYS take priority. */
+        int cz=0;float cr=0;
+        if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && route_corner.initial_count==0U){
+            cz=1;cr=odometry.distance_mm;
+            if(cr<260 || cr>1450)cz=0;
+        }else if(route_seq.state==ROUTE_SEQ_WAIT_SECOND_90 && route_corner.initial_count==1U && first_corner_mm>0){
+            cz=2;cr=odometry.distance_mm-first_corner_mm;
+            if(cr<240 || cr>730)cz=0;
+        }else if(route_seq.state==ROUTE_SEQ_DONE && feature_anchor.final_seen){
+            cz=3;cr=odometry.distance_mm-feature_anchor.last_blue_mm;
+            if(cr<150 || cr>600)cz=0;
+        }
+        bool hard=route_enabled && cz && !recovery && recovery_resume_hrt==0 &&
+            !route_settling && !route_partial && !route_corner.turning &&
+            route_cross.status!=EDGE_CROSSING && !blue_left && !blue_right &&
+            !boundary_lost && !transition_uncertain && !both_dark_uncertain &&
+            left_speed>0 && right_speed>0 &&
+            center_min<79 && normalized_left+normalized_right<171 &&
+            fabsf(route_heading.rate_dps)<21 && fabsf(steering)<65;
+        bool stable=hard && center_min<71 && fabsf(route_heading.rate_dps)<11 &&
+            fabsf(steering)<40 && (width_seen||matched);
+        if(cz!=cruise_zone || !hard){
+            cruise_good=cruise_bad=0;cruise_active=false;cruise_zone=cz;
+        }
+        if(stable){cruise_good+=dt;cruise_bad=0;}
+        else if(hard){cruise_bad+=dt;if(cruise_bad>.20f){cruise_good=0;cruise_active=false;}}
+        if(cruise_good>=.40f && hard)cruise_active=true;
+        if(left_speed>0 && right_speed>0 && !recovery){
+            float mean=.5f*(left_speed+right_speed),hi=fmaxf(left_speed,right_speed);
+            float target=mean;
+            if(cruise_active && hard){
+                float edge_cap=cz==1?1450.f:cz==2?730.f:600.f;
+                float ramp=clamp_float((edge_cap-cr)/170,0,1);
+                /* Maintain a consistent command mean across small steering corrections. */
+                target=fminf(165.f+(245.0f-165.f)*ramp, fminf(245.0f,285.f*mean/fmaxf(1,hi)));
+            }
+            if(cruise_active && hard){
+                if(cruise_cmd<=0)cruise_cmd=mean;
+                cruise_cmd+=clamp_float(target-cruise_cmd,-200.f*dt,135.f*dt);
+                float ratio=cruise_cmd/fmaxf(1,mean);
+                ratio=fminf(ratio,285.f/fmaxf(1,hi));
+                left_speed=(int32_t)(left_speed*ratio+.5f);
+                right_speed=(int32_t)(right_speed*ratio+.5f);
+            }else{
+                /* No delayed slowing outside a verified corridor. Upward
+                   changes elsewhere are bounded without overriding lower caps. */
+                if(cruise_cmd>0 && mean>cruise_cmd+135.f*dt && hard){
+                    float ratio=(cruise_cmd+135.f*dt)/fmaxf(1,mean);
+                    left_speed=(int32_t)(left_speed*ratio+.5f);
+                    right_speed=(int32_t)(right_speed*ratio+.5f);
+                }
+                cruise_cmd=.5f*(left_speed+right_speed);
+            }
+        }else{cruise_cmd=0;cruise_active=false;cruise_good=0;}
         const pbio_error_t left_result = recovery_braking
             ? pup_motor_brake(motor_left)
             : pup_motor_set_speed(motor_left, left_speed);
@@ -4912,7 +5090,7 @@ void Main(intptr_t exinf)
                 right_speed,
                 &odometry,
                 line_state,
-                motion_state, p_term, KI * integral, d_term, actual_dt_us, recovery,
+                motion_state, p_term, gain_ki * integral, d_term, actual_dt_us, recovery,
                 imu_gyro_latest, imu_accel, imu_available,
                 imu_yaw_deg, imu_z_bias_dps, imu_bias_valid,
                 imu_samples, imu_dt_us, imu_max_dt_us, imu_tick_overruns,
@@ -4943,7 +5121,7 @@ void Main(intptr_t exinf)
                    (long)odometry.distance_mm,
                    (long)odometry.linear_speed_mm_s);
             syslog(LOG_NOTICE, "PID Px10=%ld Ix10=%ld Dx10=%ld REC=%d",
-                   (long)(p_term * 10.0f), (long)(KI * integral * 10.0f),
+                   (long)(p_term * 10.0f), (long)(gain_ki * integral * 10.0f),
                    (long)(d_term * 10.0f), recovery ? 1 : 0);
             syslog(LOG_NOTICE, "WHEEL ACT L=%ld R=%ld DT_US=%lu",
                    (long)odometry.measured_left_dps, (long)odometry.measured_right_dps,

@@ -90,7 +90,12 @@ static inline bool post_color_chroma(double hi,double delta,double calibration_s
  * A stationary wheel gate reduces noise accumulation, not external-push error. */
 static inline double post_fused_rate(double gyro,double bias,double vl,double vr){
     double gy=gyro-bias,en=DEG((vr-vl)/TRACK),rate=gy;
-    if(fabs(gy-en)<8.)rate=.75*gy+.25*en;
+    if(fabs(gy-en)<8.){
+        /* Rolling odometry is more reliable during steady common-mode
+           traverse than during a pivot/slip. Preserve gyro fallback. */
+        double w=(vl*vr>0&&fmin(fabs(vl),fabs(vr))>12.&&fabs(vl-vr)<15.)?.70:.25;
+        rate=(1.-w)*gy+w*en;
+    }
     if(fmax(fabs(vl),fabs(vr))<.35 && fabs(gy)<5.)rate=0.;
     return rate;
 }
@@ -580,7 +585,7 @@ int post_trace_run(int side,double forward,SampleFn sample,StageFn report,
     Trial *c=&trial;memset(c,0,sizeof(*c));
     c->read=sample;c->stage=report;c->side=side;c->forward=forward;c->stall_start=-1;
     c->gyro_rate=gyro_rate;c->gyro_bias=gyro_bias;
-    if((side!=1&&side!=-1)||forward<35||forward>65||!sample||!gyro_rate||!gyro_bias){
+    if((side!=1&&side!=-1)||forward<35||forward>95||!sample||!gyro_rate||!gyro_bias){
         c->r.reason="invalid_config";*out=c->r;return 0;
     }
     if(!step(c,0,0))goto done;
@@ -619,7 +624,7 @@ static double gyro_bias,yaw,t_seconds,previous_fused_rate;
 static bool fused_rate_started;
 static uint32_t last_hrt, post_elapsed_us;
 static int32_t enc0l,enc0r;
-static double forward_mm=55.0;
+static double forward_mm=80.0;
 static PostRunLog post_log;
 static Result last_result;
 static int last_side;
@@ -826,7 +831,7 @@ static bool export_post_log(void){
            COLOR_SENSOR_REFERENCE_HEIGHT_MM, COLOR_SENSOR_FOOTPRINT_MIN_MM,
            COLOR_SENSOR_FOOTPRINT_NOMINAL_MM, COLOR_SENSOR_FOOTPRINT_MAX_MM,
            COLOR_SENSOR_SAMPLE_HZ, COLOR_LINE_WIDTH_MM);
-    post_usb_printf("# STRATEGY,post_v6=fused25,read_offset=api_midpoint,usb_chunk_bytes=32,usb_worker=1\r\n");
+    post_usb_printf("# STRATEGY,post_v9=steady-wheel70-otherwise25,read_offset=api_midpoint,usb_chunk_bytes=32,usb_worker=1\r\n");
     post_usb_printf("# STORAGE,slow_hz=10,slow_total=%lu,slow_stored=%lu,slow_overwritten=%lu,wave_target_hz=100,wave_stored=%lu,wave_dropped=%lu,wave_max_gap_us=%lu,wave_gaps_gt_15ms=%lu,event_stored=%lu,event_dropped=%lu\r\n",
        (unsigned long)post_log.slow_total,(unsigned long)post_log.slow_count,
        (unsigned long)(post_log.slow_total-post_log.slow_count),(unsigned long)post_log.wave_count,
@@ -881,8 +886,8 @@ static void geometry_menu(void){
         hub_display_number((int8_t)forward_mm);
         uint32_t b=buttons();
         if(b&HUB_BUTTON_CENTER){release_buttons();return;}
-        if(b&HUB_BUTTON_LEFT){forward_mm=clip(forward_mm-5,35,65);release_buttons();}
-        if(b&HUB_BUTTON_RIGHT){forward_mm=clip(forward_mm+5,35,65);release_buttons();}
+        if(b&HUB_BUTTON_LEFT){forward_mm=clip(forward_mm-5,35,95);release_buttons();}
+        if(b&HUB_BUTTON_RIGHT){forward_mm=clip(forward_mm+5,35,95);release_buttons();}
         dly_tsk(30000U);
     }
 }
