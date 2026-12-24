@@ -17,16 +17,21 @@ def main():
     a.add_argument('--footprints',nargs='+',type=float,default=[14])
     a.add_argument('--candidate-post',default='post-n')
     a.add_argument('--routes',nargs='+',choices=['L','R'],default=['L','R'])
-    o=a.parse_args();out=o.output.resolve();out.mkdir(parents=True,exist_ok=True)
+    a.add_argument('--phases',nargs='+',type=int,default=[0])
+    o=a.parse_args()
+    if any(not 0<=p<=15 for p in o.phases):a.error('sensor phase must be 0..15')
+    out=o.output.resolve();out.mkdir(parents=True,exist_ok=True)
     model=Model(profile='enhanced',front_extra_mm=5,optical_factor=2,event_sensor=True,area_surface=True)
     base,geo,wp=raster(out,False,model);refs=reference_paths(out)
     refine_optical_surface(base,geo,HERE/'post-line-trace-course.json',out,2,20,False,True)
-    def job(c,exe,profile,route,dist,forward,spot):
-        path=out/c/profile;path.mkdir(parents=True,exist_ok=True)
+    def job(c,exe,profile,route,dist,forward,spot,phase):
+        path=out/c/profile
+        if phase:path=path/f"phase-{phase}"
+        path.mkdir(parents=True,exist_ok=True)
         for file in ('course.ppm','optical_surface.ppm'):
             try:(path/file).symlink_to(out/file)
             except FileExistsError:pass
-        m=replace(model,field_profile=profile)
+        m=replace(model,field_profile=profile,sensor_phase=phase)
         r=run(exe,path,base,geo,wp,refs,route,forward,55,dist,9,0,spot,24,m)
         p=path/(r['case_key']+'.stdout')
         z=np.array([[float(x) for x in l.split(',')[1:]] for l in p.read_text().splitlines() if l.startswith('FIELDTRACE,')])
@@ -34,7 +39,7 @@ def main():
         # The preceding FIELDTRACE is within about 100 ms of detection,
         # or of an early failure. Do not count incomplete front as a success.
         t=float(z[-1,0]/1000) if len(z) else None
-        row=dict(candidate=c,profile=profile,route=route,disturbance=dist,forward=forward,footprint=spot,front_ok=r['first_ok'],
+        row=dict(candidate=c,profile=profile,route=route,disturbance=dist,forward=forward,footprint=spot,sensor_phase=phase,front_ok=r['first_ok'],
                  front_t=t,dist_mm=float(z[-1,1]) if len(z) else None,
                  speed_avg=float(z[:,2].mean()) if len(z) else None,
                  time_above_200_s=float((z[:,2]>200).sum()*.1) if len(z) else None,
@@ -44,6 +49,9 @@ def main():
                  events='-'.join(map(str,r['events'])),markers=r['markers'],lap=r['lap'],
                  branch_tier2='FIELD_BRANCH curvature confirmed tier=2' in (path/(r['case_key']+'.log')).read_text(),
                  branch_rejected='FIELD_BRANCH insufficient curvature' in (path/(r['case_key']+'.log')).read_text(),
+                 cross_truth_ok=r['cross_truth_ok'],
+                 accepted_crossings=len(r['accepted_crossings']),
+                 max_heading_error_deg=max((v['heading_error_deg'] for v in r['accepted_crossings']),default=None),
                  success=r['success'],red_touch_by_detection=r['red_touch_by_detection'],grid_cup_clear=r['grid_cup_clear'],
                  finish_s=re.get('time'),reason=re.get('reason'),nx=re.get('nx'),ny=re.get('ny'),
                  retries=re.get('retries'),margin_mm=r['goal_margin_mm'])
@@ -53,11 +61,12 @@ def main():
         exe={}
         for c in o.candidates:
             w=Path(tmp)/c;w.mkdir()
-            front='baseline' if c=='firmware' else 'front-u' if c=='v3' else c
-            post='baseline' if c=='firmware' else o.candidate_post
+            front,sep,post=c.partition(':')
+            if not sep:post='baseline' if c=='firmware' else o.candidate_post
+            front='baseline' if front=='firmware' else 'front-u' if front=='v3' else front
             exe[c]=compile_host(DEFAULT_APP,DEFAULT_POST,w,0,front,post)
         with concurrent.futures.ThreadPoolExecutor(max_workers=o.jobs) as pool:
-            fs=[pool.submit(job,c,exe[c],p,r,d,f,s) for c in o.candidates for p in o.profiles for r in o.routes for d in o.disturbances for f in o.forwards for s in o.footprints]
+            fs=[pool.submit(job,c,exe[c],p,r,d,f,s,phase) for c in o.candidates for p in o.profiles for r in o.routes for d in o.disturbances for f in o.forwards for s in o.footprints for phase in o.phases]
             rows=[]
             for fu in concurrent.futures.as_completed(fs):
                 rows.append(fu.result())

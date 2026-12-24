@@ -135,10 +135,12 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     source=patch_front(source,front_policy)
     from stability_candidate import patch_front as stable_front, patch_post as stable_post
     from field_candidate import VARIANTS, patch_front as field_front, instrument
-    source=field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
+    from branch_v6 import VARIANTS as BVAR, patch_front as branch_front
+    source=branch_front(source,candidate_front) if candidate_front in BVAR else field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
     source=instrument(source)
     # Override the included post C only within the temporary compiler directory.
-    (work/"Post_Line_Trace_LR.c").write_text(stable_post(post.read_text(),candidate_post))
+    from grid_v6 import VARIANTS as GVAR, patch_post as grid_post, flags as grid_flags
+    (work/"Post_Line_Trace_LR.c").write_text(grid_post(post.read_text(),candidate_post) if candidate_post in GVAR else stable_post(post.read_text(),candidate_post))
     anchor='            const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,'
     assert source.count(anchor)==1,"front handoff anchor changed — review required"
     hook='''            if (armed && !red && imu_estimator.bias_valid) {
@@ -164,7 +166,7 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     host=host.replace('int main(int argc,char **argv){','#include "bridge.c"\nint main(int argc,char **argv){')
     (work/'host.c').write_text(host)
     exe=work/'integrated'
-    extra_flags=['-DSIM_STABLE_TANGENT=1'] if candidate_post=='post-n' else []
+    extra_flags=grid_flags(candidate_post) if candidate_post in GVAR else ['-DSIM_STABLE_TANGENT=1'] if candidate_post=='post-n' else []
     subprocess.run(['cc','-std=c11','-O2','-Werror=implicit-function-declaration',*extra_flags,'-I',str(inc),'-I',str(work),'-I',str(HERE),
                     '-I',str(app),'-I',str(post.parent),str(work/'front.c'),str(work/'host.c'),'-lm','-o',str(exe)],check=True)
     return exe
@@ -444,8 +446,10 @@ def main():
     from field_profiles import PROFILES
     from field_candidate import VARIANTS
     a.add_argument("--field-profile",choices=PROFILES,default="off")
-    a.add_argument("--candidate-front",choices=[*VARIANTS,"baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
-    a.add_argument("--candidate-post",choices=["baseline","post-a","post-b","post-c","post-d","post-e","post-f","post-g","post-h","post-i","post-j","post-k","post-l","post-m","post-n"],default="baseline")
+    from branch_v6 import VARIANTS as BVAR
+    a.add_argument("--candidate-front",choices=[*VARIANTS,*BVAR,"baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
+    from grid_v6 import VARIANTS as GVAR
+    a.add_argument("--candidate-post",choices=[*GVAR,"baseline","post-a","post-b","post-c","post-d","post-e","post-f","post-g","post-h","post-i","post-j","post-k","post-l","post-m","post-n"],default="baseline")
     a.add_argument("--controller-profile",choices=["firmware","stability-v3"],default="firmware",help="stability-v3: opt-in simulation-only front-u/post-n candidate; firmware default keeps current actual C")
     args=a.parse_args()
     if args.controller_profile=="stability-v3":

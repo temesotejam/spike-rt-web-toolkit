@@ -4,7 +4,7 @@ The residual includes true yaw, encoder and gyro errors: test several explanatio
 not a claim that all of it is gyro noise. R is extrapolation until measured.
 """
 
-PROFILES=("off","field-soft","field-observed","field-inverse","field-noise","field-distance","field-branch-slip","field-branch-slip-inverse","field-vibration","field-low-noise")
+PROFILES=("off","field-soft","field-observed","field-inverse","field-noise","field-distance","field-branch-slip","field-branch-slip-inverse","field-vibration","field-low-noise","field-branch-mirror","field-branch-mirror-inverse","field-branch-holdout","field-branch-holdout-inverse","field-chroma-mix")
 def parameters(profile,disturbance,p,route):
     if profile=="off": return {}
     observed=profile!="field-soft"
@@ -19,6 +19,17 @@ def parameters(profile,disturbance,p,route):
     if profile.startswith("field-branch-slip") and route=="R":
         extra={"HOST_FIELD_BRANCH_X":"996","HOST_FIELD_BRANCH_Y":"525",
                "HOST_FIELD_BRANCH_SLIP":".23" if profile=="field-branch-slip" else "-.23"}
+    # Independent mirror and held-out magnitudes/locations; retain original
+    # R scenarios exactly. L patch is mirrored, not a measured failure.
+    if profile.startswith("field-branch-mirror") and route=="L":
+        extra={"HOST_FIELD_BRANCH_X":"62","HOST_FIELD_BRANCH_Y":"525",
+               "HOST_FIELD_BRANCH_SLIP":"-.23" if profile=="field-branch-mirror" else ".23"}
+    if profile.startswith("field-branch-holdout"):
+        sign=1 if route=="R" else -1
+        if profile.endswith("inverse"):sign=-sign
+        extra={"HOST_FIELD_BRANCH_X":"992" if route=="R" else "66",
+               "HOST_FIELD_BRANCH_Y":"514","HOST_FIELD_BRANCH_SLIP":str(sign*.18)}
+    if profile=="field-chroma-mix":extra.update(HOST_COLOR_MIX=".18",HOST_LIGHT_TINT=".75")
     if profile=="field-vibration":extra["HOST_FIELD_GYRO_MOTION_NOISE"]="1"
     if profile=="field-low-noise":extra["HOST_LIGHT_TINT"]=".25"
     return {
