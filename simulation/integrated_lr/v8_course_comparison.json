@@ -1,0 +1,175 @@
+{
+  "reference_length_mm": 10376.698803325584,
+  "complete_encoder_travel_mm": 13341.122269319454,
+  "common_scale": 0.7777980438114155,
+  "runs": {
+    "completed": {
+      "nominal": {
+        "Wheel encoder": {
+          "nearest_mean_mm": 425.64035309879336,
+          "nearest_median_mm": 401.3878121759485,
+          "nearest_p95_mm": 933.2649011531352,
+          "ordered_mean_mm": 791.0751667239415,
+          "ordered_p95_mm": 2214.3789385896007,
+          "last_reference_distance_mm": 9789.563038273614,
+          "end_to_goal_mm": 949.5296773072706
+        },
+        "Gyro": {
+          "nearest_mean_mm": 284.2056463764331,
+          "nearest_median_mm": 224.83201712375626,
+          "nearest_p95_mm": 688.5606532403192,
+          "ordered_mean_mm": 548.3845215670815,
+          "ordered_p95_mm": 1490.0482786355867,
+          "last_reference_distance_mm": 10376.698803325584,
+          "end_to_goal_mm": 257.44486666725624
+        }
+      },
+      "shared_length_scale": {
+        "Wheel encoder": {
+          "nearest_mean_mm": 57.47713884873233,
+          "nearest_median_mm": 52.55309980228017,
+          "nearest_p95_mm": 147.33986130101854,
+          "ordered_mean_mm": 60.98118130167937,
+          "ordered_p95_mm": 147.34094149104197,
+          "last_reference_distance_mm": 10121.563038273614,
+          "end_to_goal_mm": 327.43652794919865
+        },
+        "Gyro": {
+          "nearest_mean_mm": 93.51723000885933,
+          "nearest_median_mm": 66.56189918496213,
+          "nearest_p95_mm": 325.34915985754424,
+          "ordered_mean_mm": 96.10050098766943,
+          "ordered_p95_mm": 325.34915985754424,
+          "last_reference_distance_mm": 10376.698803325584,
+          "end_to_goal_mm": 636.9221009059773
+        }
+      },
+      "straight_heading": {
+        "first_straight": {
+          "expected_relative_deg": 0,
+          "samples": 151,
+          "data": {
+            "Wheel encoder": {
+              "median_deg": 2.6999999999999886,
+              "median_abs_error_deg": 2.6999999999999886,
+              "p90_abs_error_deg": 3.9000000000000057
+            },
+            "Gyro": {
+              "median_deg": -0.9000000000000057,
+              "median_abs_error_deg": 1.0999999999999943,
+              "p90_abs_error_deg": 3.5999999999999943
+            }
+          }
+        },
+        "mid_straight": {
+          "expected_relative_deg": -90,
+          "samples": 62,
+          "data": {
+            "Wheel encoder": {
+              "median_deg": -83.69999999999999,
+              "median_abs_error_deg": 6.300000000000011,
+              "p90_abs_error_deg": 8.199999999999989
+            },
+            "Gyro": {
+              "median_deg": -97.55,
+              "median_abs_error_deg": 7.549999999999997,
+              "p90_abs_error_deg": 12.089999999999995
+            }
+          }
+        },
+        "final_straight": {
+          "expected_relative_deg": -180,
+          "samples": 67,
+          "data": {
+            "Wheel encoder": {
+              "median_deg": -171.4,
+              "median_abs_error_deg": 8.599999999999994,
+              "p90_abs_error_deg": 14.219999999999999
+            },
+            "Gyro": {
+              "median_deg": -209.7,
+              "median_abs_error_deg": 29.69999999999999,
+              "p90_abs_error_deg": 35.500000000000014
+            }
+          }
+        }
+      }
+    },
+    "partial": {
+      "nominal": {
+        "Wheel encoder": {
+          "nearest_mean_mm": 304.29068418900977,
+          "nearest_median_mm": 41.435894073315026,
+          "nearest_p95_mm": 738.8406194942008,
+          "ordered_mean_mm": 304.2911848677216,
+          "ordered_p95_mm": 738.8406194942008,
+          "last_reference_distance_mm": 3751.827506443534,
+          "end_to_goal_mm": 2335.6837914072835
+        },
+        "Gyro": {
+          "nearest_mean_mm": 300.9703519042087,
+          "nearest_median_mm": 53.95448387386695,
+          "nearest_p95_mm": 732.6868024798547,
+          "ordered_mean_mm": 300.97077617158874,
+          "ordered_p95_mm": 732.6868024798547,
+          "last_reference_distance_mm": 8605.733454726824,
+          "end_to_goal_mm": 2290.785671124455
+        }
+      },
+      "shared_length_scale": {
+        "Wheel encoder": {
+          "nearest_mean_mm": 24.492220147714328,
+          "nearest_median_mm": 25.851945728140887,
+          "nearest_p95_mm": 40.96208558782243,
+          "ordered_mean_mm": 24.492220147714328,
+          "ordered_p95_mm": 40.96208558782243,
+          "last_reference_distance_mm": 3443.903894153793,
+          "end_to_goal_mm": 1717.3559077964749
+        },
+        "Gyro": {
+          "nearest_mean_mm": 28.066073294574252,
+          "nearest_median_mm": 28.549898109664674,
+          "nearest_p95_mm": 59.848312143579655,
+          "ordered_mean_mm": 28.333895595128133,
+          "ordered_p95_mm": 59.848312143579655,
+          "last_reference_distance_mm": 8281.751953301246,
+          "end_to_goal_mm": 1676.9402839289783
+        }
+      },
+      "straight_heading": {
+        "first_straight": {
+          "expected_relative_deg": 0,
+          "samples": 140,
+          "data": {
+            "Wheel encoder": {
+              "median_deg": -0.30000000000001137,
+              "median_abs_error_deg": 1.1999999999999886,
+              "p90_abs_error_deg": 3.3000000000000114
+            },
+            "Gyro": {
+              "median_deg": -1.4500000000000028,
+              "median_abs_error_deg": 1.6999999999999886,
+              "p90_abs_error_deg": 4.010000000000001
+            }
+          }
+        },
+        "mid_straight": {
+          "expected_relative_deg": -90,
+          "samples": 64,
+          "data": {
+            "Wheel encoder": {
+              "median_deg": -91.60000000000002,
+              "median_abs_error_deg": 1.6000000000000227,
+              "p90_abs_error_deg": 2.1999999999999886
+            },
+            "Gyro": {
+              "median_deg": -93.55,
+              "median_abs_error_deg": 3.549999999999997,
+              "p90_abs_error_deg": 4.099999999999994
+            }
+          }
+        }
+      }
+    }
+  }
+}

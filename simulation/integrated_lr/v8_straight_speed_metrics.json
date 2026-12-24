@@ -1,0 +1,47 @@
+{
+  "lap-final-center:baseline": {
+    "final": {
+      "samples": 30.5,
+      "speed_mm_s": 108.37611885894364,
+      "cmd_delta_dps_per_100ms": 35.09468837729753,
+      "actual_speed_delta_mm_s_per_100ms": 9.374031262849098
+    },
+    "first": {
+      "samples": 71.0625,
+      "speed_mm_s": 105.47433090161263,
+      "cmd_delta_dps_per_100ms": 27.90511698640757,
+      "actual_speed_delta_mm_s_per_100ms": 8.212206133475087
+    },
+    "middle": {
+      "samples": 37.5,
+      "speed_mm_s": 101.59391609445737,
+      "cmd_delta_dps_per_100ms": 32.184169319695634,
+      "actual_speed_delta_mm_s_per_100ms": 9.54677252294588
+    }
+  },
+  "gain-c:baseline": {
+    "final": {
+      "samples": 29.5625,
+      "speed_mm_s": 116.05554411046614,
+      "cmd_delta_dps_per_100ms": 10.459630977667663,
+      "actual_speed_delta_mm_s_per_100ms": 6.746403046425193
+    },
+    "first": {
+      "samples": 53.5625,
+      "speed_mm_s": 140.20638436939785,
+      "cmd_delta_dps_per_100ms": 10.038393453118097,
+      "actual_speed_delta_mm_s_per_100ms": 6.568776143014873
+    },
+    "middle": {
+      "samples": 35.0625,
+      "speed_mm_s": 110.58647457251315,
+      "cmd_delta_dps_per_100ms": 13.44228034077166,
+      "actual_speed_delta_mm_s_per_100ms": 7.710124289655697
+    }
+  },
+  "gain_switch_counts": {
+    "min": 9,
+    "max": 13,
+    "mean": 10.75
+  }
+}

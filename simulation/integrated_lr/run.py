@@ -137,7 +137,10 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     from field_candidate import VARIANTS, patch_front as field_front, instrument
     from branch_v6 import VARIANTS as BVAR, patch_front as branch_front
     from lap_v7 import VARIANTS as LVAR, patch_front as lap_front
-    source=lap_front(source,candidate_front) if candidate_front in LVAR else branch_front(source,candidate_front) if candidate_front in BVAR else field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
+    from yaw_v8 import VARIANTS as YVAR, patch_front as yaw_front
+    from landmark_v8 import VARIANTS as AVAR, patch_front as anchor_front
+    from gain_v8 import VARIANTS as GAINVAR, patch_front as gain_front
+    source=gain_front(source,candidate_front) if candidate_front in GAINVAR else anchor_front(source,candidate_front) if candidate_front in AVAR else yaw_front(source,candidate_front) if candidate_front in YVAR else lap_front(source,candidate_front) if candidate_front in LVAR else branch_front(source,candidate_front) if candidate_front in BVAR else field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
     source=instrument(source)
     # Override the included post C only within the temporary compiler directory.
     from grid_v6 import VARIANTS as GVAR, patch_post as grid_post, flags as grid_flags
@@ -162,6 +165,15 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
                     (adaptive_white_right-adaptive_black_right >= .5f*(saved_calibration.white_right-saved_calibration.black_right))?adaptive_black_right:saved_calibration.black_right);
             }
 '''
+    if candidate_front in (*YVAR,*AVAR,*GAINVAR) and candidate_front.endswith('handoff'):
+        hook=hook.replace('imu_estimator.yaw_deg','(imu_estimator.yaw_deg-yaw_observer.g_off)')
+        hook=hook.replace('imu_estimator.z_bias_dps,','(imu_estimator.z_bias_dps+yaw_observer.g_bias),')
+    if candidate_front=="gain-c-fused":
+        # The post controller uses relative yaw. Transfer the same wheel-primary
+        # estimate used for the recent front tangent, not an inconsistent raw
+        # accumulated gyro heading. Retain its stationary gyro re-calibration.
+        hook=hook.replace('imu_estimator.yaw_deg','(route_heading.yaw_deg+dt*route_heading.rate_dps)')
+        hook=hook.replace('imu_estimator.z_bias_dps,','(imu_estimator.z_bias_dps+yaw_observer.g_bias),')
     (work/'front.c').write_text(source.replace(anchor,hook+anchor))
     host=(HERE/'host_spike_lr_optical.c').read_text()
     host=host.replace('int main(int argc,char **argv){','#include "bridge.c"\nint main(int argc,char **argv){')
@@ -449,7 +461,10 @@ def main():
     a.add_argument("--field-profile",choices=PROFILES,default="off")
     from branch_v6 import VARIANTS as BVAR
     from lap_v7 import VARIANTS as LVAR
-    a.add_argument("--candidate-front",choices=[*VARIANTS,*BVAR,*LVAR,"baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
+    from yaw_v8 import VARIANTS as YVAR
+    from landmark_v8 import VARIANTS as AVAR
+    from gain_v8 import VARIANTS as GAINVAR
+    a.add_argument("--candidate-front",choices=[*VARIANTS,*BVAR,*LVAR,*YVAR,*AVAR,*GAINVAR,"baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
     from grid_v6 import VARIANTS as GVAR
     a.add_argument("--candidate-post",choices=[*GVAR,"baseline","post-a","post-b","post-c","post-d","post-e","post-f","post-g","post-h","post-i","post-j","post-k","post-l","post-m","post-n"],default="baseline")
     a.add_argument("--controller-profile",choices=["firmware","stability-v3"],default="firmware",help="stability-v3: opt-in simulation-only front-u/post-n candidate; firmware default keeps current actual C")
