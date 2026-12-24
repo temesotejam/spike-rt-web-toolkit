@@ -799,7 +799,7 @@ static bool post_usb_printf(const char *format,...){
     va_list args;va_start(args,format);
     int len=vsnprintf(post_csv_buffer,sizeof post_csv_buffer,format,args);
     va_end(args);
-    if(len<0||(size_t)len>=sizeof post_csv_buffer){post_csv_ok=false;return false;}
+    if(len<0||(size_t)len>=sizeof post_csv_buffer){post_csv_ok=false;usb_export_error=USB_E_FORMAT;return false;}
     for(size_t sent=0;sent<(size_t)len;){
         size_t chunk=(size_t)len-sent;if(chunk>USB_EXPORT_CHUNK)chunk=USB_EXPORT_CHUNK;
         ER_UINT n=usb_export_write(post_csv_buffer+sent,(uint_t)chunk,cancelled);
@@ -811,12 +811,14 @@ static bool post_usb_printf(const char *format,...){
 }
 static bool post_export_continue(unsigned row){
     if(row%10u==0)dly_tsk(20000U);
-    return post_csv_ok&&!cancelled();
+    if(cancelled()){usb_export_error=USB_E_CANCEL;return false;}
+    return post_csv_ok;
 }
 static bool export_post_log(void){
     brake();
-    if(!post_log.valid){syslog(LOG_NOTICE,"POST: no stored run");return false;}
+    if(!post_log.valid){usb_export_error=USB_E_NONE;syslog(LOG_NOTICE,"POST: no stored run");return false;}
     post_csv_ok=true;hub_display_char('D');
+    if(!usb_export_begin(cancelled)){post_csv_ok=false;return false;}
     if(!post_usb_printf("\r\n# POST_LINE_TRACE_LR_EXPORT,1\r\n"
        "# RUN,course=%c,reason=%s,X=%d,Y=%d,retries=%d,duration_us=%lu,time_offset_us=%lu\r\n",
        last_side==1?'L':'R',last_result.reason,last_result.x,last_result.y,last_result.retries,
@@ -831,7 +833,7 @@ static bool export_post_log(void){
            COLOR_SENSOR_REFERENCE_HEIGHT_MM, COLOR_SENSOR_FOOTPRINT_MIN_MM,
            COLOR_SENSOR_FOOTPRINT_NOMINAL_MM, COLOR_SENSOR_FOOTPRINT_MAX_MM,
            COLOR_SENSOR_SAMPLE_HZ, COLOR_LINE_WIDTH_MM);
-    post_usb_printf("# STRATEGY,post_v9=steady-wheel70-otherwise25,read_offset=api_midpoint,usb_chunk_bytes=32,usb_worker=1\r\n");
+    post_usb_printf("# STRATEGY,post_v9=steady-wheel70-otherwise25,read_offset=api_midpoint,usb_chunk_bytes=32,usb_worker=1,usb_drain=1\r\n");
     post_usb_printf("# STORAGE,slow_hz=10,slow_total=%lu,slow_stored=%lu,slow_overwritten=%lu,wave_target_hz=100,wave_stored=%lu,wave_dropped=%lu,wave_max_gap_us=%lu,wave_gaps_gt_15ms=%lu,event_stored=%lu,event_dropped=%lu\r\n",
        (unsigned long)post_log.slow_total,(unsigned long)post_log.slow_count,
        (unsigned long)(post_log.slow_total-post_log.slow_count),(unsigned long)post_log.wave_count,
@@ -874,7 +876,7 @@ static bool export_post_log(void){
     }
     post_usb_printf("POST_EVENTS_END\r\n");
     }
-    return post_usb_printf("POST_EXPORT_END\r\n");
+    return post_usb_printf("POST_EXPORT_END\r\n") && usb_export_drain(cancelled);
 interrupted:
     if(post_csv_ok)post_usb_printf("\r\n# POST_EXPORT_ABORTED\r\n");
     return false;
@@ -929,6 +931,7 @@ void main_task(intptr_t exinf){
                 if(!export_confirmed)continue;
                 bool ok=export_post_log();
                 hub_display_char(ok?'O':'E');dly_tsk(700000U);
+                if(!ok){hub_display_number((int8_t)usb_export_error);dly_tsk(1200000U);}
                 release_buttons();continue;
             }
             if(selection==3){geometry_menu();continue;}

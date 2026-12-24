@@ -28,45 +28,48 @@ export class SpikeSerialConnection {
   }
 
   async open() {
-    await this.port.open({ baudRate: SPIKE_RT_SERIAL_BAUD_RATE });
+    await this.port.open({ baudRate: SPIKE_RT_SERIAL_BAUD_RATE, bufferSize: 65536 });
     this.readTask = this.readLoop();
     return this;
   }
 
   async readLoop() {
+    // A recoverable Web Serial stream error can replace the readable stream.
+    // Release the old reader and keep draining; only close on disconnection or
+    // bounded repeated immediate failures. The capture remains in the UI.
+    let consecutiveErrors = 0;
     try {
-      if (!this.port.readable) {
-        throw new Error("USBシリアルの受信ストリームを開けませんでした。");
-      }
-
-      this.reader = this.port.readable.getReader();
-      while (!this.closed) {
-        const { value, done } = await this.reader.read();
-        if (done) break;
-        if (value?.byteLength) {
-          const text = this.decoder.decode(value, { stream: true });
-          if (text) this.onData(text);
+      while (!this.closed && this.port.readable) {
+        try {
+          this.reader = this.port.readable.getReader();
+          while (!this.closed) {
+            const { value, done } = await this.reader.read();
+            if (done) return;
+            if (value?.byteLength) {
+              consecutiveErrors = 0;
+              const text = this.decoder.decode(value, { stream: true });
+              if (text) this.onData(text);
+            }
+          }
+        } catch (error) {
+          if (this.closed) break;
+          this.onError(error);
+          if (++consecutiveErrors >= 3) break;
+        } finally {
+          if (this.reader) {
+            try { this.reader.releaseLock(); } catch {}
+            this.reader = null;
+          }
         }
-      }
-    } catch (error) {
-      if (!this.closed) {
-        this.onError(error);
       }
     } finally {
       const tail = this.decoder.decode();
       if (tail) this.onData(tail);
-
-      if (this.reader) {
-        try {
-          this.reader.releaseLock();
-        } catch {
-          // The port may already have disappeared from the system.
-        }
-        this.reader = null;
-      }
-
       if (!this.closed) {
         this.closed = true;
+        // Without closing here the UI may permit a reconnect while the old
+        // port remains open after an error.
+        try { await this.port.close(); } catch {}
         this.onDisconnect();
       }
     }

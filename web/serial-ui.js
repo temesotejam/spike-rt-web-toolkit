@@ -77,7 +77,7 @@ function appendSerialData(text) {
   incomingSerialText += text.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
   /* Avoid rebuilding a large DOM text node for every short USB packet. */
   if (serialFlushTimer === null) {
-    serialFlushTimer = setTimeout(flushSerialDisplay, 60);
+    serialFlushTimer = setTimeout(flushSerialDisplay, 250);
   }
 }
 

@@ -37,7 +37,13 @@ int main(void){
     }
     fail_at=4096;assert(!export_latest_data(&force));assert(!csv_write_ok);
     assert(run_log_count==629);
-    assert(export_resume_page==1);
+    assert(export_resume_page==1 && export_resume_valid && export_resume_row>0 && export_resume_row<100);
+    uint32_t restart=export_resume_row;
+    fail_at=0;used=0;export_selected_page=UINT32_MAX;
+    assert(!export_latest_data(&force));assert(csv_write_ok);
+    char header[120];snprintf(header,sizeof header,"# EXPORT_RANGE,start_row=%lu,end_row_exclusive=%lu,total=629",
+        (unsigned long)restart,(unsigned long)(restart+100));
+    assert(strstr(capture,header));assert(export_resume_row==restart+100);
     fail_at=0;used=0;export_selected_page=4;
     assert(!export_latest_data(&force));assert(csv_write_ok);
     assert(strstr(capture,"# EXPORT_RANGE,start_row=300,end_row_exclusive=400,total=629"));

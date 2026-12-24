@@ -783,6 +783,9 @@ static run_log_record_t run_log[RUN_LOG_CAPACITY];
 static uint32_t run_log_count = 0;
 /* 0 = all, 1..N = 100-row pages. Retained after USB failure. */
 static unsigned export_resume_page;
+/* Resume at the first possibly incomplete row. Keep all samples in RAM. */
+static uint32_t export_resume_row;
+static bool export_resume_valid;
 #define EXPORT_PAGE_ROWS 100U
 static uint32_t run_log_write_index = 0;
 static uint32_t run_log_total_samples = 0;
@@ -829,7 +832,7 @@ static int16_t log_i16(float value)
 static void clear_latest_run_log(void)
 {
     run_log_count = 0;
-    export_resume_page = 0;
+    export_resume_page = 0; export_resume_row=0; export_resume_valid=false;
     run_log_write_index = 0;
     run_log_total_samples = 0;
     run_log_overwritten = 0;
@@ -988,7 +991,7 @@ static bool usb_printf(const char *format, ...)
     va_end(args);
 
     if (length < 0 || (size_t)length >= sizeof(csv_format_buffer)) {
-        csv_write_ok = false;
+        csv_write_ok = false;usb_export_error=USB_E_FORMAT;
         return false;
     }
 
@@ -1014,7 +1017,7 @@ static bool usb_printf(const char *format, ...)
 static bool export_pause(force_press_state_t *state, pup_device_t *sensor)
 {
     (void)state;(void)sensor;
-    if(export_cancelled())csv_write_ok=false;
+    if(export_cancelled()){csv_write_ok=false;usb_export_error=USB_E_CANCEL;}
     return false; /* USB cancel always returns to menu, never exits the app. */
 }
 
@@ -1024,11 +1027,14 @@ static bool export_latest_data(pup_device_t *sensor)
     export_force=sensor;
     csv_write_ok = true;
     const uint32_t total=latest_run_valid?run_log_count:0U;
-    uint32_t begin=export_selected_page?(export_selected_page-1U)*EXPORT_PAGE_ROWS:0U;
+    const bool resume=export_selected_page==UINT32_MAX;
+    uint32_t begin=resume?export_resume_row:export_selected_page?(export_selected_page-1U)*EXPORT_PAGE_ROWS:0U;
     if(begin>total)begin=total;
     uint32_t end=export_selected_page?begin+EXPORT_PAGE_ROWS:total;
     if(end>total)end=total;
     export_resume_page=begin/EXPORT_PAGE_ROWS+1U;
+    export_resume_row=begin;export_resume_valid=begin<total;
+    if(!usb_export_begin(export_cancelled)){csv_write_ok=false;return false;}
     usb_printf("\r\n# PID_LINE_TRACER_V2_EXPORT,9\r\n");
     usb_printf("# IMU,valid=%u,gyro_unit=deg_per_s_x10,accel_unit=mm_per_s2,axes=hub_xyz\r\n",
                imu_available ? 1U : 0U);
@@ -1068,7 +1074,7 @@ static bool export_latest_data(pup_device_t *sensor)
            (long)latest_run_error_left, (long)latest_run_error_right,
            (unsigned long)latest_force_press_duration_ms);
     usb_printf("# CONTROL,FEEDBACK_ONLY,log_nominal_hz=10,capacity=1800\r\n");
-    usb_printf("# STRATEGY,field_v10=edge-align-soft,usb_chunk_bytes=32,usb_worker=1\r\n");
+    usb_printf("# STRATEGY,field_v10=edge-align-soft,usb_chunk_bytes=32,usb_worker=1,usb_drain=1,usb_resume_row=1\r\n");
     usb_printf("# GAIN_SCHEDULE,straight=850/55/55,final_straight=1000/75/80,large_arc=1500/80/100,turn_cross=1600/80/100,small_arc=1500/70/90,scale=1000,forward_mm=80\r\n");
     usb_printf("# POWER_DIAGNOSTIC,log_hz=10,export=after_run,voltage_unit=mV,current_unit=mA,zero_voltage=unavailable,zero_current=idle_or_unavailable\r\n");
     usb_printf("# BOUNDARY,%s\r\n", latest_right_boundary ? "RIGHT" : "LEFT");
@@ -1093,6 +1099,7 @@ static bool export_latest_data(pup_device_t *sensor)
         uint32_t oldest = run_log_count == RUN_LOG_CAPACITY ? run_log_write_index : 0U;
         for (uint32_t i = begin; i < end; ++i) {
             export_resume_page=i/EXPORT_PAGE_ROWS+1U;
+            export_resume_row=i;
             const run_log_record_t *r = &run_log[(oldest + i) % RUN_LOG_CAPACITY];
             const pup_color_rgb_t rgb_left = {
                 r->rgb_left_r, r->rgb_left_g, r->rgb_left_b
@@ -1179,6 +1186,11 @@ static bool export_latest_data(pup_device_t *sensor)
                 return false;
             }
             if (export_pause(&press, sensor)) return true;
+            if(!csv_write_ok)return false;
+            /* A complete row must drain before advancing the restart point.
+             * USB CDC does not provide an application-level host ACK. */
+            if(!usb_export_drain(export_cancelled)){csv_write_ok=false;return false;}
+            if(i+1U<total)export_resume_row=i+1U;
             /* 10 rows per burst; yield for USB and the host receiver. */
             if ((i + 1U) % 10U == 0U) {
                 dly_tsk(20000U);
@@ -1200,7 +1212,9 @@ static bool export_latest_data(pup_device_t *sensor)
         hub_display_char('E');
         return false;
     }
+    if(!usb_export_drain(export_cancelled)){csv_write_ok=false;return false;}
     export_resume_page=end<total?end/EXPORT_PAGE_ROWS+1U:0U;
+    export_resume_row=end;export_resume_valid=end<total;
     return false;
 }
 
@@ -2505,20 +2519,21 @@ void Main(intptr_t exinf)
         if (selected == MODE_EXPORT_DATA) {
             wait_hub_buttons_released();
             hub_display_char('D');
-            /* A = whole run; 1..18 = 100-row ranges. After a failure,
-             * default to the page containing the last attempted full row.
-             * Explicit left/right selection can always return to A. */
+            /* A = whole run; 1..18 = 100-row ranges; R = resume from
+             * first possibly incomplete row (up to 100 records). */
             unsigned pages=(run_log_count+EXPORT_PAGE_ROWS-1U)/EXPORT_PAGE_ROWS;
-            unsigned page=export_resume_page<=pages?export_resume_page:0U;
+            unsigned page=export_resume_valid?pages+1U:0U;
+            unsigned choices=pages+(export_resume_valid?1U:0U);
             bool select_ok=false;
             for(;;){
                 if(page==0)hub_display_char('A');
+                else if(page>pages)hub_display_char('R');
                 else hub_display_number((int8_t)page);
                 uint32_t bits=0;
                 if(read_hub_buttons(&bits) && bits){
                     if(bits&HUB_BUTTON_CENTER){select_ok=true;break;}
-                    if(bits&HUB_BUTTON_LEFT)page=page? page-1U:pages;
-                    else if(bits&HUB_BUTTON_RIGHT)page=page==pages?0U:page+1U;
+                    if(bits&HUB_BUTTON_LEFT)page=page? page-1U:choices;
+                    else if(bits&HUB_BUTTON_RIGHT)page=page==choices?0U:page+1U;
                     wait_hub_buttons_released();
                 }
                 if(pup_force_sensor_touched(start_stop_sensor))break;
@@ -2526,11 +2541,12 @@ void Main(intptr_t exinf)
             }
             wait_hub_buttons_released();
             if(!select_ok)continue;
-            export_selected_page=page;
+            export_selected_page=page>pages?UINT32_MAX:page;
             hub_display_char('D');
             (void)export_latest_data(start_stop_sensor);
             hub_display_char(csv_write_ok?'O':'E');
             dly_tsk(500000);
+            if(!csv_write_ok){hub_display_number((int8_t)usb_export_error);dly_tsk(1200000);}
             wait_hub_buttons_released();
             continue;
         }

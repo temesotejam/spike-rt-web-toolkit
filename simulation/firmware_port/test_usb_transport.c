@@ -11,7 +11,8 @@ typedef struct {uint_t reacnt,wricnt;} T_SERIAL_RPOR;
 #define USB_EXPORT_TASK 11
 #define USB_EXPORT_TEST_REAL 1
 static uint32_t now;
-static bool pending, blocked, sticky, full, cancel_flag;
+static bool pending, blocked, sticky, full, cancel_flag, port_error;
+static uint32_t drain_at;
 static unsigned releases, actual_writes;
 static uint32_t cancel_at;
 static ER_UINT serial_wri_dat(int port,const char *p,uint_t len);
@@ -25,7 +26,7 @@ static void ext_tsk(void);
 static ER_UINT serial_wri_dat(int port,const char *p,uint_t len){
     assert(port==2 && len<=32 && p[0]=='x');actual_writes++;return (ER_UINT)(len>7?7:len);
 }
-static int serial_ref_por(int port,T_SERIAL_RPOR *out){assert(port==2);out->wricnt=full?256:10;return E_OK;}
+static int serial_ref_por(int port,T_SERIAL_RPOR *out){assert(port==2);if(port_error)return -1;out->wricnt=full&&(!drain_at||now<drain_at)?256:0;return E_OK;}
 static int act_tsk(int id){assert(id==USB_EXPORT_TASK && !pending);pending=true;return E_OK;}
 static int rel_wai(int id){
     assert(id==USB_EXPORT_TASK);++releases;
@@ -43,10 +44,11 @@ static void ext_tsk(void){}
 static bool cancel(void){return cancel_flag;}
 int main(void){
     char data[32]="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
-    assert(usb_export_write(data,31,cancel)==7);assert(actual_writes==1);
+    assert(usb_export_begin(cancel));assert(usb_export_write(data,31,cancel)==7);assert(actual_writes==1);
+    full=true;drain_at=now+3000000U;assert(usb_export_write(data,31,cancel)==7);assert(now>=drain_at);drain_at=0;full=false;
     uint32_t t=now;full=true;
     assert(usb_export_write(data,31,cancel)<0);
-    assert(now-t<=USB_EXPORT_TIMEOUT_US+USB_EXPORT_POLL_US && !usb_worker_busy && !pending);
+    assert(now-t<=USB_EXPORT_TIMEOUT_US+USB_EXPORT_POLL_US && !usb_worker_busy && !pending && usb_export_error==USB_E_QUEUE);
     full=false;blocked=true;t=now;
     assert(usb_export_write(data,31,cancel)<0);
     assert(now-t<=USB_EXPORT_TIMEOUT_US+USB_EXPORT_RECOVER_POLLS*USB_EXPORT_POLL_US);
@@ -58,7 +60,11 @@ int main(void){
     cancel_flag=false;cancel_at=0;t=now;
     assert(usb_export_write("different",9,cancel)<0 && now==t && usb_worker_buffer[0]=='x');
     /* Later recovery: the stale private chunk may finish, but it cannot corrupt a retry. */
-    sticky=false;blocked=false;dly_tsk(10000);
-    assert(!usb_worker_busy && usb_export_write(data,31,cancel)==7);
+    assert(!usb_export_begin(cancel) && usb_export_error==USB_E_WORKER);
+    sticky=false;blocked=false;
+    assert(usb_export_begin(cancel) && !usb_worker_busy && usb_export_write(data,31,cancel)==7);
+    port_error=true;assert(!usb_export_begin(cancel) && usb_export_error==USB_E_PORT);port_error=false;
+    full=true;assert(!usb_export_drain(cancel) && usb_export_error==USB_E_QUEUE);full=false;
+    assert(usb_export_begin(cancel));
     puts("bounded USB transport: short write, full queue, blocked worker, cancellation, quarantine, retry PASS");
 }
