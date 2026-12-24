@@ -8,6 +8,8 @@ from fidelity_v4 import refine_optical_surface
 
 def main():
     a=argparse.ArgumentParser()
+    a.add_argument('--app',type=Path,default=DEFAULT_APP)
+    a.add_argument('--post',type=Path,default=DEFAULT_POST)
     a.add_argument('--output',type=Path,required=True)
     a.add_argument('--jobs',type=int,default=6)
     a.add_argument('--profiles',nargs='+',default=['off','field-soft','field-observed','field-inverse','field-noise','field-distance'])
@@ -68,7 +70,7 @@ def main():
             front,sep,post=c.partition(':')
             if not sep:post='baseline' if c=='firmware' else o.candidate_post
             front='baseline' if front=='firmware' else 'front-u' if front=='v3' else front
-            exe[c]=compile_host(DEFAULT_APP,DEFAULT_POST,w,0,front,post)
+            exe[c]=compile_host(o.app.resolve(),o.post.resolve(),w,0,front,post)
         with concurrent.futures.ThreadPoolExecutor(max_workers=o.jobs) as pool:
             fs=[pool.submit(job,c,exe[c],p,r,d,f,s,phase) for c in o.candidates for p in o.profiles for r in o.routes for d in o.disturbances for f in o.forwards for s in o.footprints for phase in o.phases]
             rows=[]

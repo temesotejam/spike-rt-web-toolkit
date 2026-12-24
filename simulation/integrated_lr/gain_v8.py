@@ -2,7 +2,7 @@
 A short blend and dwell prevent kicks. No momentary curvature->gain scaling.
 All prior branch/recovery/speed caps remain in force."""
 from landmark_v8 import patch_front as landmark_front
-VARIANTS=("gain-a","gain-b","gain-c","gain-b-slow","gain-b-handoff","gain-c-handoff","gain-c-fused")
+VARIANTS=("gain-a","gain-b","gain-c","gain-b-slow","gain-b-handoff","gain-c-handoff","gain-c-fused","gain-c-fused-straight")
 def patch_front(s,name):
     assert name in VARIANTS
     s=landmark_front(s,"landmark-adapt-cruise-slow" if name.endswith("slow") else "landmark-adapt-cruise")
@@ -64,4 +64,10 @@ def patch_front(s,name):
     edit('const float pid_steering = p_term + KI * integral + d_term;','const float pid_steering = p_term + gain_ki * integral + d_term;')
     edit('motion_state, p_term, KI * integral, d_term, actual_dt_us, recovery,','motion_state, p_term, gain_ki * integral, d_term, actual_dt_us, recovery,')
     edit('(long)(KI * integral * 10.0f)','(long)(gain_ki * integral * 10.0f)')
+    if name=="gain-c-fused-straight":
+        edit("if(cr<260 || cr>1450)cz=0;","if(cr<260 || cr>1540)cz=0;")
+        edit("cz==1?1450.f:cz==2?730.f:600.f","cz==1?1540.f:cz==2?730.f:600.f")
+        # Only the first straight has the extra speed headroom. Later sections unchanged.
+        edit("target=fminf(165.f+(245.0f-165.f)*ramp, fminf(245.0f,285.f*mean/fmaxf(1,hi)));",
+             "float cruise_cap=cz==1?260.f:245.f;target=fminf(165.f+(cruise_cap-165.f)*ramp,fminf(cruise_cap,285.f*mean/fmaxf(1,hi)));")
     return s

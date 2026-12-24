@@ -140,11 +140,12 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     from yaw_v8 import VARIANTS as YVAR, patch_front as yaw_front
     from landmark_v8 import VARIANTS as AVAR, patch_front as anchor_front
     from gain_v8 import VARIANTS as GAINVAR, patch_front as gain_front
-    source=gain_front(source,candidate_front) if candidate_front in GAINVAR else anchor_front(source,candidate_front) if candidate_front in AVAR else yaw_front(source,candidate_front) if candidate_front in YVAR else lap_front(source,candidate_front) if candidate_front in LVAR else branch_front(source,candidate_front) if candidate_front in BVAR else field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
+    source=source if candidate_front=="ported-v9-fused" else gain_front(source,candidate_front) if candidate_front in GAINVAR else anchor_front(source,candidate_front) if candidate_front in AVAR else yaw_front(source,candidate_front) if candidate_front in YVAR else lap_front(source,candidate_front) if candidate_front in LVAR else branch_front(source,candidate_front) if candidate_front in BVAR else field_front(source,candidate_front) if candidate_front in VARIANTS else stable_front(source,candidate_front)
     source=instrument(source)
     # Override the included post C only within the temporary compiler directory.
     from grid_v6 import VARIANTS as GVAR, patch_post as grid_post, flags as grid_flags
-    (work/"Post_Line_Trace_LR.c").write_text(grid_post(post.read_text(),candidate_post) if candidate_post in GVAR else stable_post(post.read_text(),candidate_post))
+    from grid_v9 import VARIANTS as G9VAR, patch_post as grid9_post
+    (work/"Post_Line_Trace_LR.c").write_text(grid9_post(post.read_text(),candidate_post) if candidate_post in G9VAR else grid_post(post.read_text(),candidate_post) if candidate_post in GVAR else stable_post(post.read_text(),candidate_post))
     anchor='            const field_goal_status_t goal = field_goal_update(&field_goal, armed, red,'
     assert source.count(anchor)==1,"front handoff anchor changed — review required"
     hook='''            if (armed && !red && imu_estimator.bias_valid) {
@@ -168,7 +169,7 @@ def compile_host(app,post,work,front_policy=0,candidate_front="baseline",candida
     if candidate_front in (*YVAR,*AVAR,*GAINVAR) and candidate_front.endswith('handoff'):
         hook=hook.replace('imu_estimator.yaw_deg','(imu_estimator.yaw_deg-yaw_observer.g_off)')
         hook=hook.replace('imu_estimator.z_bias_dps,','(imu_estimator.z_bias_dps+yaw_observer.g_bias),')
-    if candidate_front=="gain-c-fused":
+    if candidate_front in ("gain-c-fused","gain-c-fused-straight","ported-v9-fused"):
         # The post controller uses relative yaw. Transfer the same wheel-primary
         # estimate used for the recent front tangent, not an inconsistent raw
         # accumulated gyro heading. Retain its stationary gyro re-calibration.
@@ -466,7 +467,8 @@ def main():
     from gain_v8 import VARIANTS as GAINVAR
     a.add_argument("--candidate-front",choices=[*VARIANTS,*BVAR,*LVAR,*YVAR,*AVAR,*GAINVAR,"baseline","gate","front-a","front-b","front-c","front-d","front-e","front-f","front-g","front-h","front-i","front-j","front-k","front-l","front-m","front-n","front-o","front-p","front-q","front-s","front-t","front-u","front-v","front-w","front-x","front-y"],default="baseline")
     from grid_v6 import VARIANTS as GVAR
-    a.add_argument("--candidate-post",choices=[*GVAR,"baseline","post-a","post-b","post-c","post-d","post-e","post-f","post-g","post-h","post-i","post-j","post-k","post-l","post-m","post-n"],default="baseline")
+    from grid_v9 import VARIANTS as G9VAR
+    a.add_argument("--candidate-post",choices=[*GVAR,*G9VAR,"baseline","post-a","post-b","post-c","post-d","post-e","post-f","post-g","post-h","post-i","post-j","post-k","post-l","post-m","post-n"],default="baseline")
     a.add_argument("--controller-profile",choices=["firmware","stability-v3"],default="firmware",help="stability-v3: opt-in simulation-only front-u/post-n candidate; firmware default keeps current actual C")
     args=a.parse_args()
     if args.controller_profile=="stability-v3":
