@@ -15,8 +15,12 @@ import csv,sys
 s=open(sys.argv[1]).read()
 rows=list(csv.reader(x for x in s.split('DATA_BEGIN\n',1)[1].split('DATA_END',1)[0].splitlines() if x and not x.startswith('#')))
 assert len(rows)==630
-assert all(len(x)==58 for x in rows)
+assert all(len(x)==64 for x in rows)
+assert rows[0][-6:]==['battery_mv','battery_ma','route_state','corner_count','gain_mode','corner_turning']
+assert rows[1][-6:]==['7800','120','2','1','0','0']
+assert rows[-1][-6:]==[str(7800-628%100),str(120+628%50),'2','1','0','0']
+assert '# PID_LINE_TRACER_V2_EXPORT,9' in s and '# POWER_DIAGNOSTIC,log_hz=10,export=after_run' in s
 assert [int(x[0]) for x in rows[1:]]==list(range(0,62900,100))
 assert rows[1][1:9]==['4','72','42','46','51','707','750','774']
-print('front CSV: 629 rows x 58 columns, partial writes, failure/retry: PASS')
+print('front CSV: 629 rows x 64 columns, partial writes, failure/retry: PASS')
 PY

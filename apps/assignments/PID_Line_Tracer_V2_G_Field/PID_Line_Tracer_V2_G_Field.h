@@ -6,6 +6,8 @@
 #define MAIN_PRIORITY 5
 #define IMU_PRIORITY 4
 
+#define FIELD_MAIN_STACK_SIZE 6144
+
 #ifndef STACK_SIZE
 #define STACK_SIZE 4096
 #endif

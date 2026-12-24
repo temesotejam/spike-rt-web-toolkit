@@ -31,6 +31,7 @@ pup_device_t *pup_force_sensor_get_device(int);
 bool pup_force_sensor_touched(pup_device_t *);
 pbio_error_t hub_button_is_pressed(hub_button_t *);
 uint16_t hub_battery_get_voltage(void);
+uint16_t hub_battery_get_current(void);
 void hub_display_char(char); void hub_display_number(int8_t);
 void hub_light_off(void); void hub_light_on_color(int);
 enum { SOUND_MANUAL_STOP = -1 };
