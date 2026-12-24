@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "coordinate_system": {
+    "image_size_px": [
+      1058,
+      719
+    ],
+    "origin": "top_left",
+    "note": "Route transcribed from the user-confirmed R-course diagram. The route enters the small loop at its right-side junction, passes marker 5 at the bottom, then marker 6 at the top, completes the loop back to the junction, and exits along the lower-left arc of the large loop to marker 7. The large loop is NOT fully circumnavigated. Waypoints with prior >8 px snap residual were moved onto the extracted skeleton pixels; all remaining snap residuals are required to be <=8 px. At the small-loop exit, intermediate anchors are placed on the diagonal branch toward marker 7 to avoid the adjacent vertical branch. Left loop exit uses one verified diagonal anchor followed by the lower exit waypoint; no off-track intermediate anchor. Right loop exit uses one verified diagonal anchor followed by marker 7; off-track second anchor removed. At the small-loop exit the first A* step is direction-constrained toward marker 7; off-track intermediate exit anchors are removed. Removed the intermediate waypoint at the small-loop exit-to-marker-7 leg because it caused a local route reversal; the exit-to-7 segment is now one continuous ordered leg. Removed left_outer_curve_lower at x=58,y=490 because it lies on the straight branch toward marker 8; the route now leaves marker 3 at the actual curve junction near y=519 and follows the outer arc directly toward marker 4."
+  },
+  "routes": {
+    "left_route": [
+      {
+        "number": 1,
+        "name": "start",
+        "point_px": [
+          488,
+          70
+        ],
+        "heading_image_deg": 90
+      },
+      {
+        "name": "lower_entry",
+        "point_px": [
+          488,
+          300
+        ]
+      },
+      {
+        "name": "lower_straight",
+        "point_px": [
+          488,
+          580
+        ]
+      },
+      {
+        "name": "bottom_turn",
+        "point_px": [
+          467,
+          654
+        ]
+      },
+      {
+        "number": 2,
+        "name": "bottom",
+        "point_px": [
+          355,
+          660
+        ]
+      },
+      {
+        "name": "bottom_left_arc",
+        "point_px": [
+          150,
+          660
+        ]
+      },
+      {
+        "number": 3,
+        "name": "left_lower",
+        "point_px": [
+          58,
+          580
+        ]
+      },
+      {
+        "name": "large_outer_curve_mid",
+        "point_px": [
+          100,
+          460
+        ]
+      },
+      {
+        "name": "large_outer_curve_upper",
+        "point_px": [
+          150,
+          420
+        ]
+      },
+      {
+        "name": "large_outer_curve_top",
+        "point_px": [
+          190,
+          410
+        ]
+      },
+      {
+        "number": 4,
+        "name": "large_loop_top",
+        "point_px": [
+          228,
+          405
+        ]
+      },
+      {
+        "name": "large_small_connector_upper",
+        "point_px": [
+          270,
+          420
+        ]
+      },
+      {
+        "name": "small_loop_entry_junction",
+        "point_px": [
+          314,
+          460
+        ]
+      },
+      {
+        "name": "small_loop_left_lower",
+        "point_px": [
+          326,
+          495
+        ]
+      },
+      {
+        "number": 5,
+        "name": "small_loop_bottom",
+        "point_px": [
+          370,
+          520
+        ]
+      },
+      {
+        "name": "small_loop_right_lower",
+        "point_px": [
+          414,
+          495
+        ]
+      },
+      {
+        "name": "small_loop_right_side",
+        "point_px": [
+          430,
+          460
+        ]
+      },
+      {
+        "name": "small_loop_right_upper",
+        "point_px": [
+          414,
+          420
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_loop_top",
+        "point_px": [
+          370,
+          403
+        ]
+      },
+      {
+        "name": "small_loop_left_upper",
+        "point_px": [
+          326,
+          420
+        ]
+      },
+      {
+        "name": "small_loop_exit_junction",
+        "point_px": [
+          314,
+          460
+        ]
+      },
+      {
+        "number": 7,
+        "name": "large_loop_lower_exit",
+        "point_px": [
+          245,
+          625
+        ]
+      },
+      {
+        "name": "left_exit_curve",
+        "point_px": [
+          120,
+          659
+        ]
+      },
+      {
+        "number": 8,
+        "name": "left_outer_exit",
+        "point_px": [
+          58,
+          490
+        ]
+      },
+      {
+        "number": 9,
+        "name": "goal",
+        "point_px": [
+          58,
+          255
+        ],
+        "goal_radius_px": 12,
+        "max_duration_s": 180
+      }
+    ],
+    "right_route": [
+      {
+        "number": 1,
+        "name": "start",
+        "point_px": [
+          570,
+          70
+        ],
+        "heading_image_deg": 90
+      },
+      {
+        "name": "lower_entry",
+        "point_px": [
+          570,
+          300
+        ]
+      },
+      {
+        "name": "lower_straight",
+        "point_px": [
+          570,
+          580
+        ]
+      },
+      {
+        "name": "bottom_turn",
+        "point_px": [
+          593,
+          656
+        ]
+      },
+      {
+        "number": 2,
+        "name": "bottom",
+        "point_px": [
+          703,
+          660
+        ]
+      },
+      {
+        "name": "bottom_right_arc",
+        "point_px": [
+          908,
+          660
+        ]
+      },
+      {
+        "name": "bottom_right_straight",
+        "point_px": [
+          960,
+          660
+        ]
+      },
+      {
+        "name": "bottom_right_corner",
+        "point_px": [
+          990,
+          640
+        ]
+      },
+      {
+        "name": "right_lower_entry",
+        "point_px": [
+          999,
+          610
+        ]
+      },
+      {
+        "number": 3,
+        "name": "right_lower",
+        "point_px": [
+          1000,
+          580
+        ]
+      },
+      {
+        "name": "right_gate_lower",
+        "point_px": [
+          998,
+          548
+        ]
+      },
+      {
+        "name": "right_gate_upper",
+        "point_px": [
+          992,
+          519
+        ]
+      },
+      {
+        "name": "right_outer_curve_lower",
+        "point_px": [
+          980,
+          490
+        ]
+      },
+      {
+        "name": "large_outer_curve_mid",
+        "point_px": [
+          925,
+          430
+        ]
+      },
+      {
+        "name": "large_outer_curve_upper",
+        "point_px": [
+          885,
+          410
+        ]
+      },
+      {
+        "number": 4,
+        "name": "large_loop_top",
+        "point_px": [
+          829,
+          405
+        ]
+      },
+      {
+        "name": "large_small_connector_upper",
+        "point_px": [
+          785,
+          410
+        ]
+      },
+      {
+        "name": "small_loop_entry_junction",
+        "point_px": [
+          744,
+          460
+        ]
+      },
+      {
+        "name": "small_loop_right_lower",
+        "point_px": [
+          730,
+          495
+        ]
+      },
+      {
+        "number": 5,
+        "name": "small_loop_bottom",
+        "point_px": [
+          686,
+          520
+        ]
+      },
+      {
+        "name": "small_loop_left_lower",
+        "point_px": [
+          642,
+          495
+        ]
+      },
+      {
+        "name": "small_loop_left_side",
+        "point_px": [
+          628,
+          460
+        ]
+      },
+      {
+        "name": "small_loop_left_upper",
+        "point_px": [
+          642,
+          420
+        ]
+      },
+      {
+        "number": 6,
+        "name": "small_loop_top",
+        "point_px": [
+          686,
+          403
+        ]
+      },
+      {
+        "name": "small_loop_right_upper",
+        "point_px": [
+          730,
+          420
+        ]
+      },
+      {
+        "name": "small_loop_exit_junction",
+        "point_px": [
+          744,
+          460
+        ]
+      },
+      {
+        "number": 7,
+        "name": "large_loop_lower_exit",
+        "point_px": [
+          813,
+          625
+        ]
+      },
+      {
+        "name": "right_exit_curve",
+        "point_px": [
+          938,
+          659
+        ]
+      },
+      {
+        "number": 8,
+        "name": "right_outer_exit",
+        "point_px": [
+          1000,
+          490
+        ]
+      },
+      {
+        "number": 9,
+        "name": "goal",
+        "point_px": [
+          1000,
+          255
+        ],
+        "goal_radius_px": 12,
+        "max_duration_s": 240
+      }
+    ]
+  },
+  "route_semantics": {
+    "marker_order": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "loop_order": "4 -> small-loop right-side entry junction -> 5 (small-loop bottom) -> small-loop left side -> 6 (small-loop top) -> small-loop right side -> same exit junction -> 7",
+    "large_loop": "The large loop is not circumnavigated. The route uses its upper approach arc to marker 4 and its lower-left/lower-right exit arc from the small-loop junction to marker 7.",
+    "small_loop": "One complete clockwise circuit as seen in the approved R-course diagram: enter at the rightmost junction, pass marker 5 at the bottom, then marker 6 at the top, and return to the junction.",
+    "mirrored_course": "left_route is the geometric mirror of right_route."
+  }
+}

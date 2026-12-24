@@ -4,8 +4,55 @@ The residual includes true yaw, encoder and gyro errors: test several explanatio
 not a claim that all of it is gyro noise. R is extrapolation until measured.
 """
 
-PROFILES=("off","field-soft","field-observed","field-inverse","field-noise","field-distance","field-branch-slip","field-branch-slip-inverse","field-vibration","field-low-noise","field-branch-mirror","field-branch-mirror-inverse","field-branch-holdout","field-branch-holdout-inverse","field-chroma-mix","lap-cal","lap-chroma35","lap-chroma55","lap-chroma75","lap-slip","lap-slip-inverse","lap-combined","lap-holdout","lap-chroma90","lap-blackout","lap-combined85","lap-dir45","lap-dir65","lap-dir85","lap-dir95","lap-gyro-low","lap-gyro-high","lap-gyro-high-inverse","lap-wheel-residual","lap-wheel-residual-inverse")
+PROFILES=("v10-motor1","v10-motor2","v10-motor3","v10-motor4","v10-motor5","v10-motor6","v10-miss-tint","v10-miss-tint82","v10-miss-tint-late","v10-site1","v10-site2","v10-site3","v10-site4","v10-site5","v10-site6","v10-opp35","v10-opp48","v10-branch48","v10-opt35","v10-opt65","v10-opt85","v10-mix","v10-mix-opp","v10-measured","v10-scale78","v10-scale82","v10-branch-mirror","v10-branch-mirror2","off","field-soft","field-observed","field-inverse","field-noise","field-distance","field-branch-slip","field-branch-slip-inverse","field-vibration","field-low-noise","field-branch-mirror","field-branch-mirror-inverse","field-branch-holdout","field-branch-holdout-inverse","field-chroma-mix","lap-cal","lap-chroma35","lap-chroma55","lap-chroma75","lap-slip","lap-slip-inverse","lap-combined","lap-holdout","lap-chroma90","lap-blackout","lap-combined85","lap-dir45","lap-dir65","lap-dir85","lap-dir95","lap-gyro-low","lap-gyro-high","lap-gyro-high-inverse","lap-wheel-residual","lap-wheel-residual-inverse")
 def parameters(profile,disturbance,p,route):
+    if profile.startswith("v10-"):
+        # V10 L measured stationary calibration/visible white; dark floor from trace.
+        # R uses prior measured R calibration and mirrored extrapolation.
+        base=parameters("lap-gyro-low",disturbance,p,route)
+        cal=(81.3,22.1,79.4,20.8) if route=="L" else (85.4,26.1,77.1,22.1)
+        base.update(zip(("HOST_FIELD_CAL_BW","HOST_FIELD_CAL_BB","HOST_FIELD_CAL_DW","HOST_FIELD_CAL_DB"),map(str,cal)))
+        base.update(HOST_SENSOR_B_WHITE="85",HOST_SENSOR_D_WHITE="85" if route=="L" else "76",
+                    HOST_SENSOR_B_BLACK="5",HOST_SENSOR_D_BLACK="5",
+                    HOST_GYRO_DRIFT_DPS="0.0",HOST_GYRO_NOISE_DPS="1.5",
+                    HOST_FIELD_MOTOR_RIPPLE=".045",HOST_FIELD_LIGHT_GAIN=".07")
+        # Common map/encoder scale discrepancy only: physical wheel diameter/track
+        # firmware stays 88/144. No identification of slip versus printed size.
+        scale={"v10-scale78":.78,"v10-scale82":.82}.get(profile,1.)
+        base["HOST_WHEEL_SCALE_L"]=str(float(p.get("HOST_WHEEL_SCALE_L","1"))*scale)
+        base["HOST_WHEEL_SCALE_R"]=str(float(p.get("HOST_WHEEL_SCALE_R","1"))*scale)
+        base["HOST_TRACK_SCALE"]=str(float(p.get("HOST_TRACK_SCALE","1"))*scale)
+        if profile in ("v10-opp35","v10-opp48","v10-branch48","v10-mix","v10-mix-opp"):
+            sign=(-1 if route=="L" else 1)*(-1 if profile in ("v10-opp35","v10-opp48","v10-mix-opp") else 1)
+            base.update(HOST_FIELD_BRANCH_X="58" if route=="L" else "1000",
+                HOST_FIELD_BRANCH_Y="520",HOST_FIELD_BRANCH_SLIP=str(sign*(.48 if profile.endswith("48") else .35)))
+        if profile.startswith("v10-opt") or profile.startswith("v10-mix"):
+            base.update(HOST_LAP_X="60" if route=="L" else "998",HOST_LAP_Y="520",HOST_LAP_RADIUS="35",
+                HOST_LAP_MIX=str(int(profile[-2:])/100 if profile.startswith("v10-opt") else .55))
+        if profile.startswith("v10-motor"):
+            n=int(profile[-1]);sign=(-1 if route=="L" else 1)*(-1 if n%2==0 else 1)
+            base.update(HOST_FIELD_BRANCH_X="59" if route=="L" else "999",HOST_FIELD_BRANCH_Y="540" if n<=2 else "520",
+                        HOST_FIELD_BRANCH_MOTOR=str(sign*(.45 if n<=4 else .6)),HOST_FIELD_BRANCH_RADIUS="42",
+                        HOST_BRANCH_TINT="0.8",HOST_BRANCH_TINT_X="58" if route=="L" else "999",
+                        HOST_BRANCH_TINT_Y="490",HOST_BRANCH_TINT_RADIUS="17")
+            for k in ("HOST_WHEEL_SCALE_L","HOST_WHEEL_SCALE_R","HOST_TRACK_SCALE"):
+                base[k]=str(float(base[k])*.82)
+        if profile.startswith("v10-miss-tint"):
+            base=parameters("v10-site5" if profile.endswith("82") else "v10-site1",disturbance,p,route)
+            base.update(HOST_BRANCH_TINT="0.8",HOST_BRANCH_TINT_X="58" if route=="L" else "999",
+                        HOST_BRANCH_TINT_Y="465" if profile.endswith("late") else "490",HOST_BRANCH_TINT_RADIUS="17")
+        if profile.startswith("v10-site"):
+            n=int(profile[-1]);sgn=(-1 if route=="L" else 1)*(-1 if n%2==0 else 1)
+            base.update(HOST_FIELD_BRANCH_X="60" if route=="L" else "998",
+                         HOST_FIELD_BRANCH_Y=str({1:550,2:550,3:500,4:500,5:530,6:530}[n]),
+                         HOST_FIELD_BRANCH_SLIP=str(sgn*.48),HOST_FIELD_BRANCH_RADIUS="48")
+            if n>=5:
+                for k in ("HOST_WHEEL_SCALE_L","HOST_WHEEL_SCALE_R","HOST_TRACK_SCALE"):
+                    base[k]=str(float(base[k])*.82)
+        if profile.startswith("v10-branch-mirror"):
+            base.update(HOST_FIELD_BRANCH_X="62" if route=="L" else "996",
+                        HOST_FIELD_BRANCH_Y="525",HOST_FIELD_BRANCH_SLIP=str((-1 if route=="L" else 1)*(.35 if profile.endswith("2") else .20)))
+        return base
     if profile=="off": return {}
     observed=profile!="field-soft"
     # Common scale far from 1 is a deliberately isolated distance discrepancy

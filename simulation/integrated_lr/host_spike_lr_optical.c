@@ -60,7 +60,8 @@ static double optical_sigma_mm=3.5, optical_surround=0.25;
 static double sensor_b_white=82.4, sensor_b_black=26.4;
 static double sensor_d_white=72.1, sensor_d_black=21.1;
 static double field_rgb=0,field_light_gain=0,field_motor_ripple=0;
-static double field_branch_slip=0,field_branch_x=0,field_branch_y=0,field_gyro_motion_noise=0;
+static double field_branch_slip=0,field_branch_x=0,field_branch_y=0,field_branch_radius=34.,field_branch_motor=0,field_gyro_motion_noise=0;
+static double branch_tint=0,branch_tint_x=0,branch_tint_y=0,branch_tint_radius=20;
 void host_field_calibration(float *bw,float *bb,float *dw,float *db){
     const char *v=getenv("HOST_FIELD_CALIBRATION");
     if(v && !strcmp(v,"1")){
@@ -268,6 +269,15 @@ static pup_color_rgb_t raster_sensor(double sx,double sy,int port){
                 double texture=.55*sin(sx/165.+sy/290.)+.30*sin(sx/57.-sy/91.)+.15*cos(sy/33.+sx/39.);
                 value*=1.+field_light_gain*texture;
             }
+            /* Hypothetical localized blue cast on a dark stripe near the
+             * junction: reproduce ambiguous low-light chroma, not a new line.
+             * Only sensed reflectance changes; world geometry stays fixed. */
+            if(branch_tint){
+                double q2=hypot(px/optical_factor-branch_tint_x,py/optical_factor-branch_tint_y)/branch_tint_radius;
+                double dark=fmax(0.,fmin(1.,(.65-sample)/.35));
+                static const double hue[3]={-.48,.04,.44};
+                value*=1.+branch_tint*fmax(0.,1.-q2*q2)*dark*hue[c];
+            }
             rgb[c]=(uint16_t)lround(fmax(0.0,fmin(1023.0,value)));
         }
         return (pup_color_rgb_t){rgb[0],rgb[1],rgb[2]};
@@ -387,6 +397,11 @@ static void advance(uint32_t us){
             double old=velocity[p],cmd=commands[p],tau=host_tau;
             if(p==0||p==4){
                 cmd*=sim_speed_scale;
+                if(field_branch_motor && plant_mode){
+                    double q=hypot(origin_x+x/4-field_branch_x,origin_y-y/4-field_branch_y)/field_branch_radius;
+                    double severity=fabs(field_branch_motor)*fmax(0.,1.-q*q);
+                    if((field_branch_motor>0 && p==0)||(field_branch_motor<0 && p==4))cmd*=1.-severity;
+                }
                 if(field_motor_ripple)
                     cmd*=1.+field_motor_ripple*sin(2.*3.141592653589793*(p==4?5.7:6.3)*clock_us*1e-6+(p==4?1.1:2.3));
                 
@@ -413,7 +428,7 @@ static void advance(uint32_t us){
             if(realism){l*=1.+drift_l-burst_l;r*=1.+drift_r-burst_r;}
             if(field_branch_slip){
                 // Local traction patch in world coordinates; no route-state input.
-                double q=hypot(origin_x+x/4-field_branch_x,origin_y-y/4-field_branch_y)/34.;
+                double q=hypot(origin_x+x/4-field_branch_x,origin_y-y/4-field_branch_y)/field_branch_radius;
                 double severity=fabs(field_branch_slip)*fmax(0.,1.-q*q);
                 if(field_branch_slip>0)r*=1.-severity;else l*=1.-severity;
             }
@@ -518,6 +533,8 @@ bool pup_force_sensor_touched(pup_device_t *d){(void)d;if(!run_mode)return menu_
     return (t>=host_start_wait_us && t-host_start_wait_us<200000U)||(!host_field_mode && goal_seen && t>=goal_press_start && t-goal_press_start<200000)||(long_mode?(t>=stop_us && t-stop_us<200000):(t>=1200000 && t<1400000));}
 pbio_error_t hub_button_is_pressed(hub_button_t *b){*b=0;if(!run_mode || returned || control_active)return PBIO_SUCCESS;if(host_select_right){if((clock_us>=3100000 && clock_us<3200000)||(clock_us>=3300000 && clock_us<3400000))*b=HUB_BUTTON_LEFT;else if(clock_us>=3500000 && clock_us<3700000)*b=HUB_BUTTON_CENTER;}else if(clock_us>=3100000 && clock_us<3300000)*b=HUB_BUTTON_CENTER;return PBIO_SUCCESS;}
 uint16_t hub_battery_get_voltage(void){return (uint16_t)sim_battery_mv;}
+/* Electrical load/current is not part of this plant model. */
+uint16_t hub_battery_get_current(void){return 0;}
 void hub_display_char(char c){if(c=='L')menu_seen=true;if(c=='M')returned=true;}
 void hub_display_number(int8_t n){(void)n;}
 void hub_light_off(void){}
@@ -569,6 +586,12 @@ int main(int argc,char **argv){(void)argv;
     field_branch_slip=read_env_signed("HOST_FIELD_BRANCH_SLIP",0,-.5,.5);
     field_branch_x=read_env_signed("HOST_FIELD_BRANCH_X",0,0,2000);
     field_branch_y=read_env_signed("HOST_FIELD_BRANCH_Y",0,0,2000);
+    field_branch_radius=read_env_signed("HOST_FIELD_BRANCH_RADIUS",34,10,100);
+    field_branch_motor=read_env_signed("HOST_FIELD_BRANCH_MOTOR",0,-.65,.65);
+    branch_tint=read_env_signed("HOST_BRANCH_TINT",0,0,1);
+    branch_tint_x=read_env_signed("HOST_BRANCH_TINT_X",0,0,2000);
+    branch_tint_y=read_env_signed("HOST_BRANCH_TINT_Y",0,0,2000);
+    branch_tint_radius=read_env_signed("HOST_BRANCH_TINT_RADIUS",20,5,100);
     host_tau=read_env_signed("HOST_MOTOR_TAU",host_tau,0.005,1);
     realism=read_env_signed("HOST_REALISM",0,0,1);
     realism_seed=(unsigned)read_env_signed("HOST_REALISM_SEED",1,1,2147483647);phys_rng=realism_seed;
