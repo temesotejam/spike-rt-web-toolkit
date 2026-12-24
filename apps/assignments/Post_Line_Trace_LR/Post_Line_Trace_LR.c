@@ -35,6 +35,13 @@
 #define COLOR_SENSOR_SAMPLE_HZ 100U
 #define COLOR_LINE_WIDTH_MM 20
 #define SPACING COLOR_SENSOR_SPACING_MM
+/* 2026-12-24: user reports 10 LEGO pitches (~80 mm). Host validation
+   can explore 72..88 mm; deployed v6 or its USB-only fix is unchanged. */
+#ifdef POST_TRACE_HOST
+#define POST_FORWARD_MAX_MM 95
+#else
+#define POST_FORWARD_MAX_MM 65
+#endif
 #define GRID_SPEED 40.0
 #define REVERSE_SPEED 32.0
 #define TURN_SPEED RAD(45.0)
@@ -580,7 +587,7 @@ int post_trace_run(int side,double forward,SampleFn sample,StageFn report,
     Trial *c=&trial;memset(c,0,sizeof(*c));
     c->read=sample;c->stage=report;c->side=side;c->forward=forward;c->stall_start=-1;
     c->gyro_rate=gyro_rate;c->gyro_bias=gyro_bias;
-    if((side!=1&&side!=-1)||forward<35||forward>65||!sample||!gyro_rate||!gyro_bias){
+    if((side!=1&&side!=-1)||forward<35||forward>POST_FORWARD_MAX_MM||!sample||!gyro_rate||!gyro_bias){
         c->r.reason="invalid_config";*out=c->r;return 0;
     }
     if(!step(c,0,0))goto done;
